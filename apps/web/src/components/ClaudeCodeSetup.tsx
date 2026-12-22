@@ -31,13 +31,13 @@ export function ClaudeCodeSetup(props: { allowed: boolean }) {
           ) : connected ? (
             <div className="status-line">
               <span className="status-dot ok" />
-              Connected. Claude Code starts LinkMap's tools when it needs them.
+              Connected. Claude Code calls LinkMap directly whenever it needs your map or memory.
             </div>
           ) : (
             <>
               <p className="muted">
-                Adds LinkMap as an MCP server for your user in Claude Code. Its work counts against
-                your Claude plan, not an API key.
+                Registers LinkMap with Claude Code for your user, so every Claude Code session can
+                reach it. Claude Code runs on your Claude plan; no API key is needed.
               </p>
               <div className="status-line">
                 <button
