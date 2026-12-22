@@ -9,6 +9,8 @@ import {
   NoteBody,
   type NoteDto,
   NotePatchBody,
+  type WorkspacePermissions,
+  WorkspacePermissionsBody,
 } from '@linkmap/api-contract';
 import type { SettingsStore } from '@linkmap/assistant';
 import {
@@ -100,6 +102,44 @@ export function registerMemoryRoutes(
       agentsMayWrite: !next.memoryReadOnly.includes(h.entry.id),
       remindAgents: !next.memoryQuiet.includes(h.entry.id),
     };
+  });
+}
+
+/** Per-workspace permissions, kept in the global settings lists by workspace id. */
+export function registerPermissionRoutes(
+  app: FastifyInstance,
+  ws: (req: FastifyRequest) => WorkspaceHandle,
+  settings: SettingsStore,
+): void {
+  const read = (id: string): WorkspacePermissions => {
+    const s = settings.read();
+    return {
+      changeFiles: s.allowEdits.includes(id),
+      aiChecks: s.linkCheck.allow.includes(id),
+      agentsMayWrite: !s.memoryReadOnly.includes(id),
+      remindAgents: !s.memoryQuiet.includes(id),
+    };
+  };
+  app.get('/permissions', async (req) => read(ws(req).entry.id));
+  app.put('/permissions', async (req) => {
+    const id = ws(req).entry.id;
+    const body = parse(WorkspacePermissionsBody, req.body);
+    const s = settings.read();
+    /** Adds or removes the workspace from a list; `member` undefined leaves it alone. */
+    const set = (list: string[], member: boolean | undefined) => {
+      if (member === undefined) return list;
+      const others = list.filter((w) => w !== id);
+      return member ? [...others, id] : others;
+    };
+    const not = (v: boolean | undefined) => (v === undefined ? undefined : !v);
+    settings.write({
+      ...s,
+      allowEdits: set(s.allowEdits, body.changeFiles),
+      memoryReadOnly: set(s.memoryReadOnly, not(body.agentsMayWrite)),
+      memoryQuiet: set(s.memoryQuiet, not(body.remindAgents)),
+      linkCheck: { ...s.linkCheck, allow: set(s.linkCheck.allow, body.aiChecks) },
+    });
+    return read(id);
   });
 }
 

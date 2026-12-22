@@ -95,17 +95,18 @@ linkmap serve                     # open the map in the browser
 
 ## The web app
 
-| Page                 | What it is for                                                                                                                                                                                                             |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Map**              | Repositories and the calls between them. Click a node to centre on it, double-click to expand its neighbours, and switch between the layered map and the draggable graph. Filters, depth and direction are in the toolbar. |
-| **Review**           | Links waiting for a decision, with the calling code and the candidate endpoints. Keyboard: `C` link, `R` none, `J`/`K` move.                                                                                               |
-| **Trace**            | The route between two pieces of code, stop by stop.                                                                                                                                                                        |
-| **Outside services** | Databases, queues, external services, and APIs not in the workspace, grouped by kind. For an unknown API, add the suggested folder in one click.                                                                           |
-| **Approvals**        | Changes an agent asked to make when it could not ask you in its own chat.                                                                                                                                                  |
-| **Ask**              | Questions about the workspace, answered from the map and the code, with the file behind each answer.                                                                                                                       |
-| **AI and agents**    | Model provider, AI link check limits, MCP setup, and the one-click Claude Code connection.                                                                                                                                 |
-| **Audit trail**      | Every sign-in, change, agent tool call and AI check, filterable by who and what.                                                                                                                                           |
-| **Account**          | Change your password, or sign out.                                                                                                                                                                                         |
+| Page                   | What it is for                                                                                                                                                                                                             |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Map**                | Repositories and the calls between them. Click a node to centre on it, double-click to expand its neighbours, and switch between the layered map and the draggable graph. Filters, depth and direction are in the toolbar. |
+| **Review**             | Links waiting for a decision, with the calling code and the candidate endpoints. Keyboard: `C` link, `R` none, `J`/`K` move.                                                                                               |
+| **Trace**              | The route between two pieces of code, stop by stop.                                                                                                                                                                        |
+| **Outside services**   | Databases, queues, external services, and APIs not in the workspace, grouped by kind. For an unknown API, add the suggested folder in one click.                                                                           |
+| **Approvals**          | Changes an agent asked to make when it could not ask you in its own chat.                                                                                                                                                  |
+| **Workspace settings** | What agents and LinkMap's AI may do in this workspace: change files, check uncertain links, save to memory, and the save reminder.                                                                                         |
+| **Ask**                | Questions about the workspace, answered from the map and the code, with the file behind each answer.                                                                                                                       |
+| **AI and agents**      | Claude Code and other agent connections, the model in LinkMap, and AI link check limits. Each section shows whether it is set up.                                                                                          |
+| **Audit trail**        | Every sign-in, change, agent tool call and AI check, filterable by who and what.                                                                                                                                           |
+| **Account**            | Change your password, or sign out.                                                                                                                                                                                         |
 
 Press `Ctrl K` (`⌘K` on macOS) anywhere to search or run a command. The **Back** button in the top bar, and your browser's back button, return to where you were before a drill-down. The app has light and dark themes.
 
@@ -136,7 +137,7 @@ There are three ways to settle the links on the Review page. A decision a person
 
 **By hand.** Pick the endpoint the call reaches, choose "None of these", or search for a different endpoint. For calls to an outside service, "Ignore every call to this host" clears them in one step.
 
-**With LinkMap's AI check.** Under _AI and agents → AI link checks_, allow a workspace, pick a provider and model, and set the limits: calls per check, tokens per check, and tokens per month. The Review page then shows **Check with AI**. Only uncertain calls with candidate endpoints are sent, and the model may only choose among those candidates. Its picks appear as _Likely, marked AI_ for you to confirm.
+**With LinkMap's AI check.** Turn on **AI may check uncertain links** in the workspace's **Workspace settings**. Under _AI and agents → AI link checks_, pick a provider and model and set the limits: calls per check, tokens per check, and tokens per month. The Review page then shows **Check with AI**. Only uncertain calls with candidate endpoints are sent, and the model may only choose among those candidates. Its picks appear as _Likely, marked AI_ for you to confirm.
 
 **With your own coding agent.** Connect an agent (see [Connecting agents over MCP](#connecting-agents-over-mcp)), then press **Review with an agent** on the Review page. It copies a request written for what is in your list:
 
@@ -161,7 +162,7 @@ You can enter these values under _AI and agents_. LinkMap stores them in `~/.lin
 
 AI features are off until you choose a provider. With Ollama, nothing leaves your machine.
 
-The assistant can propose file edits, but only in workspaces where you allow edits. Each edit is shown as a diff and written only when you apply it.
+The assistant can propose file edits, but only in workspaces whose **Workspace settings** allow file changes. Each edit is shown as a diff and written only when you apply it.
 
 ## Workspace memory for agents
 
@@ -173,7 +174,7 @@ An agent's context ends with its session. Each workspace keeps a memory that out
 - **Linked to code:** a note can name the endpoints, components or files it is about. It then comes up when an agent works on that code or the code around it. When that code changes or leaves the map, the note is flagged as possibly out of date.
 - **Search:** finding a note combines three signals. Full-text search matches exact names such as `OrderController` or `/api/orders`. Vector search matches similar wording. The code graph ranks notes about nearby code higher. The vectors come from a local embedder, so search works offline and with no AI provider set up.
 - **Small results:** results give each note's title, a short excerpt and its id, so a recall doesn't fill the agent's context.
-- **Control:** agents may write to memory by default. Switch that off, or turn off the save reminder, for a workspace on the Memory page. Forgotten notes can be restored. Text that looks like a key or password is removed before a note is stored, and every agent read and write is in the audit trail.
+- **Control:** agents may write to memory by default. Switch that off, or turn off the save reminder, in the workspace's **Workspace settings**. Forgotten notes can be restored. Text that looks like a key or password is removed before a note is stored, and every agent read and write is in the audit trail.
 
 Memory is kept per workspace today. The store and search are built so memory shared across workspaces can be added later.
 

@@ -543,6 +543,15 @@ export const MemorySettingsBody = z.object({
   remindAgents: z.boolean().optional(),
 });
 
+/** What agents and LinkMap's AI may do in one workspace. */
+export const WorkspacePermissionsBody = z.object({
+  changeFiles: z.boolean().optional(),
+  aiChecks: z.boolean().optional(),
+  agentsMayWrite: z.boolean().optional(),
+  remindAgents: z.boolean().optional(),
+});
+export type WorkspacePermissions = Required<z.infer<typeof WorkspacePermissionsBody>>;
+
 export const HookSessionQuery = z.object({ cwd: z.string().min(1).max(4096) });
 
 /** What the Claude Code plugin's hooks get for the folder an agent works in. */

@@ -56,3 +56,10 @@ MCP replies carry text diagrams (trace, get_node, impact, links_between) and ope
 Notes renamed to memory with session brief, plugin hooks, Copilot setup. Databases, queues and
 other connections from config files; APIs not in the workspace with folder suggestions; MCP
 `outside_services`. ADR-0024.
+
+## settings-ux (2026-12-22)
+
+AI and agents: section list with live status, client picker for agents, one sticky save bar with
+Discard and an unsaved-changes warning, duplicate credential forms removed. Per-workspace
+permissions (file changes, AI checks, memory saving, reminder) moved to a Workspace settings view
+backed by GET/PUT /w/:id/permissions. 230 tests.

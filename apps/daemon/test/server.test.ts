@@ -321,4 +321,19 @@ describe('daemon', () => {
     expect((await api('GET', '/memory')).json<MemoryResponse>().agentsMayWrite).toBe(false);
     await api('PUT', '/memory-settings', { agentsMayWrite: true });
   });
+
+  it('keeps permissions per workspace', async () => {
+    expect((await api('GET', '/permissions')).json()).toEqual({
+      changeFiles: false,
+      aiChecks: false,
+      agentsMayWrite: true,
+      remindAgents: true,
+    });
+    const changed = await api('PUT', '/permissions', { changeFiles: true, agentsMayWrite: false });
+    expect(changed.json()).toMatchObject({ changeFiles: true, agentsMayWrite: false });
+    // The same lists the memory page and the agents read.
+    expect((await api('GET', '/memory')).json<MemoryResponse>().agentsMayWrite).toBe(false);
+    expect((await api('PUT', '/permissions', { aiChecks: 'yes' })).statusCode).toBe(400);
+    await api('PUT', '/permissions', { changeFiles: false, agentsMayWrite: true });
+  });
 });
