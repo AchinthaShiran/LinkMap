@@ -120,7 +120,7 @@ export class FactsBuilder {
       location,
       snippet: snippet(syntax.text),
       producer,
-      url: call.url,
+      url: redactSecrets(call.url),
     };
     if (call.method) ref.method = call.method.toUpperCase();
     if (call.baseHint) ref.baseHint = call.baseHint;

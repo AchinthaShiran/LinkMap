@@ -18,6 +18,13 @@ const PATTERNS: RegExp[] = [
 const ASSIGNMENT =
   /\b([A-Za-z_]*(?:password|passwd|secret|token|api[_-]?key|private[_-]?key|access[_-]?key)[A-Za-z_]*)(\s*[:=]\s*)(['"`])[^'"`]{4,}\3/gi;
 
+/** Bearer tokens, keeping the scheme word so the snippet still reads naturally. */
+const BEARER = /\b(Bearer\s+)[A-Za-z0-9._~+/-]{16,}=*/g;
+
+/** Secret-looking query parameters: ?api_key=x, &token=x, &sig=x. */
+const QUERY_SECRET =
+  /([?&](?:api[_-]?key|key|token|access[_-]?token|auth|secret|password|sig|signature)=)[^&#\s'"`]+/gi;
+
 export const REDACTED = '«redacted»';
 
 export function redactSecrets(text: string): string {
@@ -25,6 +32,7 @@ export function redactSecrets(text: string): string {
     ASSIGNMENT,
     (_m, name: string, sep: string, q: string) => `${name}${sep}${q}${REDACTED}${q}`,
   );
+  out = out.replace(BEARER, `$1${REDACTED}`).replace(QUERY_SECRET, `$1${REDACTED}`);
   for (const pattern of PATTERNS) {
     out = out.replace(pattern, (m) =>
       m.includes('://') ? m.replace(/\/\/[^@]+@/, `//${REDACTED}@`) : REDACTED,

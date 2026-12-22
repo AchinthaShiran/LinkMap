@@ -1,7 +1,8 @@
 # Handoff
 
-**From:** SDE (core + CLI) **To:** SDE (daemon), then frontend
+**From:** QA + Security **To:** DevOps + SRE (Phase 6)
 
-1. #11 daemon: Fastify on 127.0.0.1, bearer token, Host/Origin checks; add snippet secret redaction first.
-2. #12 web UI: use the frontend-design skill for visual direction and unslop for all UI copy (user request). Start with explorer, detail drawer, search, review queue.
-3. #13 CI on Windows + Linux.
+- Phase 1 is verified: see reviews/2026-12-22-qa-report.md and reviews/2026-12-22-security-review.md.
+- Open follow-ups (small): parse-error count in scan summary; `linkmap init` adds `.linkmap/` to .gitignore; browser walkthrough of the web UI; second, larger fixture.
+- Phase 6 scope: bundled CLI build for distribution (ADR-0002 deferred this), first CI run once a GitHub remote exists, SRE notes for a local tool (logs, how to reset a workspace).
+- Open question for user: Spring Boot support timing (defaulted to after the Express slice).
