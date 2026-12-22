@@ -12,8 +12,8 @@
 | 8   | Graph engine: traversal, path                                     | done                     |
 | 9   | Golden-graph benchmark test                                       | done (shop fixture only) |
 | 10  | CLI                                                               | done                     |
-| 11  | Daemon (Fastify, token auth, loopback) + snippet secret redaction | todo                     |
-| 12  | Web UI explorer (frontend-design + unslop skills, user request)   | todo                     |
-| 13  | CI workflow                                                       | todo                     |
+| 11  | Daemon (Fastify, token auth, loopback) + snippet secret redaction | done                     |
+| 12  | Web UI explorer (frontend-design + unslop skills, user request)   | done                     |
+| 13  | CI workflow                                                       | done                     |
 
 Risk: graph UI is the largest unknown; the CLI validates the core independently.
