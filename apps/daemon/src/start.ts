@@ -1,4 +1,5 @@
 import type { AddressInfo } from 'node:net';
+import { removeDaemonFile, writeDaemonFile } from './daemon-file.js';
 import type { WorkspaceHub } from './hub.js';
 import { generateToken } from './security.js';
 import { allowHostsFor, createServer } from './server.js';
@@ -25,10 +26,25 @@ export async function startDaemon(options: {
   const { port } = app.server.address() as AddressInfo;
   allowedHosts.push(...allowHostsFor(port));
   const url = `http://127.0.0.1:${port}`;
+  const home = options.hub.registry.home;
+  writeDaemonFile(home, { url, token });
+  const cleanUp = () => removeDaemonFile(home);
+  process.once('exit', cleanUp);
+  // Ctrl+C ends the process without an 'exit' cleanup otherwise.
+  const onSignal = () => {
+    cleanUp();
+    process.exit(130);
+  };
+  if (process.listenerCount('SIGINT') === 0) process.once('SIGINT', onSignal);
   return {
     url,
     openUrl: (ws) => `${url}/${ws ? `w/${ws}` : ''}#token=${token}`,
     token,
-    close: () => app.close(),
+    close: async () => {
+      cleanUp();
+      process.off('exit', cleanUp);
+      process.off('SIGINT', onSignal);
+      await app.close();
+    },
   };
 }

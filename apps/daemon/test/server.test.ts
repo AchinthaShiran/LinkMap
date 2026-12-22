@@ -8,6 +8,7 @@ import type {
   FolderListing,
   GraphView,
   NodeDetail,
+  PendingAction,
   ReviewItem,
   WorkspaceResponse,
   WorkspaceSummary,
@@ -219,5 +220,40 @@ describe('daemon', () => {
     it('requires the token', async () => {
       expect((await raw('GET', '/folders', undefined, { authorization: '' })).statusCode).toBe(401);
     });
+  });
+
+  // Last: it settles the shop's only open call.
+  it('runs or drops agent actions waiting for approval', async () => {
+    const { repo } = hub.get(shopId);
+    const call = repo.allReferences().find((r) => r.type === 'http');
+    expect(call).toBeDefined();
+    const base = { requestedBy: 'claude-code', createdAt: new Date().toISOString() };
+    repo.addPendingAction({
+      ...base,
+      id: 'edit-1',
+      kind: 'edit_file',
+      summary: 'edit api/src/server.js',
+      payload: { repository: 'api', path: 'src/server.js', oldText: 'a', newText: 'b' },
+    });
+    repo.addPendingAction({
+      ...base,
+      id: 'decide-1',
+      kind: 'decide_link',
+      summary: 'reject every match',
+      payload: { reference: call?.id, endpoint: 'reject' },
+    });
+    expect((await api('GET', '/approvals')).json<PendingAction[]>().map((a) => a.id)).toEqual([
+      'edit-1',
+      'decide-1',
+    ]);
+
+    // Declining leaves the files alone.
+    expect((await api('POST', '/approvals/edit-1', { approve: false })).json()).toEqual({
+      message: 'Declined: edit api/src/server.js.',
+    });
+    expect((await api('POST', '/approvals/decide-1', { approve: true })).statusCode).toBe(200);
+    expect(repo.decisions().get(call?.id ?? '')?.targetNodeId).toBeNull();
+    expect((await api('GET', '/approvals')).json()).toEqual([]);
+    expect((await api('POST', '/approvals/decide-1', { approve: true })).statusCode).toBe(404);
   });
 });

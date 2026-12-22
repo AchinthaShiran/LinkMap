@@ -7,6 +7,7 @@ import { linkWorkspace } from '@linkmap/linker';
 import { DETECTORS, PLUGINS } from '@linkmap/workspaces';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { ElicitRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createLinkMapMcpServer, type EditMode, type WorkspaceSource } from '../src/index.js';
 
@@ -34,17 +35,34 @@ describe('LinkMap MCP server', () => {
     linkWorkspace(repo);
   });
 
-  const connect = async (editMode: EditMode = 'direct') => {
+  /**
+   * `answer` makes the test client support MCP elicitation and reply to every approval
+   * question with it; without one the client can't be asked, as in older MCP clients.
+   */
+  const connect = async (
+    editMode: EditMode = 'direct',
+    answer?: 'accept' | 'decline' | 'cancel',
+  ) => {
     const server = createLinkMapMcpServer({ source, editMode });
     const [a, b] = InMemoryTransport.createLinkedPair();
-    const client = new Client({ name: 'test', version: '1' });
+    const client = new Client(
+      { name: 'test', version: '1' },
+      answer ? { capabilities: { elicitation: {} } } : {},
+    );
+    const asked: string[] = [];
+    if (answer) {
+      client.setRequestHandler(ElicitRequestSchema, async (request) => {
+        asked.push(request.params.message);
+        return { action: answer, ...(answer === 'accept' ? { content: {} } : {}) };
+      });
+    }
     await Promise.all([server.connect(a), client.connect(b)]);
     const call = async (name: string, args: Record<string, unknown> = {}) => {
       const result = await client.callTool({ name, arguments: args });
       const text = (result.content as { text: string }[]).map((c) => c.text).join('');
       return { text, isError: result.isError === true };
     };
-    return { client, call };
+    return { client, call, asked };
   };
 
   it('lists its tools', async () => {
@@ -79,7 +97,7 @@ describe('LinkMap MCP server', () => {
     expect(node.text).toMatch(/http_calls function createOrder \[web\]/);
     expect(
       (await call('links_between', { from_repository: 'web', to_repository: 'api' })).text,
-    ).toMatch(/^6 links from web to api/);
+    ).toMatch(/^6 links from web to api/m);
     expect((await call('unresolved_calls')).text).toContain('analytics.example.com');
     expect((await call('impact', { node: 'POST /api/orders' })).text).toMatch(
       /things depend on POST \/api\/orders/,
@@ -112,7 +130,7 @@ describe('LinkMap MCP server', () => {
     };
 
     allowEdits = false;
-    const direct = await connect('direct');
+    const direct = await connect('direct', 'accept');
     expect((await direct.call('edit_file', edit)).text).toContain('turned off');
 
     allowEdits = true;
@@ -123,6 +141,8 @@ describe('LinkMap MCP server', () => {
     expect(readFileSync(target, 'utf8')).toBe(before);
 
     expect((await direct.call('edit_file', edit)).text).toBe('Edited api/src/server.js.');
+    // The person was asked first, and saw the change.
+    expect(direct.asked.at(-1)).toContain("Replace:\n'/health'");
     expect(readFileSync(target, 'utf8')).toContain("'/healthz'");
     expect((await direct.call('edit_file', edit)).isError).toBe(true); // old text is gone now
     expect(
@@ -131,8 +151,48 @@ describe('LinkMap MCP server', () => {
     ).toBe(true);
   });
 
-  it('reviews uncertain links only where the user allowed it', async () => {
+  it('asks before changing anything, and waits in LinkMap when it cannot ask', async () => {
+    allowEdits = true;
+    const target = join(root, 'shop/api/src/server.js');
+    const before = readFileSync(target, 'utf8');
+    const edit = {
+      repository: 'api',
+      path: 'src/server.js',
+      old_text: 'app.listen(',
+      new_text: 'x(',
+    };
+
+    const declining = await connect('direct', 'decline');
+    expect((await declining.call('edit_file', edit)).text).toContain('The user declined');
+
+    const dismissed = await connect('direct', 'cancel');
+    expect((await dismissed.call('edit_file', edit)).text).toContain(
+      'Waiting for approval in LinkMap',
+    );
+    const silent = await connect('direct'); // a client that can't be asked
+    const waiting = await silent.call('edit_file', edit);
+    expect(waiting.text).toContain('Waiting for approval in LinkMap: edit api/src/server.js');
+    expect(waiting.text).toContain('linkmap serve'); // no LinkMap server is running in tests
+    expect(readFileSync(target, 'utf8')).toBe(before);
+
+    const pending = repo.pendingActions();
+    expect(pending).toHaveLength(2);
+    expect(pending[0]).toMatchObject({ kind: 'edit_file', requestedBy: 'test' });
+    for (const a of pending) repo.takePendingAction(a.id);
+    allowEdits = false;
+  });
+
+  it('draws routes and neighbourhoods as text', async () => {
     const { call } = await connect();
+    const route = await call('trace', { from: 'ProductCard', to: 'getProduct' });
+    expect(route.text).toContain('┌ [web] ProductCard');
+    expect(route.text).toContain('▼');
+    const node = await call('get_node', { node: 'ProductCard' });
+    expect(node.text).toContain('● [web] ProductCard');
+  });
+
+  it('reviews uncertain links only where the user allowed it', async () => {
+    const { call } = await connect('direct', 'accept');
     // The shop fixture leaves only an external call open, which is never sent for checking.
     expect((await call('uncertain_links')).text).toBe('No uncertain links left to check.');
     const external = repo.unresolvedReferences()[0];

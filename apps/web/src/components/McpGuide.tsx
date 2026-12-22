@@ -26,7 +26,7 @@ const GROUPS: { title: string; when: string; tools: [string, string][] }[] = [
   },
   {
     title: 'Change files',
-    when: 'Only when File changes allows it',
+    when: 'Only when File changes allows it, and after you approve',
     tools: [['edit_file, create_file', 'Edit or add files in your repositories']],
   },
 ];
@@ -53,6 +53,19 @@ export function McpGuide() {
         <li>
           Nothing leaves your computer through LinkMap. The agent sends what it reads to its own
           model, under its own plan.
+        </li>
+      </ul>
+
+      <h3>What you see in Claude Code</h3>
+      <ul className="mcp-facts">
+        <li>
+          Replies about routes, links and dependencies include a small diagram, and a link that
+          opens the same place in LinkMap while LinkMap is running.
+        </li>
+        <li>
+          Before an agent edits a file or settles a link, LinkMap asks you in Claude Code. If the
+          question can't be shown there, or you don't answer within five minutes, the change waits
+          under Approvals in this app instead. Nothing changes until you approve it.
         </li>
       </ul>
 

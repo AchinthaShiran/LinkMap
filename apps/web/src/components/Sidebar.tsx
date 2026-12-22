@@ -71,10 +71,16 @@ function WorkspaceSection({ nav }: { nav: WorkspaceNav }) {
     queryFn: workspaceApi(workspace.id).review,
   });
   const toCheck = review.data?.length ?? 0;
+  const approvals = useQuery({
+    queryKey: ['ws', workspace.id, 'approvals'],
+    queryFn: workspaceApi(workspace.id).approvals,
+  });
+  const waiting = approvals.data?.length ?? 0;
   const [adding, setAdding] = useState(false);
   const views: { view: View; icon: IconName; label: string }[] = [
     { view: 'map', icon: 'map', label: 'Map' },
     { view: 'review', icon: 'review', label: 'Review links' },
+    { view: 'approvals', icon: 'shield', label: 'Approvals' },
     { view: 'services', icon: 'globe', label: 'Outside services' },
     { view: 'trace', icon: 'trace', label: 'Trace a change' },
     { view: 'ask', icon: 'ask', label: 'Ask' },
@@ -113,7 +119,7 @@ function WorkspaceSection({ nav }: { nav: WorkspaceNav }) {
             label={v.label}
             current={nav.view === v.view}
             onClick={() => nav.onView(v.view)}
-            count={v.view === 'review' ? toCheck : undefined}
+            count={v.view === 'review' ? toCheck : v.view === 'approvals' ? waiting : undefined}
           />
         ))}
       </div>

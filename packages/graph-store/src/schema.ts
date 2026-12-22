@@ -127,4 +127,15 @@ export const MIGRATIONS: string[] = [
     calls INTEGER NOT NULL
   );
   `,
+  `
+  -- Agent actions waiting for a person's approval (file edits, link decisions).
+  CREATE TABLE pending_action (
+    id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    payload TEXT NOT NULL,
+    requested_by TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  `,
 ];

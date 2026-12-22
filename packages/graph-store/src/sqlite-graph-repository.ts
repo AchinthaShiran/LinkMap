@@ -16,6 +16,7 @@ import {
   type LinkCandidate,
   type LinkResult,
   type NodeQuery,
+  type PendingAction,
   type Project,
   type Reference,
   stableId,
@@ -397,6 +398,31 @@ export class SqliteGraphRepository implements GraphRepository {
       outputTokens: Number(r?.output_tokens ?? 0),
       calls: Number(r?.calls ?? 0),
     };
+  }
+
+  pendingActions(): PendingAction[] {
+    return (this.db.prepare('SELECT * FROM pending_action ORDER BY created_at').all() as Row[]).map(
+      (r) => ({
+        id: String(r.id),
+        kind: String(r.kind) as PendingAction['kind'],
+        summary: String(r.summary),
+        payload: JSON.parse(String(r.payload)) as Record<string, unknown>,
+        requestedBy: String(r.requested_by),
+        createdAt: String(r.created_at),
+      }),
+    );
+  }
+
+  addPendingAction(a: PendingAction): void {
+    this.db
+      .prepare('INSERT INTO pending_action VALUES (?, ?, ?, ?, ?, ?)')
+      .run(a.id, a.kind, a.summary, JSON.stringify(a.payload), a.requestedBy, a.createdAt);
+  }
+
+  takePendingAction(id: string): PendingAction | undefined {
+    const found = this.pendingActions().find((a) => a.id === id);
+    if (found) this.db.prepare('DELETE FROM pending_action WHERE id = ?').run(id);
+    return found;
   }
 
   ignoredHosts(): string[] {

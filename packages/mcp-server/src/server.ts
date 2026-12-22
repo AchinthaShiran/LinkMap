@@ -8,6 +8,7 @@ import { linkWorkspace } from '@linkmap/linker';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
+import { excerpt, withApproval } from './approvals.js';
 import {
   applyEdit,
   FileAccessError,
@@ -17,6 +18,7 @@ import {
   readProjectFile,
 } from './files.js';
 import type { WorkspaceSource } from './source.js';
+import { neighbourhood, routeDiagram, tree } from './visual.js';
 
 export const SERVER_NAME = 'linkmap';
 
@@ -70,6 +72,14 @@ export function createLinkMapMcpServer(options: ServerOptions): McpServer {
       );
     }
     return source.open(found.id);
+  };
+
+  /** A link that opens the LinkMap web app at the right place, when LinkMap is running. */
+  const openLink = (workspaceId: string, query = '') => {
+    const url = source.webUrl?.(workspaceId, query);
+    return url
+      ? `Open in LinkMap: ${url}`
+      : 'To see this in LinkMap, start it with `linkmap serve`.';
   };
 
   const tool = <S extends z.ZodRawShape>(
@@ -167,9 +177,13 @@ export function createLinkMapMcpServer(options: ServerOptions): McpServer {
       inputSchema: { workspace: workspaceArg, node: z.string().min(1).max(300) },
     },
     ({ workspace, node }) => {
-      const { repo } = pick(workspace);
+      const { info, repo } = pick(workspace);
       const projects = projectNames(repo);
       const n = findNode(repo, node);
+      const ends = (direction: 'out' | 'in') =>
+        repo
+          .edgesOf(n.id, direction, DEPENDENCY_EDGES)
+          .flatMap((e) => repo.getNode(direction === 'out' ? e.dst : e.src) ?? []);
       const section = (title: string, direction: 'out' | 'in') => {
         const edges = repo.edgesOf(n.id, direction, DEPENDENCY_EDGES).slice(0, 60);
         if (edges.length === 0) return `${title}: nothing`;
@@ -177,8 +191,10 @@ export function createLinkMapMcpServer(options: ServerOptions): McpServer {
       };
       return [
         describeNode(n, projects),
+        neighbourhood(n, ends('in'), ends('out'), projects),
         section('Depends on', 'out'),
         section('Used by', 'in'),
+        openLink(info.id, `focus=${encodeURIComponent(n.id)}`),
       ].join('\n\n');
     },
   );
@@ -196,16 +212,19 @@ export function createLinkMapMcpServer(options: ServerOptions): McpServer {
       },
     },
     ({ workspace, node, depth }) => {
-      const { repo } = pick(workspace);
+      const { info, repo } = pick(workspace);
       const projects = projectNames(repo);
       const n = findNode(repo, node);
       const items = traverse(repo, n.id, 'in', { maxDepth: depth ?? 6 }).slice(0, 200);
       if (items.length === 0) return `Nothing depends on ${label(n)}.`;
       return [
         `${items.length} things depend on ${label(n)}:`,
+        tree(n, items, projects),
         ...items.map(
           (r) => `${'  '.repeat(r.depth - 1)}- ${describeNode(r.node, projects)} (${r.confidence})`,
         ),
+        '',
+        openLink(info.id, `focus=${encodeURIComponent(n.id)}`),
       ].join('\n');
     },
   );
@@ -223,15 +242,20 @@ export function createLinkMapMcpServer(options: ServerOptions): McpServer {
       },
     },
     ({ workspace, from, to }) => {
-      const { repo } = pick(workspace);
+      const { info, repo } = pick(workspace);
       const projects = projectNames(repo);
       const a = findNode(repo, from);
       const b = findNode(repo, to);
       const steps = findPath(repo, a.id, b.id);
       if (!steps) return `No route from ${label(a)} to ${label(b)}.`;
-      return steps
-        .map((s) => (s.via ? `  -> ${s.via.kind}: ` : '') + describeNode(s.node, projects))
-        .join('\n');
+      return [
+        routeDiagram(steps, projects),
+        steps
+          .map((s) => (s.via ? `  -> ${s.via.kind}: ` : '') + describeNode(s.node, projects))
+          .join('\n'),
+        '',
+        openLink(info.id, `focus=${encodeURIComponent(a.id)}`),
+      ].join('\n');
     },
   );
 
@@ -248,7 +272,7 @@ export function createLinkMapMcpServer(options: ServerOptions): McpServer {
       },
     },
     ({ workspace, from_repository, to_repository }) => {
-      const { repo } = pick(workspace);
+      const { info, repo } = pick(workspace);
       const projects = repo.listProjects();
       const names = projectNames(repo);
       const from = findProject(projects, from_repository);
@@ -264,8 +288,13 @@ export function createLinkMapMcpServer(options: ServerOptions): McpServer {
             );
         }
       }
+      const diagram = [
+        '```',
+        `[${from.name}] ──${lines.length} ${lines.length === 1 ? 'link' : 'links'}──▶ [${to.name}]`,
+        '```',
+      ].join('\n');
       return lines.length
-        ? `${lines.length} links from ${from.name} to ${to.name}:\n${lines.join('\n')}`
+        ? `${diagram}\n${lines.length} links from ${from.name} to ${to.name}:\n${lines.join('\n')}\n\n${openLink(info.id)}`
         : `No links from ${from.name} to ${to.name}.`;
     },
   );
@@ -384,11 +413,22 @@ export function createLinkMapMcpServer(options: ServerOptions): McpServer {
       const { info, repo } = pick(workspace);
       editsAllowed(info.id);
       const edit = { repository, path, oldText: old_text, newText: new_text };
+      const prepared = prepareEdit(repo.listProjects(), edit);
       if (editMode === 'propose') {
-        const prepared = prepareEdit(repo.listProjects(), edit);
         return `Proposed a change to ${prepared.project.name}/${prepared.relative}. The user will review it and may apply it.`;
       }
-      return applyEdit(repo.listProjects(), edit);
+      return withApproval(
+        server,
+        repo,
+        {
+          kind: 'edit_file',
+          summary: `edit ${prepared.project.name}/${prepared.relative}`,
+          detail: `Replace:\n${excerpt(old_text)}\n\nWith:\n${excerpt(new_text)}`,
+          payload: edit,
+          run: () => applyEdit(repo.listProjects(), edit),
+        },
+        openLink(info.id, 'view=approvals'),
+      );
     },
   );
 
@@ -412,11 +452,22 @@ export function createLinkMapMcpServer(options: ServerOptions): McpServer {
       const { info, repo } = pick(workspace);
       editsAllowed(info.id);
       const edit = { repository, path, newText: content };
+      const prepared = prepareEdit(repo.listProjects(), edit);
       if (editMode === 'propose') {
-        const prepared = prepareEdit(repo.listProjects(), edit);
         return `Proposed a new file ${prepared.project.name}/${prepared.relative}. The user will review it and may create it.`;
       }
-      return applyEdit(repo.listProjects(), edit);
+      return withApproval(
+        server,
+        repo,
+        {
+          kind: 'create_file',
+          summary: `create ${prepared.project.name}/${prepared.relative}`,
+          detail: excerpt(content),
+          payload: edit,
+          run: () => applyEdit(repo.listProjects(), edit),
+        },
+        openLink(info.id, 'view=approvals'),
+      );
     },
   );
 
@@ -525,13 +576,32 @@ export function createLinkMapMcpServer(options: ServerOptions): McpServer {
       if (target && repo.getNode(target)?.kind !== 'endpoint') {
         throw new FileAccessError(`${endpoint} is not an endpoint.`);
       }
-      repo.saveDecision({
-        referenceId: reference,
-        targetNodeId: target,
-        decidedAt: new Date().toISOString(),
-      });
-      linkWorkspace(repo);
-      return target ? `Confirmed the link to ${target}.` : 'Rejected every match for this call.';
+      const targetNode = target ? repo.getNode(target) : undefined;
+      const call = ref.type === 'http' ? `${ref.method ?? ''} ${ref.url}`.trim() : reference;
+      return withApproval(
+        server,
+        repo,
+        {
+          kind: 'decide_link',
+          summary: targetNode
+            ? `confirm that ${call} reaches ${label(targetNode)}`
+            : `reject every match for ${call}`,
+          detail: `Called from ${ref.location.path}:${ref.location.startLine}`,
+          payload: { reference, endpoint },
+          run: () => {
+            repo.saveDecision({
+              referenceId: reference,
+              targetNodeId: target,
+              decidedAt: new Date().toISOString(),
+            });
+            linkWorkspace(repo);
+            return target
+              ? `Confirmed the link to ${target}.`
+              : 'Rejected every match for this call.';
+          },
+        },
+        openLink(info.id, 'view=approvals'),
+      );
     },
   );
 

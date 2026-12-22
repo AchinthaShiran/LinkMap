@@ -218,9 +218,7 @@ export function withServices(view: GraphView, services: readonly ExternalService
         (use.from && shown.has(use.from.id) && use.from.id) ||
         view.nodes.find(
           (n) =>
-            n.kind !== 'project' &&
-            n.projectId === use.projectId &&
-            n.location?.path === use.path,
+            n.kind !== 'project' && n.projectId === use.projectId && n.location?.path === use.path,
         )?.id ||
         (shown.has(use.projectId) ? use.projectId : undefined);
       if (!src) continue;
