@@ -52,19 +52,19 @@ export function Sidebar(props: { nav?: WorkspaceNav }) {
       )}
 
       <div className="sidebar-foot">
-        <NavItem
+        <IconButton
           icon="settings"
           label="AI and agents"
           current={location.page === 'settings'}
           onClick={() => navigate({ page: 'settings' })}
         />
-        <NavItem
+        <IconButton
           icon="shield"
           label="Audit trail"
           current={location.page === 'audit'}
           onClick={() => navigate({ page: 'audit' })}
         />
-        <NavItem
+        <IconButton
           icon="user"
           label="Account"
           current={location.page === 'account'}
@@ -90,35 +90,63 @@ function WorkspaceSection({ nav }: { nav: WorkspaceNav }) {
   });
   const waiting = approvals.data?.length ?? 0;
   const [adding, setAdding] = useState(false);
-  const views: { view: View; icon: IconName; label: string }[] = [
+  /** What you look at, then what waits for you. */
+  const explore: { view: View; icon: IconName; label: string }[] = [
     { view: 'map', icon: 'map', label: 'Map' },
-    { view: 'review', icon: 'review', label: 'Review links' },
-    { view: 'approvals', icon: 'shield', label: 'Approvals' },
-    { view: 'services', icon: 'globe', label: 'Outside services' },
-    { view: 'memory', icon: 'memory', label: 'Memory' },
     { view: 'trace', icon: 'trace', label: 'Trace a change' },
-    { view: 'ask', icon: 'ask', label: 'Ask' },
-    { view: 'workspace-settings', icon: 'settings', label: 'Workspace settings' },
+    { view: 'memory', icon: 'memory', label: 'Memory' },
+    { view: 'services', icon: 'globe', label: 'Outside services' },
+  ];
+  const inbox: { view: View; icon: IconName; label: string; count: number }[] = [
+    { view: 'review', icon: 'review', label: 'Review links', count: toCheck },
+    { view: 'approvals', icon: 'shield', label: 'Approvals', count: waiting },
   ];
   return (
     <>
-      <WorkspaceSwitcher workspace={workspace} workspaces={workspaces.data ?? []} />
+      <div className="ws-row">
+        <WorkspaceSwitcher workspace={workspace} workspaces={workspaces.data ?? []} />
+        <IconButton
+          icon="settings"
+          label="Workspace settings"
+          current={nav.view === 'workspace-settings'}
+          onClick={() => nav.onView('workspace-settings')}
+        />
+      </div>
 
       <div className="nav">
-        {views.map((v) => (
+        {explore.map((v) => (
           <NavItem
             key={v.view}
             icon={v.icon}
             label={v.label}
             current={nav.view === v.view}
             onClick={() => nav.onView(v.view)}
-            count={v.view === 'review' ? toCheck : v.view === 'approvals' ? waiting : undefined}
+          />
+        ))}
+      </div>
+      <div className="nav nav-inbox">
+        {inbox.map((v) => (
+          <NavItem
+            key={v.view}
+            icon={v.icon}
+            label={v.label}
+            current={nav.view === v.view}
+            onClick={() => nav.onView(v.view)}
+            count={v.count}
           />
         ))}
       </div>
 
       <section className="sidebar-section" aria-labelledby="repos-heading">
-        <h2 id="repos-heading">Repositories</h2>
+        <div className="sidebar-section-head">
+          <h2 id="repos-heading">Repositories</h2>
+          <IconButton
+            icon="plus"
+            label="Add a repository"
+            current={false}
+            onClick={() => setAdding(true)}
+          />
+        </div>
         {workspace.projects.length === 0 ? (
           <p className="muted" style={{ padding: '0 0.6rem' }}>
             None yet.
@@ -147,14 +175,6 @@ function WorkspaceSection({ nav }: { nav: WorkspaceNav }) {
             ))}
           </ul>
         )}
-        <button
-          type="button"
-          className="button quiet small add-repo"
-          onClick={() => setAdding(true)}
-        >
-          <Icon name="plus" size={14} />
-          Add a repository
-        </button>
       </section>
 
       {adding && (
@@ -169,6 +189,22 @@ function WorkspaceSection({ nav }: { nav: WorkspaceNav }) {
         />
       )}
     </>
+  );
+}
+
+/** A square icon button; its name shows as a tooltip and is read by screen readers. */
+function IconButton(props: { icon: IconName; label: string; current: boolean; onClick(): void }) {
+  return (
+    <button
+      type="button"
+      className="icon-nav"
+      aria-label={props.label}
+      title={props.label}
+      aria-current={props.current ? 'page' : undefined}
+      onClick={props.onClick}
+    >
+      <Icon name={props.icon} size={17} />
+    </button>
   );
 }
 
@@ -205,15 +241,16 @@ const THEME_ICON: Record<ThemeChoice, IconName> = { system: 'system', light: 'su
 
 function ThemeToggle() {
   const [choice, setChoice] = useTheme();
+  const label = `${THEME_LABEL[choice]}. Switch between system, light and dark`;
   return (
     <button
       type="button"
-      className="nav-item"
+      className="icon-nav"
+      aria-label={label}
+      title={label}
       onClick={() => setChoice(NEXT[choice])}
-      title="Switch between system, light and dark"
     >
-      <Icon name={THEME_ICON[choice]} />
-      {THEME_LABEL[choice]}
+      <Icon name={THEME_ICON[choice]} size={17} />
     </button>
   );
 }
