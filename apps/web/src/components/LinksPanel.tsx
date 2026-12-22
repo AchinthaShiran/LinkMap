@@ -41,7 +41,7 @@ export function LinksPanel(props: {
         <span className="kind">Between repositories</span>
         <h2 className="link-pair">
           <span style={{ color: lineColour(props.from, props.projects) }}>{name(props.from)}</span>
-          <span aria-label="to"> to </span>
+          <span> to </span>
           <span style={{ color: lineColour(props.to, props.projects) }}>{name(props.to)}</span>
         </h2>
         {links.data && (
