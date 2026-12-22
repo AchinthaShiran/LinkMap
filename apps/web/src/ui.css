@@ -4030,3 +4030,19 @@ h3,
 .legend.legend-chip:hover {
   border-color: var(--accent);
 }
+
+/* Ask sits on the left, just past the zoom buttons; the map key takes the right corner. */
+.ask-fab {
+  right: auto;
+  left: calc(var(--rail) + 4rem);
+}
+
+.legend {
+  right: 1rem;
+}
+
+@media (max-width: 760px) {
+  .ask-fab {
+    left: 4rem;
+  }
+}
