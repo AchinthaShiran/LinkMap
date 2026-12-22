@@ -1816,3 +1816,10 @@ a.wordmark {
 .live-note:empty {
   display: none;
 }
+
+.back-button {
+  max-width: 22rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
