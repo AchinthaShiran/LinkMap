@@ -78,9 +78,34 @@ export class SettingsStore {
   }
 }
 
+/**
+ * Gemini was its own provider before it joined Vertex AI. A saved Gemini choice becomes Vertex AI
+ * with the Gemini model, so it keeps answering the same way.
+ */
+function adoptGemini(input: Record<string, unknown>): void {
+  const models = (input.models && typeof input.models === 'object' ? input.models : {}) as Record<
+    string,
+    unknown
+  >;
+  const geminiModel =
+    typeof models.gemini === 'string' && models.gemini ? models.gemini : 'gemini-2.5-pro';
+  const lc = input.linkCheck as Record<string, unknown> | undefined;
+  if (input.provider === 'gemini') {
+    input.provider = 'vertex';
+    models.vertex = geminiModel;
+  }
+  if (lc && lc.provider === 'gemini') {
+    lc.provider = 'vertex';
+    if (!lc.model) lc.model = geminiModel;
+  }
+  delete models.gemini;
+  input.models = models;
+}
+
 /** Keeps only known fields with valid values, so a hand-edited file can't smuggle anything in. */
 export function normalize(raw: unknown): AssistantSettings {
   const input = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  adoptGemini(input);
   const provider = isProviderId(input.provider) ? input.provider : DEFAULT_SETTINGS.provider;
   const models: AssistantSettings['models'] = {};
   if (input.models && typeof input.models === 'object') {

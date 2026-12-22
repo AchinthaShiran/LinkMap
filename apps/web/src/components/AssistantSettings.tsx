@@ -3,25 +3,26 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useEffect, useState } from 'react';
 import { api } from '../api';
 import { AgentConnect } from './AgentConnect';
-import { ClaudeCodeSetup } from './ClaudeCodeSetup';
 import { Loading, Spinner } from './Loading';
 import { ModelSettings } from './ModelSettings';
 import { NumberField } from './SettingsFields';
 
-type Tab = 'claude-code' | 'agents' | 'model' | 'checks';
+type Tab = 'agents' | 'model' | 'checks';
 
 const TABS: { id: Tab; label: string; group: string; aliases?: string[] }[] = [
-  { id: 'claude-code', label: 'Claude Code', group: 'Agents that use LinkMap' },
-  { id: 'agents', label: 'Other agents', group: 'Agents that use LinkMap', aliases: ['mcp'] },
+  {
+    id: 'agents',
+    label: 'Agents',
+    group: 'Agents that use LinkMap',
+    aliases: ['mcp', 'claude-code'],
+  },
   { id: 'model', label: 'Models', group: 'AI inside LinkMap' },
   { id: 'checks', label: 'AI link checks', group: 'AI inside LinkMap' },
 ];
 
 const INTRO: Record<Tab, string> = {
-  'claude-code':
-    'Claude Code connects straight to LinkMap and calls its tools to read your map and memory, trace changes and review uncertain links. It runs on your Claude plan, so it needs no model or key here.',
   agents:
-    'The same direct connection for Copilot, Cursor, Windsurf and any other agent that supports MCP. Each agent uses its own model.',
+    'Claude Code, Copilot, Cursor, Windsurf and any other agent that supports MCP connect straight to LinkMap and call its tools to read your map and memory, trace changes and review uncertain links. Each agent uses its own model, so it needs no model or key here.',
   model:
     "Models LinkMap calls itself: to answer in the Ask chat and to run AI link checks. Agents connected above use their own models and don't need one here. Set up several and switch between them in the chat.",
   checks:
@@ -31,7 +32,7 @@ const INTRO: Record<Tab, string> = {
 /** The section named in the address (#checks), so links can open one directly. */
 function initialTab(): Tab {
   const hash = location.hash.slice(1);
-  return TABS.find((t) => t.id === hash || t.aliases?.includes(hash))?.id ?? 'claude-code';
+  return TABS.find((t) => t.id === hash || t.aliases?.includes(hash))?.id ?? 'agents';
 }
 
 export function AssistantSettings() {
@@ -89,10 +90,9 @@ export function AssistantSettings() {
 
   const count = (ids: string[]) => ids.filter((id) => live.some((w) => w.id === id)).length;
   const status: Record<Tab, { text: string; ok?: boolean }> = {
-    'claude-code': claude.data?.connected
-      ? { text: 'Connected', ok: true }
-      : { text: claude.isPending ? 'Checking…' : 'Not connected' },
-    agents: { text: mcpKey ? 'Ready to connect' : 'Key changes on restart', ok: !!mcpKey },
+    agents: claude.data?.connected
+      ? { text: 'Claude Code connected', ok: true }
+      : { text: mcpKey ? 'Ready to connect' : 'Key changes on restart', ok: !!mcpKey },
     model: (() => {
       const set = providers.filter((p) => p.ready).length;
       return set
@@ -170,10 +170,13 @@ export function AssistantSettings() {
             aria-labelledby={`tab-${track}`}
           >
             <p className="settings-intro">{INTRO[track]}</p>
-            {track === 'claude-code' ? (
-              <ClaudeCodeSetup allowed={check.allow.length > 0} />
-            ) : track === 'agents' ? (
-              <AgentConnect mcpUrl={mcpUrl} mcpKey={mcpKey} cliPath={cliPath} />
+            {track === 'agents' ? (
+              <AgentConnect
+                mcpUrl={mcpUrl}
+                mcpKey={mcpKey}
+                cliPath={cliPath}
+                allowed={check.allow.length > 0}
+              />
             ) : track === 'model' ? (
               <ModelSettings providers={providers} draft={draft} onChange={setDraft} />
             ) : (

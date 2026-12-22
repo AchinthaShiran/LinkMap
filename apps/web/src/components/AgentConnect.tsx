@@ -1,25 +1,27 @@
 import { useState } from 'react';
-import { AGENT_INSTRUCTIONS, vscodeMcpConfig } from '../agent-instructions';
+import { AGENT_INSTRUCTIONS, setupPrompt, vscodeMcpConfig } from '../agent-instructions';
+import { ClaudeCodeConnect, ReviewSteps } from './ClaudeCodeSetup';
 import { McpGuide } from './McpGuide';
 import { Snippet } from './SettingsFields';
 
 type Client = 'vscode' | 'cursor' | 'claude' | 'stdio';
 
 const CLIENTS: { id: Client; label: string }[] = [
+  { id: 'claude', label: 'Claude Code' },
   { id: 'vscode', label: 'VS Code (Copilot)' },
   { id: 'cursor', label: 'Cursor, Windsurf, others' },
-  { id: 'claude', label: 'Claude Code (terminal)' },
   { id: 'stdio', label: 'Inside the agent (stdio)' },
 ];
 
-/** Connecting any MCP agent: pick the client, copy its config, then add the usage guide. */
+/** Connecting any agent, Claude Code included: pick the client, copy its config, then add the usage guide. */
 export function AgentConnect(props: {
   mcpUrl: string;
   mcpKey: string | null | undefined;
   cliPath: string | null | undefined;
+  allowed: boolean;
 }) {
   const { mcpUrl, mcpKey, cliPath } = props;
-  const [client, setClient] = useState<Client>('vscode');
+  const [client, setClient] = useState<Client>('claude');
   const auth = `Bearer ${mcpKey ?? '<start LinkMap with linkmap serve to get a key>'}`;
   const http = JSON.stringify(
     { mcpServers: { linkmap: { type: 'http', url: mcpUrl, headers: { Authorization: auth } } } },
@@ -45,6 +47,11 @@ export function AgentConnect(props: {
         <span className="n">1</span>
         <h2>Add LinkMap to your agent</h2>
         <div className="body">
+          <Snippet
+            label="Quickest: paste this into your agent's chat"
+            text={setupPrompt(mcpUrl, auth)}
+            note="The agent adds LinkMap to its MCP config and writes the instructions file (CLAUDE.md, AGENTS.md or copilot-instructions.md) itself. Or set it up by hand below."
+          />
           <fieldset className="segmented">
             <legend className="visually-hidden">Your agent</legend>
             {CLIENTS.map((c) => (
@@ -71,11 +78,13 @@ export function AgentConnect(props: {
               text={http}
             />
           ) : client === 'claude' ? (
-            <Snippet
-              label="Run in a terminal"
-              text={`claude mcp add --scope user --transport http linkmap ${mcpUrl} --header "Authorization: ${auth}"`}
-              note="Or use the Claude Code section, which connects it for you."
-            />
+            <>
+              <ClaudeCodeConnect />
+              <Snippet
+                label="Or run in a terminal"
+                text={`claude mcp add --scope user --transport http linkmap ${mcpUrl} --header "Authorization: ${auth}"`}
+              />
+            </>
           ) : (
             <>
               <Snippet label="Claude Code" text={`claude mcp add linkmap -- ${command}`} />
@@ -114,6 +123,7 @@ export function AgentConnect(props: {
           <McpGuide />
         </div>
       </li>
+      <ReviewSteps allowed={props.allowed} first={4} />
     </ol>
   );
 }
