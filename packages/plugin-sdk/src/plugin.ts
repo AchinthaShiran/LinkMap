@@ -1,7 +1,7 @@
 import type Parser from 'web-tree-sitter';
 import type { FactsBuilder } from './facts-builder.js';
 
-export type SourceLanguage = 'typescript' | 'tsx' | 'javascript';
+export type SourceLanguage = 'typescript' | 'tsx' | 'javascript' | 'python';
 
 export interface ProjectInfo {
   id: string;

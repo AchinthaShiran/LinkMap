@@ -1,0 +1,17 @@
+{
+  "name": "@linkmap/plugin-fw-fastapi",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@linkmap/plugin-sdk": "workspace:*",
+    "web-tree-sitter": "0.22.6"
+  },
+  "devDependencies": {
+    "@linkmap/domain": "workspace:*",
+    "@linkmap/plugin-lang-python": "workspace:*"
+  }
+}

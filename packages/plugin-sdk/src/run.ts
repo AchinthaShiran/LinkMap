@@ -8,6 +8,7 @@ export function languageFor(path: string): SourceLanguage | undefined {
   if (/\.(ts|mts|cts)$/.test(path)) return 'typescript';
   if (/\.tsx$/.test(path)) return 'tsx';
   if (/\.(js|jsx|mjs|cjs)$/.test(path)) return 'javascript';
+  if (/\.py$/.test(path)) return 'python';
   return undefined;
 }
 

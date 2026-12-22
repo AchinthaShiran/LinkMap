@@ -14,6 +14,7 @@ import {
   type UserDecision,
 } from '@linkmap/domain';
 import { composeExpressPaths } from './express-routes.js';
+import { composeFastapiPaths } from './fastapi-routes.js';
 import { type EndpointTarget, matchHttpCall, THRESHOLDS } from './http-matcher.js';
 import { NodeIndex } from './node-index.js';
 import { normalizePath } from './paths.js';
@@ -36,7 +37,7 @@ export function computeLinks(input: LinkInput): LinkResult {
   const index = new NodeIndex(input.nodes);
   const result = new LinkBuilder(now);
 
-  const fullPaths = composeExpressPaths(index);
+  const fullPaths = new Map([...composeExpressPaths(index), ...composeFastapiPaths(index)]);
   const endpoints: EndpointTarget[] = [];
   for (const node of index.endpoints) {
     const paths = fullPaths.get(node.id) ?? [String(node.props.localPath ?? node.name)];

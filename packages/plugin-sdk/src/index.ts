@@ -7,3 +7,4 @@ export { extractFile, extractSource, languageFor } from './run.js';
 
 /** Bump when shared extraction behaviour changes (e.g. snippet redaction) to force re-extraction. */
 export const SDK_VERSION = '3';
+export * from './py-eval.js';

@@ -1,4 +1,5 @@
 export { composeExpressPaths } from './express-routes.js';
+export { composeFastapiPaths } from './fastapi-routes.js';
 export {
   type EndpointSuggestion,
   type EndpointTarget,

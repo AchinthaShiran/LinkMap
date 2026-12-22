@@ -13,6 +13,14 @@ const ALWAYS_SKIPPED = [
   'coverage',
   '.next',
   '.linkmap',
+  // Python environments and caches
+  '__pycache__',
+  '.venv',
+  'venv',
+  '.tox',
+  '.mypy_cache',
+  '.pytest_cache',
+  'site-packages',
 ];
 
 export async function readPackageJson(rootPath: string): Promise<PackageJson | undefined> {
