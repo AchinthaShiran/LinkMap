@@ -20,6 +20,11 @@ export interface WorkspaceSource {
   allowEdits(id: string): boolean;
   /** Whether agents may record AI link suggestions for this workspace. */
   allowAiCheck?(id: string): boolean;
+  /**
+   * A link to this workspace in the running LinkMap web app, with the query (e.g.
+   * "focus=<id>"); undefined when no LinkMap server is running.
+   */
+  webUrl?(workspaceId: string, query?: string): string | undefined;
 }
 
 export type { GraphRepository, Project };

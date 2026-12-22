@@ -10,11 +10,27 @@ import type {
   GraphNode,
   GraphStats,
   LinkCandidate,
+  PendingAction,
   Project,
 } from '@linkmap/domain';
 import { z } from 'zod';
 
-export type { Confidence, EdgeKind, Evidence, GraphEdge, GraphNode, GraphStats, Project };
+export type {
+  Confidence,
+  EdgeKind,
+  Evidence,
+  GraphEdge,
+  GraphNode,
+  GraphStats,
+  PendingAction,
+  Project,
+};
+
+/** Approve (run it) or decline (drop it) an agent action waiting in LinkMap. */
+export const ApprovalBody = z.object({ approve: z.boolean() });
+export interface ApprovalResult {
+  message: string;
+}
 
 export const API_PREFIX = '/api/v1';
 

@@ -1,5 +1,6 @@
 import type {
   ApiError,
+  ApprovalResult,
   AssistantInfo,
   AssistantSettings,
   ChangeEvent,
@@ -17,6 +18,7 @@ import type {
   LinkCheckEvent,
   LinkCheckStatus,
   NodeDetail,
+  PendingAction,
   Project,
   ReviewItem,
   ScanResponse,
@@ -113,6 +115,9 @@ export function workspaceApi(id: string) {
     graph: (focus?: string, depth = 2) =>
       call<GraphView>('GET', focus ? `${w}/graph?focus=${q(focus)}&depth=${depth}` : `${w}/graph`),
     review: () => call<ReviewItem[]>('GET', `${w}/review`),
+    approvals: () => call<PendingAction[]>('GET', `${w}/approvals`),
+    resolveApproval: (id: string, approve: boolean) =>
+      call<ApprovalResult>('POST', `${w}/approvals/${q(id)}`, { approve }),
     external: () => call<ExternalService[]>('GET', `${w}/external`),
     links: (from: string, to: string) =>
       call<CrossLink[]>('GET', `${w}/links?from=${q(from)}&to=${q(to)}`),

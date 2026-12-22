@@ -27,6 +27,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import type { FastifyInstance } from 'fastify';
 import { type ClaudeRunner, registerClaudeCode } from './claude-code.js';
 import { type Launch, registerConsoleLogin } from './console-login.js';
+import { webUrlFor } from './daemon-file.js';
 import { type WorkspaceHub, WorkspaceMissing } from './hub.js';
 import { registerLinkCheck } from './link-check.js';
 
@@ -79,6 +80,7 @@ export function hubSource(
     },
     allowEdits: (id) => settings.read().allowEdits.includes(id),
     allowAiCheck: (id) => settings.read().linkCheck.allow.includes(id),
+    webUrl: (id, query) => webUrlFor(hub.registry.home, id, query),
   };
 }
 

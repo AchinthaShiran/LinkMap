@@ -88,6 +88,12 @@ export interface GraphRepository {
   aiUsage(month: string): AiUsage;
   decisions(): Map<string, UserDecision>;
 
+  /** Agent actions waiting for a person's approval, oldest first. */
+  pendingActions(): PendingAction[];
+  addPendingAction(action: PendingAction): void;
+  /** Removes it (approved and run, or declined). Returns it, or undefined if already gone. */
+  takePendingAction(id: string): PendingAction | undefined;
+
   /** External hosts whose calls are not worth reviewing, e.g. analytics. */
   ignoredHosts(): string[];
   setHostIgnored(host: string, ignored: boolean): void;
@@ -99,6 +105,19 @@ export interface GraphRepository {
    */
   changeMark(): string;
   close(): void;
+}
+
+/** An agent action that changes something, held until a person approves it. */
+export interface PendingAction {
+  id: string;
+  kind: 'edit_file' | 'create_file' | 'decide_link';
+  /** One line a person can read: what will change. */
+  summary: string;
+  /** The tool arguments needed to run it later. */
+  payload: Record<string, unknown>;
+  /** Which agent asked, e.g. "claude-code". */
+  requestedBy: string;
+  createdAt: string;
 }
 
 export interface NodeQuery {

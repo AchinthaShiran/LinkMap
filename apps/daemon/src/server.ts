@@ -6,6 +6,8 @@ import fastifyStatic from '@fastify/static';
 import {
   AddProjectBody,
   API_PREFIX,
+  ApprovalBody,
+  type ApprovalResult,
   CreateWorkspaceBody,
   type CrossLink,
   DecisionBody,
@@ -26,7 +28,13 @@ import {
   type TraceResponse,
   type WorkspaceResponse,
 } from '@linkmap/api-contract';
-import type { Direction, GraphEdge, GraphNode, GraphRepository } from '@linkmap/domain';
+import type {
+  Direction,
+  GraphEdge,
+  GraphNode,
+  GraphRepository,
+  PendingAction,
+} from '@linkmap/domain';
 import { DEPENDENCY_EDGES, findPath, traverse } from '@linkmap/graph-engine';
 import { detectProjectTypes } from '@linkmap/indexer';
 import {
@@ -35,6 +43,7 @@ import {
   normalizePath,
   suggestEndpoints,
 } from '@linkmap/linker';
+import { applyEdit } from '@linkmap/mcp-server';
 import { DETECTORS } from '@linkmap/workspaces';
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import { ZodError, type z } from 'zod';
@@ -275,6 +284,20 @@ export async function createServer(options: DaemonOptions): Promise<FastifyInsta
         return reply.code(204).send();
       });
 
+      scoped.get(
+        '/approvals',
+        async (req): Promise<PendingAction[]> => ws(req).repo.pendingActions(),
+      );
+
+      scoped.post('/approvals/:id', async (req): Promise<ApprovalResult> => {
+        const { repo } = ws(req);
+        const body = parse(ApprovalBody, req.body);
+        const action = repo.takePendingAction((req.params as { id: string }).id);
+        if (!action) throw new NotFound('That request was already handled');
+        if (!body.approve) return { message: `Declined: ${action.summary}.` };
+        return { message: await runApproved(repo, action) };
+      });
+
       scoped.post('/ignored-hosts', async (req, reply) => {
         const { repo } = ws(req);
         const body = parse(IgnoreHostBody, req.body);
@@ -419,6 +442,35 @@ function endpointTargets(repo: GraphRepository): EndpointTarget[] {
     const paths = (n.props.fullPaths as string[] | undefined) ?? [String(n.props.localPath ?? '')];
     return paths.map((path) => ({ nodeId: n.id, method: String(n.props.method ?? '*'), path }));
   });
+}
+
+/** Runs an agent action a person approved in LinkMap. Edits are re-checked against the file. */
+async function runApproved(repo: GraphRepository, action: PendingAction): Promise<string> {
+  const p = action.payload;
+  if (action.kind === 'decide_link') {
+    const target = p.endpoint === 'reject' ? null : String(p.endpoint);
+    if (target && repo.getNode(target)?.kind !== 'endpoint')
+      throw new NotFound(`No endpoint ${target}`);
+    repo.saveDecision({
+      referenceId: String(p.reference),
+      targetNodeId: target,
+      decidedAt: new Date().toISOString(),
+    });
+    linkWorkspace(repo);
+    return target ? `Confirmed: ${action.summary}.` : `Rejected: ${action.summary}.`;
+  }
+  try {
+    return await applyEdit(repo.listProjects(), {
+      repository: String(p.repository),
+      path: String(p.path),
+      ...(typeof p.oldText === 'string' ? { oldText: p.oldText } : {}),
+      newText: String(p.newText ?? ''),
+    });
+  } catch (error) {
+    throw new Conflict(
+      `Could not ${action.summary}: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
 }
 
 function reviewItems(repo: GraphRepository): ReviewItem[] {

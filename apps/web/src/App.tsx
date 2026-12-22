@@ -15,6 +15,7 @@ import {
   type WorkspaceContextValue,
   workspaceApi,
 } from './api';
+import { ApprovalsView } from './components/ApprovalsView';
 import { AskView } from './components/AskView';
 import { AssistantSettings } from './components/AssistantSettings';
 import {
@@ -95,7 +96,7 @@ function WorkspaceView({ id }: { id: string }) {
   );
 }
 
-const VIEWS: readonly View[] = ['map', 'review', 'services', 'trace', 'ask'];
+const VIEWS: readonly View[] = ['map', 'review', 'approvals', 'services', 'trace', 'ask'];
 const LAYOUT_KEY = 'linkmap-layout';
 
 function savedLayout(): MapDirection {
@@ -274,6 +275,7 @@ function WorkspacePage() {
       hint: toCheck > 0 ? `${toCheck} to check` : undefined,
       run: () => go('review'),
     },
+    { id: 'approvals', label: 'Approvals', icon: 'shield', run: () => go('approvals') },
     { id: 'services', label: 'Outside services', icon: 'globe', run: () => go('services') },
     { id: 'trace', label: 'Trace a change', icon: 'trace', run: () => go('trace') },
     { id: 'ask', label: 'Ask about this workspace', icon: 'ask', run: () => go('ask') },
@@ -349,6 +351,8 @@ function WorkspacePage() {
             />
           ) : view === 'review' ? (
             <ReviewQueue projects={projects} workspaceName={data.name} onOpenNode={select} />
+          ) : view === 'approvals' ? (
+            <ApprovalsView />
           ) : view === 'services' ? (
             <ServicesView projects={projects} onOpenNode={select} />
           ) : view === 'trace' ? (
