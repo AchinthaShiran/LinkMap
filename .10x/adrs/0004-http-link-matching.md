@@ -19,21 +19,25 @@ Frontend calls rarely match backend routes textually: base URLs come from env va
 
 ## Alternatives Considered
 
-| Alternative | Pros | Cons | Why Not |
-|---|---|---|---|
-| Exact string match only | Predictable | Misses most real calls | Low recall |
-| Let an LLM match | Handles odd cases | Non-deterministic, needs AI, not local by default | Phase 4 enrichment only |
+| Alternative             | Pros              | Cons                                              | Why Not                 |
+| ----------------------- | ----------------- | ------------------------------------------------- | ----------------------- |
+| Exact string match only | Predictable       | Misses most real calls                            | Low recall              |
+| Let an LLM match        | Handles odd cases | Non-deterministic, needs AI, not local by default | Phase 4 enrichment only |
 
 ## Consequences
 
 ### Positive
+
 - Deterministic and explainable: each edge stores the rationale shown to the user.
 
 ### Negative
+
 - Weights are hand-tuned; they must be calibrated against the fixture benchmark.
 
 ### Risks
+
 - Generic paths (`/api/items/{}`) may match several services. Mitigation: candidates go to the review queue instead of being guessed.
 
 ## Dependencies
+
 - ADR-0003.

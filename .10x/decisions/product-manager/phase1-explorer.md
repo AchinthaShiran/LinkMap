@@ -7,6 +7,7 @@
 **Out of scope for Phase 1:** Spring Boot (moved after Express, pending confirmation), AI, hosting, runtime data.
 
 **User stories**
+
 1. As a developer I add two repo folders to a workspace and run one scan.
 2. I search "order" and see components, functions and endpoints across both repos.
 3. I pick a component and see which endpoints it calls and which handlers serve them.
