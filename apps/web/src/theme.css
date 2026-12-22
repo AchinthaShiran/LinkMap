@@ -1102,6 +1102,135 @@ a.wordmark {
   }
 }
 
+/* ---- links between two repositories (overview line -> list) ---- */
+.react-flow__edge.between {
+  cursor: pointer;
+}
+
+.react-flow__edge.between:hover .react-flow__edge-path,
+.react-flow__edge.between:focus-visible .react-flow__edge-path {
+  stroke-width: 5;
+}
+
+.react-flow__edge.between:focus-visible {
+  outline: none;
+}
+
+.react-flow__edge.between:focus-visible .react-flow__edge-textbg {
+  stroke: var(--focus);
+  stroke-width: 2;
+}
+
+.link-pair {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.4rem;
+  font-size: var(--t-h3);
+}
+
+.link-pair span[aria-label] {
+  color: var(--pencil);
+  font-weight: 400;
+}
+
+.filter input {
+  width: 100%;
+  margin: 0.25rem 0 0.75rem;
+  padding: 0.45rem 0.6rem;
+  font: inherit;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+}
+
+.link-groups,
+.link-groups ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* Each target is a station on the destination line; its callers hang below it. */
+.link-groups > li {
+  position: relative;
+  padding: 0 0 0.9rem 1.4rem;
+  border-left: 4px solid var(--line);
+  margin-left: 0.45rem;
+}
+
+.link-groups > li:last-child {
+  border-left-color: transparent;
+  padding-bottom: 0;
+}
+
+.link-groups > li::before {
+  content: "";
+  position: absolute;
+  left: -0.65rem;
+  top: 0.15rem;
+  width: 0.9rem;
+  height: 0.9rem;
+  border: 3px solid var(--line);
+  border-radius: 50%;
+  background: var(--paper-raised);
+}
+
+.link-groups .target {
+  font-weight: 700;
+  text-align: left;
+}
+
+.link-groups ul {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+}
+
+.link-groups ul li {
+  display: grid;
+  grid-template-columns: 3px auto 1fr;
+  column-gap: 0.5rem;
+  align-items: baseline;
+  font-size: var(--t-small);
+}
+
+.link-groups ul .track {
+  align-self: stretch;
+  border-radius: 2px;
+  background: var(--ink);
+  opacity: 0.35;
+}
+
+.link-groups ul .track.inferred {
+  background: repeating-linear-gradient(var(--ink) 0 4px, transparent 4px 7px);
+}
+
+.link-groups ul .code {
+  color: var(--pencil);
+  font-family: var(--font-code);
+  overflow-wrap: anywhere;
+}
+
+.link-groups ul .confidence {
+  grid-column: 2 / -1;
+}
+
+.evidence .code,
+.panel .path {
+  overflow-wrap: anywhere;
+}
+
+.connection > div {
+  min-width: 0;
+}
+
+@media (max-width: 720px) {
+  .map-caption .muted {
+    display: none;
+  }
+}
+
 /* ---- interaction states (kept last so they override base rules) ---- */
 
 .link-button:hover .station-name {
