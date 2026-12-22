@@ -1,13 +1,5 @@
 # Handoff
 
-assistant-mcp is merged into main. To try it:
-1. Rebuild with `pnpm build:cli`, then run `linkmap serve`.
-2. Open Assistant (top right) and pick a provider. Enter its connection, or set the
-   environment variables.
-3. In a workspace, choose Ask.
-4. For other agents: `claude mcp add linkmap -- node <dist>/linkmap.mjs mcp`.
+ai-link-check is merged (ADR-0011). Enable it in Assistant settings, AI link checks: pick a provider and model, set limits, allow a workspace. The review list then shows "Check with AI". Claude Code route: `claude mcp add linkmap -- node <repo>/dist/linkmap/linkmap.mjs mcp`, then ask it to review uncertain links (uncertain_links, suggest_link).
 
-Open items:
-- Method parameters across files for JVM helpers.
-- A live check against the Claude API, Vertex and Gemini.
-- The LinksPanel aria-label lint error.
+Next: a live run against a real model to tune the prompt and the token estimate.

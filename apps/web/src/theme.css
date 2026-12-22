@@ -1751,3 +1751,56 @@ a.wordmark {
   background: var(--paper);
   color: var(--pencil);
 }
+
+/* ---- AI link check ---- */
+
+.ai-check {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+  padding: 0.75rem 0.9rem;
+  border-left: 4px solid var(--focus);
+  background: var(--paper);
+  font-size: var(--t-small);
+}
+
+.ai-check.off {
+  border-left-color: var(--rule);
+}
+
+.ai-check progress {
+  width: 100%;
+  accent-color: var(--focus);
+}
+
+.link-button.inline {
+  color: var(--focus);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.ai-note {
+  font-size: var(--t-small);
+  color: var(--pencil);
+}
+
+.ai-tag {
+  display: inline-block;
+  padding: 0 0.35em;
+  border: 1px solid var(--focus);
+  border-radius: 3px;
+  color: var(--focus);
+  font-weight: 700;
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.check-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 0.75rem 1rem;
+  margin-block: 0.75rem;
+}
+.check-grid select {
+  font: inherit;
+}

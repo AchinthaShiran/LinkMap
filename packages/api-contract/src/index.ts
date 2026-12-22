@@ -176,6 +176,14 @@ export interface ReviewItem {
   host?: string;
   /** Loose matches for a person to choose from when nothing matched. */
   suggestions: { node: GraphNode; score: number }[];
+  /** What an AI check said about this call, if it was asked. */
+  ai?: {
+    choice: string | null;
+    confidence: 'high' | 'medium' | 'low';
+    reason: string;
+    model: string;
+    by: 'ai-check' | 'mcp-agent';
+  };
 }
 
 export interface ApiError {
@@ -193,7 +201,50 @@ export interface AssistantSettings {
   models: Partial<Record<AssistantProviderId, string>>;
   /** Workspace ids where the assistant may change files. */
   allowEdits: string[];
+  linkCheck: LinkCheckSettings;
 }
+
+/** AI checks of uncertain links: their own model, where they may run, and limits. */
+export interface LinkCheckSettings {
+  provider: AssistantProviderId;
+  model: string;
+  allow: string[];
+  maxCallsPerRun: number;
+  maxTokensPerRun: number;
+  monthlyTokens: number;
+}
+
+export interface LinkCheckStatus {
+  allowed: boolean;
+  /** Calls that would be sent, before limits. */
+  eligible: number;
+  willCheck: number;
+  estimatedTokens: number;
+  usedThisMonth: number;
+  limits: Pick<LinkCheckSettings, 'maxCallsPerRun' | 'maxTokensPerRun' | 'monthlyTokens'>;
+  provider: { label: string; model: string; ready: boolean; summary: string };
+}
+
+export type LinkCheckEvent =
+  | { type: 'plan'; eligible: number; willCheck: number; estimatedTokens: number }
+  | {
+      type: 'result';
+      referenceId: string;
+      choice: string | null;
+      confidence: 'high' | 'medium' | 'low';
+      reason: string;
+    }
+  | { type: 'progress'; checked: number; total: number; tokens: number }
+  | { type: 'stopped'; reason: 'run_budget' | 'monthly_cap' | 'aborted'; notChecked: number }
+  | {
+      type: 'done';
+      checked: number;
+      suggested: number;
+      none: number;
+      tokens: number;
+      skipped: number;
+    }
+  | { type: 'error'; message: string };
 
 export interface AssistantEnvVar {
   name: string;
@@ -229,6 +280,17 @@ export const AssistantSettingsBody = z.object({
   provider: z.enum(['anthropic', 'vertex', 'gemini', 'ollama']),
   models: z.record(z.string(), z.string().max(200)).default({}),
   allowEdits: z.array(z.string().max(64)).max(500).default([]),
+  /** Omitted: the saved link-check settings are kept. */
+  linkCheck: z
+    .object({
+      provider: z.enum(['anthropic', 'vertex', 'gemini', 'ollama']),
+      model: z.string().max(200),
+      allow: z.array(z.string().max(64)).max(500),
+      maxCallsPerRun: z.number().int().min(1).max(500),
+      maxTokensPerRun: z.number().int().min(1000).max(5_000_000),
+      monthlyTokens: z.number().int().min(1000).max(100_000_000),
+    })
+    .optional(),
 });
 
 /** Values to save in LinkMap; null or an empty string clears one. */

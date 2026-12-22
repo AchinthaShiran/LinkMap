@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useWorkspace } from '../api';
 import { title } from '../format';
+import { AiCheckBar, AiNote } from './AiCheckBar';
 import { SearchBox } from './SearchBox';
 
 type Tab = 'unmatched' | 'unsure';
@@ -54,6 +55,8 @@ export function ReviewPanel(props: { onSelect(node: GraphNode): void }) {
         </p>
       </header>
 
+      <AiCheckBar />
+
       <div className="tabs" role="tablist" aria-label="Kind of link">
         <TabButton tab="unmatched" current={tab} onSelect={setTab} count={unmatched.length}>
           Not matched
@@ -84,6 +87,7 @@ export function ReviewPanel(props: { onSelect(node: GraphNode): void }) {
                     {calls.map((item) => (
                       <li key={item.referenceId}>
                         <CallLine item={item} onSelect={props.onSelect} />
+                        {item.ai && <AiNote ai={item.ai} />}
                       </li>
                     ))}
                   </ul>
@@ -149,7 +153,11 @@ export function ReviewPanel(props: { onSelect(node: GraphNode): void }) {
           unsure.map((item) => (
             <article key={item.referenceId} className="review-item">
               <CallLine item={item} onSelect={props.onSelect} />
-              {item.rationale && <p className="muted">{item.rationale}</p>}
+              {item.ai ? (
+                <AiNote ai={item.ai} />
+              ) : (
+                item.rationale && <p className="muted">{item.rationale}</p>
+              )}
               <Choices
                 options={item.candidates.flatMap((c) =>
                   c.node ? [{ node: c.node, score: c.score }] : [],

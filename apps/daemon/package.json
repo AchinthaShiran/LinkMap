@@ -14,6 +14,7 @@
     "@linkmap/graph-engine": "workspace:*",
     "@linkmap/graph-store": "workspace:*",
     "@linkmap/indexer": "workspace:*",
+    "@linkmap/link-check": "workspace:*",
     "@linkmap/linker": "workspace:*",
     "@linkmap/mcp-server": "workspace:*",
     "@linkmap/workspaces": "workspace:*",

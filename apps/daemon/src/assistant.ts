@@ -26,6 +26,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import type { FastifyInstance } from 'fastify';
 import { type WorkspaceHub, WorkspaceMissing } from './hub.js';
+import { registerLinkCheck } from './link-check.js';
 
 export interface AssistantOptions {
   settings?: SettingsStore;
@@ -69,6 +70,7 @@ export function hubSource(
       return { info: { ...info(id), missing: false }, repo };
     },
     allowEdits: (id) => settings.read().allowEdits.includes(id),
+    allowAiCheck: (id) => settings.read().linkCheck.allow.includes(id),
   };
 }
 
@@ -147,7 +149,14 @@ export async function registerAssistant(
   app.put(`${API_PREFIX}/assistant`, async (req) => {
     const body = AssistantSettingsBody.parse(req.body);
     const known = new Set(hub.registry.list().map((e) => e.id));
-    settings.write({ ...body, allowEdits: body.allowEdits.filter((id) => known.has(id)) });
+    const linkCheck = body.linkCheck
+      ? { ...body.linkCheck, allow: body.linkCheck.allow.filter((id) => known.has(id)) }
+      : settings.read().linkCheck;
+    settings.write({
+      ...body,
+      allowEdits: body.allowEdits.filter((id) => known.has(id)),
+      linkCheck,
+    });
     return info(req.headers.host);
   });
 
@@ -160,6 +169,8 @@ export async function registerAssistant(
     }
     return info(req.headers.host);
   });
+
+  registerLinkCheck(app, hub, settings, makeProvider);
 
   // ---- chat ----
 

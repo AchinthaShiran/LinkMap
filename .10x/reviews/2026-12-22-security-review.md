@@ -43,5 +43,10 @@ SDK_VERSION bumped to 3 so existing workspaces re-extract and drop unredacted va
 - `.linkmap/` holds code excerpts. It should be in `.gitignore`; the CLI does not add it yet (follow-up).
 
 ## assistant-mcp
+
 See decisions/security/assistant-mcp.md and ADR-0010. No blocking findings. Accepted risk:
 plaintext keys in an owner-only file.
+
+## ai-link-check
+
+Opt-in per workspace. Model output restricted to candidate ids. MCP suggest_link gated by the AI-check allowance, decide_link by the edit allowance. Only uncertain-call snippets leave the machine.

@@ -52,6 +52,7 @@ describe('LinkMap MCP server', () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
       'create_file',
+      'decide_link',
       'edit_file',
       'find_in_files',
       'get_node',
@@ -61,7 +62,9 @@ describe('LinkMap MCP server', () => {
       'list_workspaces',
       'read_file',
       'search',
+      'suggest_link',
       'trace',
+      'uncertain_links',
       'unresolved_calls',
     ]);
   });
@@ -126,5 +129,32 @@ describe('LinkMap MCP server', () => {
       (await direct.call('create_file', { repository: 'api', path: '.env.local', content: 'x' }))
         .isError,
     ).toBe(true);
+  });
+
+  it('reviews uncertain links only where the user allowed it', async () => {
+    const { call } = await connect();
+    // The shop fixture leaves only an external call open, which is never sent for checking.
+    expect((await call('uncertain_links')).text).toBe('No uncertain links left to check.');
+    const external = repo.unresolvedReferences()[0];
+    expect(external).toBeDefined();
+    const suggest = await call('suggest_link', {
+      reference: external?.id,
+      endpoint: 'none',
+      confidence: 'low',
+      reason: 'x',
+    });
+    expect(suggest).toMatchObject({ isError: true });
+    expect(suggest.text).toContain('turned off');
+
+    const decide = { reference: external?.id, endpoint: 'reject' };
+    allowEdits = false;
+    expect((await call('decide_link', decide)).text).toContain('turned off');
+    allowEdits = true;
+    expect((await call('decide_link', decide)).text).toBe('Rejected every match for this call.');
+    expect(repo.decisions().get(external?.id ?? '')?.targetNodeId).toBeNull();
+    expect((await call('decide_link', { ...decide, endpoint: 'not-an-endpoint' })).isError).toBe(
+      true,
+    );
+    allowEdits = false;
   });
 });

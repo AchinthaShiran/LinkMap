@@ -38,6 +38,10 @@ export function AssistantSettings() {
       allowEdits: on ? [...draft.allowEdits, id] : draft.allowEdits.filter((w) => w !== id),
     });
 
+  const check = draft.linkCheck;
+  const setCheck = (patch: Partial<Settings['linkCheck']>) =>
+    setDraft({ ...draft, linkCheck: { ...check, ...patch } });
+
   const command = cliPath ? `node "${cliPath}" mcp` : 'linkmap mcp';
   const desktop = JSON.stringify(
     {
@@ -131,6 +135,88 @@ export function AssistantSettings() {
         <p className="muted">
           Secrets such as <code>.env</code> files and keystores, and folders such as{' '}
           <code>.git</code> and <code>node_modules</code>, stay out of reach either way.
+        </p>
+      </section>
+
+      <section aria-labelledby="checks-heading">
+        <h2 id="checks-heading">AI link checks</h2>
+        <p className="muted">
+          Off by default. When a workspace is allowed, the review list gets a button that asks a
+          model to pick the right endpoint for unresolved and ambiguous calls. Only those calls are
+          sent, in small batches, and a check stops at the limits below. Your choice on a link
+          always overrides the model's.
+        </p>
+        <div className="check-grid">
+          <label className="field">
+            <span>Provider</span>
+            <select
+              value={check.provider}
+              onChange={(e) =>
+                setCheck({ provider: e.target.value as AssistantProviderId, model: '' })
+              }
+            >
+              {providers.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                  {p.ready ? '' : ' (not set up)'}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>Model</span>
+            <input
+              value={check.model}
+              placeholder={
+                providers.find((p) => p.id === check.provider)?.defaultModel || 'model name'
+              }
+              onChange={(e) => setCheck({ model: e.target.value })}
+              spellCheck={false}
+            />
+          </label>
+          <NumberField
+            label="Calls per check"
+            value={check.maxCallsPerRun}
+            onChange={(v) => setCheck({ maxCallsPerRun: v })}
+          />
+          <NumberField
+            label="Tokens per check"
+            value={check.maxTokensPerRun}
+            onChange={(v) => setCheck({ maxTokensPerRun: v })}
+          />
+          <NumberField
+            label="Tokens per month"
+            value={check.monthlyTokens}
+            onChange={(v) => setCheck({ monthlyTokens: v })}
+          />
+        </div>
+        <ul className="edit-list">
+          {(workspaces.data ?? [])
+            .filter((w) => !w.missing)
+            .map((w) => (
+              <li key={w.id}>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={check.allow.includes(w.id)}
+                    onChange={(e) =>
+                      setCheck({
+                        allow: e.target.checked
+                          ? [...check.allow, w.id]
+                          : check.allow.filter((id) => id !== w.id),
+                      })
+                    }
+                  />
+                  Allow AI checks in <strong>{w.name}</strong>
+                </label>
+              </li>
+            ))}
+        </ul>
+        <p className="muted">
+          To use your Claude subscription instead, connect Claude Code below and ask it to review
+          uncertain links. It reads them with <code>uncertain_links</code> and answers with{' '}
+          <code>suggest_link</code>, in the workspaces allowed here, and nothing is billed to
+          LinkMap.
         </p>
       </section>
 
@@ -261,5 +347,28 @@ function Snippet(props: { label: string; text: string; note?: string }) {
       <pre>{props.text}</pre>
       {props.note && <p className="muted">{props.note}</p>}
     </div>
+  );
+}
+
+function NumberField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <label className="field">
+      <span>{label}</span>
+      <input
+        type="number"
+        min={0}
+        step={1}
+        value={value}
+        onChange={(e) => onChange(Math.max(0, Math.floor(Number(e.target.value) || 0)))}
+      />
+    </label>
   );
 }

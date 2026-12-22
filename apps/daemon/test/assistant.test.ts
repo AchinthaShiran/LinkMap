@@ -2,7 +2,13 @@ import { cpSync, mkdtempSync, readFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import type { AssistantInfo, ChatEvent, WorkspaceSummary } from '@linkmap/api-contract';
+import type {
+  AssistantInfo,
+  ChatEvent,
+  LinkCheckEvent,
+  LinkCheckStatus,
+  WorkspaceSummary,
+} from '@linkmap/api-contract';
 import {
   type ModelEvent,
   type ModelProvider,
@@ -116,7 +122,7 @@ describe('assistant routes', () => {
       apiKey: 'should-not-be-stored',
     });
     const info = (await res.json()) as AssistantInfo;
-    expect(info.settings).toEqual({
+    expect(info.settings).toMatchObject({
       provider: 'ollama',
       models: { ollama: 'qwen3' },
       allowEdits: [wsId],
@@ -227,6 +233,48 @@ describe('assistant routes', () => {
     expect(
       (await call('POST', `/w/${wsId}/assistant/apply`, { ...edit, path: '.env' })).status,
     ).toBe(403);
+  });
+
+  it('runs AI link checks only where allowed, and keeps their settings on other saves', async () => {
+    const status = (await (await call('GET', `/w/${wsId}/ai-check`)).json()) as LinkCheckStatus;
+    expect(status).toMatchObject({ allowed: false, eligible: 0, usedThisMonth: 0 });
+    expect(status.limits).toEqual({
+      maxCallsPerRun: 25,
+      maxTokensPerRun: 50_000,
+      monthlyTokens: 500_000,
+    });
+    expect((await call('POST', `/w/${wsId}/ai-check`)).status).toBe(403);
+
+    const linkCheck = {
+      provider: 'anthropic',
+      model: '',
+      allow: [wsId],
+      maxCallsPerRun: 5,
+      maxTokensPerRun: 9000,
+      monthlyTokens: 20000,
+    };
+    await call('PUT', '/assistant', { provider: 'ollama', models: {}, allowEdits: [], linkCheck });
+    // A save without linkCheck (an older page) keeps it.
+    const kept = (await (
+      await call('PUT', '/assistant', { provider: 'ollama', models: {}, allowEdits: [] })
+    ).json()) as AssistantInfo;
+    expect(kept.settings.linkCheck).toEqual(linkCheck);
+
+    const res = await call('POST', `/w/${wsId}/ai-check`);
+    const events = (await res.text())
+      .split('\n\n')
+      .filter((c) => c.startsWith('data: '))
+      .map((c) => JSON.parse(c.slice(6)) as LinkCheckEvent);
+    expect(events).toEqual([
+      { type: 'plan', eligible: 0, willCheck: 0, estimatedTokens: 0 },
+      { type: 'done', checked: 0, suggested: 0, none: 0, tokens: 0, skipped: 0 },
+    ]);
+    await call('PUT', '/assistant', {
+      provider: 'ollama',
+      models: {},
+      allowEdits: [],
+      linkCheck: { ...linkCheck, allow: [] },
+    });
   });
 
   it('explains a provider that is not set up', async () => {
