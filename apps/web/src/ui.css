@@ -1499,7 +1499,6 @@ kbd {
   }
 }
 
-
 /* ---- graph layout ---- */
 
 .bubble {
@@ -1644,4 +1643,130 @@ kbd {
   margin: 0.1rem 0 0;
   color: var(--muted);
   font-size: var(--t-small);
+}
+
+/* ---- review: repository tags, code box ---- */
+
+.repo-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: var(--t-small);
+  color: var(--text);
+  margin-right: 0.5rem;
+  white-space: nowrap;
+}
+
+.repo-tag::before {
+  content: "";
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 2px;
+  background: var(--repo);
+}
+
+.queue-list .where {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem 0;
+}
+
+.call-from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.queue-item {
+  grid-auto-rows: max-content;
+}
+
+.queue-item .code-block {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ---- outside services ---- */
+
+.page.services .page-inner {
+  max-width: 60rem;
+}
+
+.service-list {
+  display: grid;
+  gap: 1rem;
+}
+
+.service {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.service-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 0.9rem 1.1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.service-head h2 {
+  margin: 0 0 0.35rem;
+  font-size: 1rem;
+}
+
+.service-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.25rem;
+  font-size: var(--t-small);
+}
+
+.service-side {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-shrink: 0;
+  font-size: var(--t-small);
+}
+
+.service-uses {
+  list-style: none;
+  margin: 0;
+  padding: 0.4rem 0;
+}
+
+.service-uses li {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  gap: 0.15rem 0.75rem;
+  padding: 0.45rem 1.1rem;
+  font-size: var(--t-small);
+}
+
+.service-uses .how {
+  color: var(--muted);
+}
+
+.service-uses .detail {
+  overflow-wrap: anywhere;
+}
+
+.service-uses .where {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.6rem;
+}
+
+@media (max-width: 40rem) {
+  .service-head {
+    flex-direction: column;
+  }
 }

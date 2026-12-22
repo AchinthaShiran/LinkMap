@@ -1,10 +1,11 @@
-import type { GraphNode, ReviewItem } from '@linkmap/api-contract';
+import type { GraphNode, Project, ReviewItem } from '@linkmap/api-contract';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useWorkspace } from '../api';
 import { title } from '../format';
 import { AiCheckBar } from './AiCheckBar';
 import { Icon } from './Icon';
+import { RepoTag } from './RepoTag';
 import { SearchBox } from './SearchBox';
 
 interface Option {
@@ -31,7 +32,11 @@ function optionsFor(item: ReviewItem): Option[] {
  * One link at a time: the call, its code, the endpoints it could reach, and the AI's pick.
  * Keys: 1-9 pick, C confirm, R reject, A accept the AI pick, J and K move.
  */
-export function ReviewQueue(props: { onOpenNode(node: GraphNode): void }) {
+export function ReviewQueue(props: {
+  projects: readonly Project[];
+  onOpenNode(node: GraphNode): void;
+}) {
+  const { projects } = props;
   const ws = useWorkspace();
   const client = useQueryClient();
   const review = useQuery({ queryKey: ws.key('review'), queryFn: ws.api.review });
@@ -163,6 +168,7 @@ export function ReviewQueue(props: { onOpenNode(node: GraphNode): void }) {
                     {i.method ?? 'ANY'} {i.url}
                   </span>
                   <span className="where">
+                    <RepoTag id={i.location.projectId} projects={projects} />
                     {i.host
                       ? `Outside service: ${i.host}`
                       : i.status === 'inferred'
@@ -187,7 +193,8 @@ export function ReviewQueue(props: { onOpenNode(node: GraphNode): void }) {
                 <span className="method-tag">{item.method ?? 'ANY'}</span>
                 {item.url}
               </h1>
-              <span className="muted">
+              <span className="muted call-from">
+                <RepoTag id={item.location.projectId} projects={projects} />
                 {item.from && (
                   <>
                     Called from{' '}
@@ -258,6 +265,7 @@ export function ReviewQueue(props: { onOpenNode(node: GraphNode): void }) {
                           />
                           <span className="name">{title(o.node)}</span>
                           <br />
+                          <RepoTag id={o.node.projectId} projects={projects} />
                           <span className="why">
                             {Math.round(o.score * 100)}% alike
                             {o.node.id === aiNode?.node.id ? ', the AI pick' : ''}

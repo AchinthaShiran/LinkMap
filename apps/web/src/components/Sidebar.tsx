@@ -74,6 +74,7 @@ function WorkspaceSection({ nav }: { nav: WorkspaceNav }) {
   const views: { view: View; icon: IconName; label: string }[] = [
     { view: 'map', icon: 'map', label: 'Map' },
     { view: 'review', icon: 'review', label: 'Review links' },
+    { view: 'services', icon: 'globe', label: 'Outside services' },
     { view: 'trace', icon: 'trace', label: 'Trace a change' },
     { view: 'ask', icon: 'ask', label: 'Ask' },
   ];

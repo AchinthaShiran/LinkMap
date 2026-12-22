@@ -40,6 +40,7 @@ import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import { ZodError, type z } from 'zod';
 import { type AssistantOptions, registerAssistant } from './assistant.js';
 import { registerChanges } from './changes.js';
+import { externalServices } from './external.js';
 import {
   type WorkspaceHandle,
   type WorkspaceHub,
@@ -257,6 +258,8 @@ export async function createServer(options: DaemonOptions): Promise<FastifyInsta
         const q = parse(LinksQuery, req.query);
         return crossLinks(repo, q.from, q.to);
       });
+
+      scoped.get('/external', async (req) => externalServices(ws(req).repo));
 
       scoped.get('/review', async (req): Promise<ReviewItem[]> => reviewItems(ws(req).repo));
 

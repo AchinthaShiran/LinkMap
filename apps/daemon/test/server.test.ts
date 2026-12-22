@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type {
   CrossLink,
+  ExternalService,
   FolderInspection,
   FolderListing,
   GraphView,
@@ -48,6 +49,18 @@ describe('daemon', () => {
     expect((await api('POST', '/scan')).json()).toMatchObject({ indexed: 12, errors: [] });
   });
   afterAll(() => app.close());
+
+  it('lists outside services the code calls', async () => {
+    const services = (await api('GET', '/external')).json<ExternalService[]>();
+    expect(services).toEqual([
+      expect.objectContaining({
+        id: 'analytics.example.com',
+        hosts: ['analytics.example.com'],
+        ignored: false,
+        uses: [expect.objectContaining({ how: 'http', path: 'src/components/ProductCard.jsx' })],
+      }),
+    ]);
+  });
 
   it('ignores a whole external host and can undo it', async () => {
     const before = (await api('GET', '/review')).json<ReviewItem[]>();

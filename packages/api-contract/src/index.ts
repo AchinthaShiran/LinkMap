@@ -186,6 +186,31 @@ export interface ReviewItem {
   };
 }
 
+/** One place in the code that talks to an outside service. */
+export interface ExternalUse {
+  projectId: string;
+  path: string;
+  line: number;
+  /** "http" for a call to an absolute URL, "sdk" for an import of the service's library. */
+  how: 'http' | 'sdk';
+  /** The URL called, or the module imported. */
+  detail: string;
+  /** The function or component making the call, when known. */
+  from?: GraphNode;
+}
+
+/** An outside service the workspace's code calls, such as Google Vertex AI or Stripe. */
+export interface ExternalService {
+  /** Stable key: the host for plain URLs, the catalogue id for known services. */
+  id: string;
+  name: string;
+  /** Hosts seen in calls to this service. */
+  hosts: string[];
+  /** True when calls to every host of this service are ignored in the review queue. */
+  ignored: boolean;
+  uses: ExternalUse[];
+}
+
 export interface ApiError {
   error: string;
   message: string;
