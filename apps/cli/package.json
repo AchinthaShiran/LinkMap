@@ -7,15 +7,18 @@
     "linkmap": "./src/main.ts"
   },
   "dependencies": {
+    "@linkmap/assistant": "workspace:*",
+    "@linkmap/daemon": "workspace:*",
     "@linkmap/domain": "workspace:*",
     "@linkmap/graph-engine": "workspace:*",
     "@linkmap/graph-store": "workspace:*",
     "@linkmap/indexer": "workspace:*",
     "@linkmap/linker": "workspace:*",
+    "@linkmap/mcp-server": "workspace:*",
     "@linkmap/plugin-fw-express": "workspace:*",
     "@linkmap/plugin-fw-react": "workspace:*",
     "@linkmap/plugin-lang-typescript": "workspace:*",
-    "@linkmap/daemon": "workspace:*",
-    "@linkmap/workspaces": "workspace:*"
+    "@linkmap/workspaces": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.3"
   }
 }

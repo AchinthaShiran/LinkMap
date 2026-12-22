@@ -1,0 +1,223 @@
+import {
+  API_PREFIX,
+  ApplyEditBody,
+  type AssistantInfo,
+  AssistantSettingsBody,
+  ChatBody,
+  type ChatEvent,
+} from '@linkmap/api-contract';
+import {
+  type ChatMessage,
+  createProvider as defaultCreateProvider,
+  type ModelProvider,
+  mcpToolHost,
+  type ProviderChoice,
+  providers,
+  runAgent,
+  SettingsStore,
+  systemPrompt,
+} from '@linkmap/assistant';
+import { applyEdit, createLinkMapMcpServer, type WorkspaceSource } from '@linkmap/mcp-server';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import type { FastifyInstance } from 'fastify';
+import { type WorkspaceHub, WorkspaceMissing } from './hub.js';
+
+export interface AssistantOptions {
+  settings?: SettingsStore;
+  /** Swappable for tests. */
+  createProvider?: (choice: ProviderChoice) => ModelProvider;
+}
+
+const CHAT_BODY_LIMIT = 16 * 1024 * 1024;
+const MCP_BODY_LIMIT = 4 * 1024 * 1024;
+
+/** The MCP tools' view of the hub. `only` limits it to one workspace (the built-in chat). */
+export function hubSource(
+  hub: WorkspaceHub,
+  settings: SettingsStore,
+  only?: string,
+): WorkspaceSource {
+  const info = (id: string) => {
+    const entry = hub.registry.get(id);
+    if (!entry) throw new Error(`No workspace with id ${id}`);
+    return { id: entry.id, name: entry.name, path: entry.path };
+  };
+  return {
+    list: () =>
+      hub.registry
+        .list()
+        .filter((e) => !only || e.id === only)
+        .map((e) => {
+          let missing = false;
+          try {
+            hub.get(e.id);
+          } catch (error) {
+            if (!(error instanceof WorkspaceMissing)) throw error;
+            missing = true;
+          }
+          return { ...info(e.id), missing };
+        }),
+    open: (id) => {
+      if (only && id !== only) throw new Error('This chat only covers its own workspace.');
+      const { repo } = hub.get(id);
+      return { info: { ...info(id), missing: false }, repo };
+    },
+    allowEdits: (id) => settings.read().allowEdits.includes(id),
+  };
+}
+
+export async function registerAssistant(
+  app: FastifyInstance,
+  hub: WorkspaceHub,
+  options: AssistantOptions = {},
+): Promise<void> {
+  const settings = options.settings ?? new SettingsStore(hub.registry.home);
+  const makeProvider = options.createProvider ?? ((choice) => defaultCreateProvider(choice));
+
+  // ---- MCP over Streamable HTTP, behind the same token and host checks as the API ----
+  // Stateless: a fresh server and transport per request, as the SDK recommends without sessions.
+  app.route({
+    method: ['GET', 'POST', 'DELETE'],
+    url: `${API_PREFIX}/mcp`,
+    bodyLimit: MCP_BODY_LIMIT,
+    handler: async (req, reply) => {
+      if (req.method !== 'POST') {
+        return reply
+          .code(405)
+          .header('Allow', 'POST')
+          .send({
+            jsonrpc: '2.0',
+            error: { code: -32000, message: 'Method not allowed.' },
+            id: null,
+          });
+      }
+      const server = createLinkMapMcpServer({
+        source: hubSource(hub, settings),
+        editMode: 'direct',
+      });
+      const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+      reply.hijack();
+      reply.raw.on('close', () => {
+        void transport.close();
+        void server.close();
+      });
+      await server.connect(transport);
+      await transport.handleRequest(req.raw, reply.raw, req.body);
+    },
+  });
+
+  // ---- settings ----
+
+  const info = async (host: string | undefined): Promise<AssistantInfo> => {
+    const current = settings.read();
+    const list = await Promise.all(
+      providers().map(async (p) => {
+        const status = await makeProvider({
+          provider: p.id,
+          model: current.models[p.id] ?? '',
+        }).status();
+        return { id: p.id, label: p.label, defaultModel: p.defaultModel, env: p.env, ...status };
+      }),
+    );
+    return {
+      settings: current,
+      providers: list,
+      mcpUrl: `http://${host ?? '127.0.0.1'}${API_PREFIX}/mcp`,
+    };
+  };
+
+  app.get(`${API_PREFIX}/assistant`, async (req) => info(req.headers.host));
+
+  app.put(`${API_PREFIX}/assistant`, async (req) => {
+    const body = AssistantSettingsBody.parse(req.body);
+    const known = new Set(hub.registry.list().map((e) => e.id));
+    settings.write({ ...body, allowEdits: body.allowEdits.filter((id) => known.has(id)) });
+    return info(req.headers.host);
+  });
+
+  // ---- chat ----
+
+  app.post<{ Params: { ws: string } }>(
+    `${API_PREFIX}/w/:ws/assistant/chat`,
+    { bodyLimit: CHAT_BODY_LIMIT },
+    async (req, reply) => {
+      const { entry } = hub.get(req.params.ws);
+      const body = ChatBody.parse(req.body);
+      const current = settings.read();
+      const provider = makeProvider({
+        provider: current.provider,
+        model: current.models[current.provider] ?? '',
+      });
+      const editsAllowed = current.allowEdits.includes(entry.id);
+
+      const server = createLinkMapMcpServer({
+        source: hubSource(hub, settings, entry.id),
+        defaultWorkspace: entry.id,
+        editMode: 'propose',
+      });
+      const client = new Client({ name: 'linkmap-chat', version: '1' });
+      const [a, b] = InMemoryTransport.createLinkedPair();
+      await Promise.all([server.connect(a), client.connect(b)]);
+
+      const abort = new AbortController();
+      reply.hijack();
+      const res = reply.raw;
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-cache, no-transform',
+        Connection: 'keep-alive',
+        'X-Content-Type-Options': 'nosniff',
+      });
+      res.on('close', () => abort.abort());
+      const send = (event: ChatEvent) => {
+        if (!res.writableEnded) res.write(`data: ${JSON.stringify(event)}\n\n`);
+      };
+
+      try {
+        const status = await provider.status();
+        if (!status.ready) {
+          send({ type: 'error', message: [status.summary, ...status.problems].join(' ') });
+          return;
+        }
+        for await (const event of runAgent({
+          provider,
+          tools: mcpToolHost(client),
+          system: systemPrompt(entry.name, editsAllowed),
+          messages: body.messages as ChatMessage[],
+          signal: abort.signal,
+        })) {
+          send(event as ChatEvent);
+        }
+      } catch (error) {
+        app.log.error(error);
+        send({ type: 'error', message: 'The assistant stopped on an error. See the daemon log.' });
+      } finally {
+        await client.close().catch(() => {});
+        await server.close().catch(() => {});
+        res.end();
+      }
+    },
+  );
+
+  // ---- applying a proposed change, which the person clicked ----
+
+  app.post<{ Params: { ws: string } }>(
+    `${API_PREFIX}/w/:ws/assistant/apply`,
+    { bodyLimit: MCP_BODY_LIMIT },
+    async (req) => {
+      const { entry, repo } = hub.get(req.params.ws);
+      if (!settings.read().allowEdits.includes(entry.id)) {
+        throw Object.assign(new Error('File edits are turned off for this workspace.'), {
+          statusCode: 403,
+        });
+      }
+      const body = ApplyEditBody.parse(req.body);
+      const message = await applyEdit(repo.listProjects(), body).catch((error: Error) => {
+        throw Object.assign(new Error(error.message), { statusCode: 409 });
+      });
+      return { message };
+    },
+  );
+}

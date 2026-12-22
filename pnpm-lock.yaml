@@ -196,6 +196,9 @@ importers:
 
   apps/cli:
     dependencies:
+      '@linkmap/assistant':
+        specifier: workspace:*
+        version: link:../../packages/assistant
       '@linkmap/daemon':
         specifier: workspace:*
         version: link:../daemon
@@ -214,6 +217,9 @@ importers:
       '@linkmap/linker':
         specifier: workspace:*
         version: link:../../packages/linker
+      '@linkmap/mcp-server':
+        specifier: workspace:*
+        version: link:../../packages/mcp-server
       '@linkmap/plugin-fw-express':
         specifier: workspace:*
         version: link:../../packages/plugins/fw-express
@@ -226,6 +232,9 @@ importers:
       '@linkmap/workspaces':
         specifier: workspace:*
         version: link:../../packages/workspaces
+      '@modelcontextprotocol/sdk':
+        specifier: ^1.32.3
+        version: 1.32.3(zod@4.6.7)
 
   apps/daemon:
     dependencies:
@@ -235,6 +244,9 @@ importers:
       '@linkmap/api-contract':
         specifier: workspace:*
         version: link:../../packages/api-contract
+      '@linkmap/assistant':
+        specifier: workspace:*
+        version: link:../../packages/assistant
       '@linkmap/domain':
         specifier: workspace:*
         version: link:../../packages/domain
@@ -250,9 +262,15 @@ importers:
       '@linkmap/linker':
         specifier: workspace:*
         version: link:../../packages/linker
+      '@linkmap/mcp-server':
+        specifier: workspace:*
+        version: link:../../packages/mcp-server
       '@linkmap/workspaces':
         specifier: workspace:*
         version: link:../../packages/workspaces
+      '@modelcontextprotocol/sdk':
+        specifier: ^1.32.3
+        version: 1.32.3(zod@4.6.7)
       fastify:
         specifier: ^5.12.10
         version: 5.12.10

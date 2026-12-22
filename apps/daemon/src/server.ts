@@ -38,6 +38,7 @@ import {
 import { DETECTORS } from '@linkmap/workspaces';
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import { ZodError, type z } from 'zod';
+import { type AssistantOptions, registerAssistant } from './assistant.js';
 import {
   type WorkspaceHandle,
   type WorkspaceHub,
@@ -54,6 +55,8 @@ export interface DaemonOptions {
   /** Hosts accepted in the Host header, e.g. "127.0.0.1:4820". Set after listen. */
   allowedHosts?: string[];
   logger?: boolean;
+  /** Assistant settings store and provider factory; defaults read LINKMAP_HOME and the environment. */
+  assistant?: AssistantOptions;
 }
 
 const MAX_VIEW_NODES = 300;
@@ -277,6 +280,8 @@ export async function createServer(options: DaemonOptions): Promise<FastifyInsta
     },
     { prefix: `${API_PREFIX}/w/:ws` },
   );
+
+  await registerAssistant(app, hub, options.assistant);
 
   // ---- web UI ----
 

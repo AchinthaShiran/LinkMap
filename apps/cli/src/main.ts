@@ -19,6 +19,7 @@ Usage:
   linkmap reject <reference-id>       Reject a suggested link
   linkmap workspaces                  List your workspaces
   linkmap serve [--port <n>]          Open the web UI for all workspaces
+  linkmap mcp                         Serve the map to AI agents over MCP (stdio)
 
 <node> is a name (OrderList), a qualified name (src/api/orders.js#listOrders),
 an endpoint ("GET /api/orders/:id") or an id.
@@ -77,6 +78,11 @@ export async function run(argv: string[], cwd: string, print: Print): Promise<nu
     if (command === 'serve') {
       // The daemon runs until the process exits.
       await commands.serve(cwd, values.workspace, values.port ? Number(values.port) : 4820, print);
+      return await new Promise<number>(() => {});
+    }
+    if (command === 'mcp') {
+      const { serveMcp } = await import('./mcp.js');
+      await serveMcp(cwd, values.workspace, version());
       return await new Promise<number>(() => {});
     }
     const repo = openWorkspace(cwd, values.workspace);
