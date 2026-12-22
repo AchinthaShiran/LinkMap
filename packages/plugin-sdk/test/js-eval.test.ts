@@ -52,3 +52,17 @@ describe('collectImports', () => {
     });
   });
 });
+
+describe('collectImports with require', () => {
+  it('maps CommonJS requires', async () => {
+    const { tree } = await parseSource(
+      'javascript',
+      "const express = require('express'); const { a, b: c } = require('./m');",
+    );
+    expect(Object.fromEntries(collectImports(tree.rootNode))).toEqual({
+      express: 'express',
+      a: './m',
+      c: './m',
+    });
+  });
+});

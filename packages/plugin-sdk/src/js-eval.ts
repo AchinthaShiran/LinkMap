@@ -138,5 +138,27 @@ export function collectImports(root: Parser.SyntaxNode): Map<string, string> {
       imports.set(id.text, source);
     }
   }
+  // CommonJS: const x = require('m') and const { a, b: c } = require('m')
+  for (const decl of root.descendantsOfType('variable_declarator')) {
+    const value = decl.childForFieldName('value');
+    const name = decl.childForFieldName('name');
+    if (
+      value?.type !== 'call_expression' ||
+      value.childForFieldName('function')?.text !== 'require'
+    )
+      continue;
+    const arg = value.childForFieldName('arguments')?.namedChildren[0];
+    if (arg?.type !== 'string' || !name) continue;
+    const source = arg.text.slice(1, -1);
+    if (name.type === 'identifier') imports.set(name.text, source);
+    for (const id of name.descendantsOfType([
+      'shorthand_property_identifier_pattern',
+      'identifier',
+    ])) {
+      if (id.parent?.type === 'pair_pattern' && id.parent.childForFieldName('key')?.id === id.id)
+        continue;
+      imports.set(id.text, source);
+    }
+  }
   return imports;
 }

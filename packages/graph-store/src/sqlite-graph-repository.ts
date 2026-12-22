@@ -25,7 +25,8 @@ import { MIGRATIONS } from './schema.js';
 type Row = Record<string, SQLInputValue>;
 
 /** Nodes are always read with linker-derived props merged in. */
-const NODE_SELECT = 'SELECT node.*, node_derived.data AS derived FROM node LEFT JOIN node_derived ON node_derived.node_id = node.id';
+const NODE_SELECT =
+  'SELECT node.*, node_derived.data AS derived FROM node LEFT JOIN node_derived ON node_derived.node_id = node.id';
 
 /** GraphRepository backed by one SQLite file per workspace. Pass ':memory:' in tests. */
 export class SqliteGraphRepository implements GraphRepository {
@@ -261,7 +262,7 @@ export class SqliteGraphRepository implements GraphRepository {
       args.push(q.name);
     }
     const sql = `${NODE_SELECT} ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY node.qualified_name LIMIT ?`;
-    return (this.db.prepare(sql).all(...args, q.limit ?? 10_000) as Row[]).map(toNode);
+    return (this.db.prepare(sql).all(...args, q.limit ?? -1) as Row[]).map(toNode);
   }
 
   searchNodes(text: string, limit: number): GraphNode[] {
