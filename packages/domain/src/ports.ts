@@ -74,6 +74,8 @@ export interface LinkResult {
   candidates: LinkCandidate[];
   /** References that produced no edge at all. */
   unresolvedReferenceIds: string[];
+  /** Props the linker works out across files, e.g. an endpoint's full path. Merged into nodes. */
+  derivedProps: { nodeId: string; props: Record<string, unknown> }[];
 }
 
 export interface GraphStats {
