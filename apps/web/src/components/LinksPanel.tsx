@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { useWorkspace } from '../api';
 import { CONFIDENCE_HELP, lineColour, plural, shortWhere, title, where } from '../format';
+import { Loading } from './Loading';
 
 /** Every link from one repository to another: what the line on the overview stands for. */
 export function LinksPanel(props: {
@@ -51,7 +52,7 @@ export function LinksPanel(props: {
           </p>
         )}
       </header>
-      {links.isPending && <p className="muted">Loading…</p>}
+      {links.isPending && <Loading label="Loading the calls behind this line" />}
       {links.isError && <p className="notice error">{links.error.message}</p>}
       {total > 6 && (
         <label className="filter">

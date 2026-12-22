@@ -41,12 +41,14 @@ export type BubbleData = {
   selected: boolean;
   dimmed: boolean;
   lit: boolean;
+  /** Dropped by hand: it stays put until released. */
+  pinned: boolean;
 };
 export type BubbleNode = Node<BubbleData, 'bubble'>;
 
 /** A round node with its short name inside, the repository colour as its ring. */
 export const Bubble = memo(function Bubble({ data }: NodeProps<BubbleNode>) {
-  const { node, ring, selected, dimmed, lit } = data;
+  const { node, ring, selected, dimmed, lit, pinned } = data;
   const r = radius(node);
   const label =
     node.kind === 'endpoint'
@@ -73,12 +75,30 @@ export const Bubble = memo(function Bubble({ data }: NodeProps<BubbleNode>) {
       title={`${KIND_LABEL[node.kind] ?? node.kind}: ${title(node)}`}
     >
       <Handle type="target" position={Position.Top} />
-      {method && <span className="bubble-verb">{method}</span>}
-      <span className="bubble-label">{breakable(label)}</span>
+      {pinned && <span className="bubble-pin" title="Pinned where you dropped it" />}
+      {method ? (
+        <span className="bubble-verb">{method}</span>
+      ) : (
+        <span className="bubble-kind" aria-hidden="true">
+          {KIND_MARK[node.kind] ?? ''}
+        </span>
+      )}
+      <span className="bubble-caption" style={{ top: r * 2 + 6 }}>
+        {breakable(label)}
+      </span>
       <Handle type="source" position={Position.Bottom} />
     </div>
   );
 });
+
+/** One letter inside the circle, so the kind reads at a glance without the legend. */
+const KIND_MARK: Record<string, string> = {
+  component: 'C',
+  function: 'ƒ',
+  class: 'K',
+  project: 'R',
+  external_service: '↗',
+};
 
 /** Lets long names wrap between words: before capitals in camelCase and after slashes. */
 function breakable(text: string): string {
@@ -173,42 +193,97 @@ interface SimNode extends SimulationNodeDatum {
  * nothing overlaps. Run to rest up front so the graph appears settled.
  * Returns top-left positions for React Flow.
  */
-export function forceLayout(
-  view: GraphView,
-  previous?: Map<string, { x: number; y: number }>,
-): Map<string, { x: number; y: number }> {
-  const nodes: SimNode[] = view.nodes.map((n, i) => {
-    const r = radius(n);
-    const old = previous?.get(n.id);
-    const angle = (i / Math.max(1, view.nodes.length)) * Math.PI * 2;
-    return {
-      id: n.id,
-      r,
-      x: old ? old.x + r : Math.cos(angle) * 200,
-      y: old ? old.y + r : Math.sin(angle) * 200,
-      ...(n.id === view.focus ? { fx: 0, fy: 0 } : {}),
-    };
-  });
-  const ids = new Set(nodes.map((n) => n.id));
-  const links = view.edges
-    .filter((e) => ids.has(e.src) && ids.has(e.dst) && e.src !== e.dst)
-    .map((e): SimulationLinkDatum<SimNode> => ({ source: e.src, target: e.dst }));
-  const sim = forceSimulation(nodes)
-    .force(
-      'link',
-      forceLink<SimNode, SimulationLinkDatum<SimNode>>(links)
-        .id((d) => d.id)
-        .distance((l) => (l.source as SimNode).r + (l.target as SimNode).r + 90),
-    )
-    .force('charge', forceManyBody().strength(-520))
-    .force(
-      'collide',
-      forceCollide<SimNode>().radius((d) => d.r + 14),
-    )
-    .force('x', forceX().strength(0.04))
-    .force('y', forceY().strength(0.04))
-    .stop();
-  const ticks = previous ? 120 : 320;
-  for (let i = 0; i < ticks; i++) sim.tick();
-  return new Map(nodes.map((n) => [n.id, { x: (n.x ?? 0) - n.r, y: (n.y ?? 0) - n.r }]));
+type Positions = Map<string, { x: number; y: number }>;
+
+/**
+ * A force layout that keeps running while you drag: the dragged node follows the pointer,
+ * its neighbours ease after it, and it stays pinned where you drop it.
+ */
+export class LiveGraph {
+  private readonly nodes: SimNode[];
+  private readonly sim: ReturnType<typeof forceSimulation<SimNode>>;
+  private frame = 0;
+
+  constructor(view: GraphView, previous: Positions | undefined, onMove: (p: Positions) => void) {
+    this.nodes = view.nodes.map((n, i) => {
+      const r = radius(n);
+      const old = previous?.get(n.id);
+      const angle = (i / Math.max(1, view.nodes.length)) * Math.PI * 2;
+      return {
+        id: n.id,
+        r,
+        x: old ? old.x + r : Math.cos(angle) * 200,
+        y: old ? old.y + r : Math.sin(angle) * 200,
+        ...(n.id === view.focus ? { fx: 0, fy: 0 } : {}),
+      };
+    });
+    const ids = new Set(this.nodes.map((n) => n.id));
+    const links = view.edges
+      .filter((e) => ids.has(e.src) && ids.has(e.dst) && e.src !== e.dst)
+      .map((e): SimulationLinkDatum<SimNode> => ({ source: e.src, target: e.dst }));
+    this.sim = forceSimulation(this.nodes)
+      .force(
+        'link',
+        forceLink<SimNode, SimulationLinkDatum<SimNode>>(links)
+          .id((d) => d.id)
+          .distance((l) => (l.source as SimNode).r + (l.target as SimNode).r + 90),
+      )
+      .force('charge', forceManyBody().strength(-520))
+      .force(
+        'collide',
+        forceCollide<SimNode>().radius((d) => d.r + 30),
+      )
+      .force('x', forceX().strength(0.04))
+      .force('y', forceY().strength(0.04))
+      .stop();
+    const ticks = previous ? 120 : 320;
+    for (let i = 0; i < ticks; i++) this.sim.tick();
+    // While dragging, publish at most one update per animation frame.
+    this.sim.on('tick', () => {
+      if (this.frame) return;
+      this.frame = requestAnimationFrame(() => {
+        this.frame = 0;
+        onMove(this.positions());
+      });
+    });
+  }
+
+  /** Top-left corners, as React Flow wants them. */
+  positions(): Positions {
+    return new Map(this.nodes.map((n) => [n.id, { x: (n.x ?? 0) - n.r, y: (n.y ?? 0) - n.r }]));
+  }
+
+  drag(id: string, topLeft: { x: number; y: number }): void {
+    const node = this.nodes.find((n) => n.id === id);
+    if (!node) return;
+    node.fx = topLeft.x + node.r;
+    node.fy = topLeft.y + node.r;
+    if (this.sim.alpha() < 0.1) this.sim.alpha(0.3);
+    this.sim.alphaTarget(0.12).restart();
+  }
+
+  /** Dropped: stays where it is, and the rest settles. */
+  release(): void {
+    this.sim.alphaTarget(0);
+  }
+
+  /** Lets every node float again and settles the whole graph. */
+  unpinAll(focus?: string): void {
+    for (const n of this.nodes) {
+      if (n.id === focus) continue;
+      n.fx = null;
+      n.fy = null;
+    }
+    this.sim.alpha(0.6).alphaTarget(0).restart();
+  }
+
+  isPinned(id: string): boolean {
+    const n = this.nodes.find((x) => x.id === id);
+    return n?.fx != null;
+  }
+
+  stop(): void {
+    this.sim.stop();
+    cancelAnimationFrame(this.frame);
+  }
 }

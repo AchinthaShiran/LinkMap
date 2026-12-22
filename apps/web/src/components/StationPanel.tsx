@@ -2,6 +2,7 @@ import type { GraphNode, Project, RelatedNode } from '@linkmap/api-contract';
 import { useQuery } from '@tanstack/react-query';
 import { useWorkspace } from '../api';
 import { CONFIDENCE_HELP, EDGE_LABEL, KIND_LABEL, lineColour, title, where } from '../format';
+import { Loading } from './Loading';
 
 interface StationPanelProps {
   nodeId: string;
@@ -18,7 +19,7 @@ export function StationPanel(props: StationPanelProps) {
   const ws = useWorkspace();
   const detail = useQuery({ queryKey: ws.key('node', nodeId), queryFn: () => ws.api.node(nodeId) });
 
-  if (detail.isPending) return <p className="muted">Loading…</p>;
+  if (detail.isPending) return <Loading label="Loading details" />;
   if (detail.isError) return <p className="notice error">{detail.error.message}</p>;
   const { node, project, dependsOn, usedBy } = detail.data;
 

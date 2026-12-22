@@ -2,6 +2,7 @@ import { SUPPORTED_FRAMEWORKS } from '@linkmap/api-contract';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { api, useWorkspace } from '../api';
+import { Loading, Spinner } from './Loading';
 import { describeTypes } from './Rail';
 
 /**
@@ -148,7 +149,7 @@ export function FolderPicker(props: {
         {target === null ? (
           <p className="muted">Choose a folder.</p>
         ) : inspection.isPending ? (
-          <p className="muted">Looking at {target}…</p>
+          <Loading label={`Looking at ${target}`} />
         ) : inspection.data ? (
           <>
             <p>
@@ -176,7 +177,13 @@ export function FolderPicker(props: {
           disabled={target === null || already || add.isPending}
           onClick={() => target && add.mutate(target)}
         >
-          {add.isPending ? 'Adding and scanning…' : 'Add and scan'}
+          {add.isPending ? (
+            <>
+              <Spinner /> Adding and scanning…
+            </>
+          ) : (
+            'Add and scan'
+          )}
         </button>
       </footer>
     </dialog>

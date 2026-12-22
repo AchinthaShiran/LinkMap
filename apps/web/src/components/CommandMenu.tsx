@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useDeferredValue, useEffect, useRef, useState } from 'react';
 import { KIND_LABEL, title } from '../format';
 import { Icon, type IconName } from './Icon';
+import { Loading } from './Loading';
 
 export interface Command {
   id: string;
@@ -161,7 +162,11 @@ export function CommandMenu(props: {
           })}
           {rows.length === 0 && (
             <div className="group">
-              {deferred.length >= 2 && nodes.isFetching ? 'Searching…' : 'Nothing matches.'}
+              {deferred.length >= 2 && nodes.isFetching ? (
+                <Loading label="Searching" />
+              ) : (
+                'Nothing matches.'
+              )}
             </div>
           )}
         </div>
