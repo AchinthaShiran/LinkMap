@@ -27,5 +27,13 @@
     "typescript": "~5.9.3",
     "vitest": "^3.2.7"
   },
-  "license": "Apache-2.0"
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/AchinthaShiran/LinkMap#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AchinthaShiran/LinkMap.git"
+  },
+  "bugs": {
+    "url": "https://github.com/AchinthaShiran/LinkMap/issues"
+  }
 }

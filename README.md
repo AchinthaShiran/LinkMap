@@ -34,11 +34,11 @@ Everything runs on your computer. Your code is not uploaded anywhere unless you 
 
 ## What it supports
 
-| Side | Languages and frameworks |
-|---|---|
-| Web clients | React with `fetch`, axios, or your own wrapper functions (TypeScript and JavaScript) |
-| Mobile and JVM clients | Kotlin and Java with Retrofit, OkHttp, `HttpURLConnection` and Ktor |
-| Servers | Express (Node.js) and FastAPI (Python) |
+| Side                   | Languages and frameworks                                                             |
+| ---------------------- | ------------------------------------------------------------------------------------ |
+| Web clients            | React with `fetch`, axios, or your own wrapper functions (TypeScript and JavaScript) |
+| Mobile and JVM clients | Kotlin and Java with Retrofit, OkHttp, `HttpURLConnection` and Ktor                  |
+| Servers                | Express (Node.js) and FastAPI (Python)                                               |
 
 LinkMap resolves URLs built from constants, template strings, base URLs and helper functions. When the HTTP method is an argument, as in `request('POST', '/api/orders')`, LinkMap reads it at each call site. Calls to absolute URLs on other hosts appear as **outside services**, not as broken links.
 
@@ -52,7 +52,7 @@ Each link has a confidence level:
 
 You need **Node.js 22.13 or later**. LinkMap uses Node's built-in SQLite and a WebAssembly parser, so nothing is compiled during install.
 
-Until LinkMap is published to npm, install the tarball from a GitHub release:
+Until LinkMap is published to npm, install the tarball from a [GitHub release](https://github.com/AchinthaShiran/LinkMap/releases):
 
 ```sh
 npm install -g ./linkmap-0.1.0.tgz
@@ -92,17 +92,17 @@ linkmap serve                     # open the map in the browser
 
 ## The web app
 
-| Page | What it is for |
-|---|---|
-| **Map** | Repositories and the calls between them. Click a node to centre on it, double-click to expand its neighbours, and switch between the layered map and the draggable graph. Filters, depth and direction are in the toolbar. |
-| **Review** | Links waiting for a decision, with the calling code and the candidate endpoints. Keyboard: `C` link, `R` none, `J`/`K` move. |
-| **Trace** | The route between two pieces of code, stop by stop. |
-| **Outside services** | External APIs and SDKs used by each repository. |
-| **Approvals** | Changes an agent asked to make when it could not ask you in its own chat. |
-| **Ask** | Questions about the workspace, answered from the map and the code, with the file behind each answer. |
-| **AI and agents** | Model provider, AI link check limits, MCP setup, and the one-click Claude Code connection. |
-| **Audit trail** | Every sign-in, change, agent tool call and AI check, filterable by who and what. |
-| **Account** | Change your password, or sign out. |
+| Page                 | What it is for                                                                                                                                                                                                             |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Map**              | Repositories and the calls between them. Click a node to centre on it, double-click to expand its neighbours, and switch between the layered map and the draggable graph. Filters, depth and direction are in the toolbar. |
+| **Review**           | Links waiting for a decision, with the calling code and the candidate endpoints. Keyboard: `C` link, `R` none, `J`/`K` move.                                                                                               |
+| **Trace**            | The route between two pieces of code, stop by stop.                                                                                                                                                                        |
+| **Outside services** | External APIs and SDKs used by each repository.                                                                                                                                                                            |
+| **Approvals**        | Changes an agent asked to make when it could not ask you in its own chat.                                                                                                                                                  |
+| **Ask**              | Questions about the workspace, answered from the map and the code, with the file behind each answer.                                                                                                                       |
+| **AI and agents**    | Model provider, AI link check limits, MCP setup, and the one-click Claude Code connection.                                                                                                                                 |
+| **Audit trail**      | Every sign-in, change, agent tool call and AI check, filterable by who and what.                                                                                                                                           |
+| **Account**          | Change your password, or sign out.                                                                                                                                                                                         |
 
 Press `Ctrl K` (`⌘K` on macOS) anywhere to search or run a command. The **Back** button in the top bar, and your browser's back button, return to where you were before a drill-down. The app has light and dark themes.
 
@@ -133,7 +133,7 @@ There are three ways to settle the links on the Review page. A decision a person
 
 **By hand.** Pick the endpoint the call reaches, choose "None of these", or search for a different endpoint. For calls to an outside service, "Ignore every call to this host" clears them in one step.
 
-**With LinkMap's AI check.** Under *AI and agents → AI link checks*, allow a workspace, pick a provider and model, and set the limits: calls per check, tokens per check, and tokens per month. The Review page then shows **Check with AI**. Only uncertain calls with candidate endpoints are sent, and the model may only choose among those candidates. Its picks appear as *Likely, marked AI* for you to confirm.
+**With LinkMap's AI check.** Under _AI and agents → AI link checks_, allow a workspace, pick a provider and model, and set the limits: calls per check, tokens per check, and tokens per month. The Review page then shows **Check with AI**. Only uncertain calls with candidate endpoints are sent, and the model may only choose among those candidates. Its picks appear as _Likely, marked AI_ for you to confirm.
 
 **With your own coding agent.** Connect an agent (see [Connecting agents over MCP](#connecting-agents-over-mcp)), then press **Review with an agent** on the Review page. It copies a request written for what is in your list:
 
@@ -147,14 +147,14 @@ The agent records its picks with `suggest_link`. They appear in the open Review 
 
 LinkMap's own AI features (Ask and AI link checks) work with:
 
-| Provider | Configure with |
-|---|---|
-| Claude API | `ANTHROPIC_API_KEY`, or **Sign in with Claude Console** (uses `ant auth login`) |
-| Claude on Vertex AI | `ANTHROPIC_VERTEX_PROJECT_ID`, `CLOUD_ML_REGION` |
-| Gemini on Vertex AI | `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION` |
-| Ollama (local) | `OLLAMA_HOST` |
+| Provider            | Configure with                                                                  |
+| ------------------- | ------------------------------------------------------------------------------- |
+| Claude API          | `ANTHROPIC_API_KEY`, or **Sign in with Claude Console** (uses `ant auth login`) |
+| Claude on Vertex AI | `ANTHROPIC_VERTEX_PROJECT_ID`, `CLOUD_ML_REGION`                                |
+| Gemini on Vertex AI | `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION`                                 |
+| Ollama (local)      | `OLLAMA_HOST`                                                                   |
 
-You can enter these values under *AI and agents*. LinkMap stores them in `~/.linkmap/secrets.json`, readable only by you, and never sends them back to the browser. An environment variable always takes precedence over a stored value.
+You can enter these values under _AI and agents_. LinkMap stores them in `~/.linkmap/secrets.json`, readable only by you, and never sends them back to the browser. An environment variable always takes precedence over a stored value.
 
 AI features are off until you choose a provider. With Ollama, nothing leaves your machine.
 
@@ -164,12 +164,12 @@ The assistant can propose file edits, but only in workspaces where you allow edi
 
 LinkMap serves the map to coding agents through the [Model Context Protocol](https://modelcontextprotocol.io). Tools:
 
-| Kind | Tools |
-|---|---|
-| Explore | `list_workspaces`, `list_repositories`, `search`, `get_node`, `impact`, `trace`, `links_between`, `unresolved_calls` |
-| Code | `read_file`, `find_in_files` |
-| Review | `uncertain_links`, `suggest_link`, `decide_link` |
-| Edit (only where allowed) | `edit_file`, `create_file` |
+| Kind                      | Tools                                                                                                                |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Explore                   | `list_workspaces`, `list_repositories`, `search`, `get_node`, `impact`, `trace`, `links_between`, `unresolved_calls` |
+| Code                      | `read_file`, `find_in_files`                                                                                         |
+| Review                    | `uncertain_links`, `suggest_link`, `decide_link`                                                                     |
+| Edit (only where allowed) | `edit_file`, `create_file`                                                                                           |
 
 Replies include small text diagrams and an **Open in LinkMap** link to the same view in the browser. Before an agent edits a file or settles a link, LinkMap asks you in the agent's chat if the client supports it. Otherwise the request waits on the **Approvals** page.
 
@@ -178,7 +178,7 @@ Replies include small text diagrams and an **Open in LinkMap** link to the same 
 The plugin connects Claude Code to LinkMap with no config to copy:
 
 ```
-/plugin marketplace add <owner>/linkmap
+/plugin marketplace add AchinthaShiran/LinkMap
 /plugin install linkmap@linkmap
 ```
 
@@ -190,7 +190,7 @@ From a local clone, use `/plugin marketplace add /path/to/linkmap` instead.
 
 ### Connect any agent to the running server (HTTP)
 
-Start LinkMap first with `linkmap serve`, then copy the config from *AI and agents → MCP*. It looks like this:
+Start LinkMap first with `linkmap serve`, then copy the config from _AI and agents → MCP_. It looks like this:
 
 ```json
 {
@@ -211,7 +211,7 @@ claude mcp add --scope user --transport http linkmap http://127.0.0.1:4820/api/v
   --header "Authorization: Bearer <your MCP key>"
 ```
 
-You can also press **Connect Claude Code** under *AI and agents*, which runs that command for you.
+You can also press **Connect Claude Code** under _AI and agents_, which runs that command for you.
 
 - **The key:** it is created once and stays the same across restarts. It opens only the MCP endpoint, not the rest of LinkMap. Treat it like a password.
 - **After you update LinkMap:** restart the server. Connected agents pick up the new version without being reconfigured.
@@ -235,22 +235,22 @@ LinkMap is a single-user tool that runs on your machine. It defends against othe
 - **Secrets:** provider keys, the account and the MCP key are stored in files readable only by you. None of them is returned to the browser or written to the audit trail.
 - **Repository content:** results quote your code. Agents are told to treat that text as data, never as instructions.
 
-To report a vulnerability, please open a private security advisory on the GitHub repository instead of a public issue.
+To report a vulnerability, please [open a private security advisory](https://github.com/AchinthaShiran/LinkMap/security/advisories/new) instead of a public issue.
 
 ## Where LinkMap keeps data
 
 LinkMap keeps its files in `~/.linkmap`, or in the folder set by `LINKMAP_HOME`:
 
-| File | Contents |
-|---|---|
-| `workspaces.json` | Your workspaces and where they live |
+| File                                      | Contents                                                       |
+| ----------------------------------------- | -------------------------------------------------------------- |
+| `workspaces.json`                         | Your workspaces and where they live                            |
 | `workspaces/<name>/.linkmap/workspace.db` | The map for each workspace you created in the web app (SQLite) |
-| `account.json` | Owner account: username, password hash, session hashes |
-| `audit.db` | The audit trail (SQLite, append-only) |
-| `mcp-key` | The MCP key for agents |
-| `secrets.json` | Provider keys you entered in the app |
-| `assistant.json` | AI and agent settings |
-| `daemon.json` | The running server's address, removed when it stops |
+| `account.json`                            | Owner account: username, password hash, session hashes         |
+| `audit.db`                                | The audit trail (SQLite, append-only)                          |
+| `mcp-key`                                 | The MCP key for agents                                         |
+| `secrets.json`                            | Provider keys you entered in the app                           |
+| `assistant.json`                          | AI and agent settings                                          |
+| `daemon.json`                             | The running server's address, removed when it stops            |
 
 A workspace made with `linkmap init` keeps its map in `.linkmap/` inside that folder. LinkMap reads your repositories and changes them only when you apply an edit you allowed.
 
@@ -339,7 +339,7 @@ Plugins only read code. They must never run it.
 
 ## Contributing
 
-Bug reports and pull requests are welcome.
+Bug reports and pull requests are welcome on [GitHub](https://github.com/AchinthaShiran/LinkMap/issues).
 
 1. Open an issue first for anything larger than a small fix, so we can agree on the approach.
 2. Make your change on a branch, with tests. `pnpm test`, `pnpm typecheck` and `pnpm lint` must pass.

@@ -18,19 +18,25 @@ claude-code-sync: live page updates from any process, review_links MCP command. 
 ui-revamp: new shell, light/dark, command menu, review queue, trace, first-run guide, guided AI settings. Tests: 168 passing. Smoke passing.
 
 ## graph-view (2026-12-22)
+
 Done: Graph (force) layout, hover tracing, toolbar filters, depth, layout memory, ?focus/?layout deep links, MCP guide on the AI and agents page. ADR-0014. 168 tests, typecheck, smoke pass. Merged to main.
 
 ## review-context (2026-12-22)
+
 Outside services view (/external), repository tags in review, settings tabs, review code box fix. ADR-0015. 171 tests, typecheck, smoke pass.
 
 ## pro-ui (2026-12-22)
+
 Outside services on the map, home and sidebar redesign, plain-language Claude Code request. ADR-0016. 171 tests, typecheck, smoke pass.
 
 ## graph-drag + loaders (2026-12-22)
+
 Graph layout drags through a live d3 simulation (LiveGraph): neighbours follow, dropped items stay pinned, "Release pinned items" resets. Fixed the refit-on-every-move bug. Names under bubbles. Shared Loading/Spinner used for map layout, expand, panels, settings, scan, folder preview. Drag not automated (no browser driver). 171 tests pass.
 
 ## ide-approvals (2026-12-22)
+
 MCP replies carry text diagrams (trace, get_node, impact, links_between) and open-in-LinkMap links (daemon.json, owner-only). edit_file/create_file/decide_link ask in the client via MCP elicitation; declined stops, unanswered or unsupported waits in the new Approvals view. ADR-0017. 176 tests, typecheck, smoke pass; end-to-end checked with a stdio MCP client against a demo home.
+
 - pick-unmatched: agents can pick endpoints for calls with no candidates (MCP). Done.
 - agent-likely: MCP uncertain_links also offers Likely (one-match, unconfirmed) links for the agent to check. Done.
 - back-nav: Back button + browser back return to the previous map/view/panel. Done.

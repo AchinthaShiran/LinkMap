@@ -9,7 +9,7 @@ LinkMap runs only on your machine. Everything it knows is in the `.linkmap/` fol
 4. Calls whose URL is built at runtime (from a config object, a function result) cannot be read statically and appear as unresolved. This is expected.
 
 ## The scan prints `error <file>: ...`
-That file was skipped; the rest of the scan finished. Please open an issue with the message and, if you can, a minimal file that reproduces it.
+That file was skipped; the rest of the scan finished. Please [open an issue](https://github.com/AchinthaShiran/LinkMap/issues) with the message and, if you can, a minimal file that reproduces it.
 
 ## `linkmap serve` problems
 - **Sent back to the sign-in page:** your sign-in ended. It lasts 30 days, and ends earlier if you sign out or someone changes the password. Sign in again.
