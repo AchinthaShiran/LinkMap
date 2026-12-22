@@ -29,6 +29,10 @@ linkmap review                    # links LinkMap was unsure about
 linkmap serve                     # open the map in your browser
 ```
 
+Each workspace is a separate system: links never cross between workspaces. `linkmap serve` serves all of them; switch between them in the browser, or create one and add repositories there with a folder picker. `linkmap workspaces` lists them.
+
+Supported: React (fetch, axios and your own wrapper functions), Express and FastAPI.
+
 `linkmap --help` lists every command. If something looks wrong, see [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 
 ## Requirements for development

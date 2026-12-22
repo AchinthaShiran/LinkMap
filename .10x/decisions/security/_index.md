@@ -3,3 +3,4 @@
 - Local-only daemon guarded by host, origin and token checks.
 
 Features: [phase1-explorer](phase1-explorer.md)
+- [workspaces-ux](workspaces-ux.md) — workspaces, FastAPI, UX
