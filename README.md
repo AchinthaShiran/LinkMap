@@ -99,18 +99,20 @@ linkmap serve                     # open the map in the browser
 
 ## The web app
 
-| Page                   | What it is for                                                                                                                                                                                                             |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Map**                | Repositories and the calls between them. Click a node to centre on it, double-click to expand its neighbours, and switch between the layered map and the draggable graph. Filters, depth and direction are in the toolbar. |
-| **Review**             | Links waiting for a decision, with the calling code and the candidate endpoints. Keyboard: `C` link, `R` none, `J`/`K` move.                                                                                               |
-| **Trace**              | The route between two pieces of code, stop by stop.                                                                                                                                                                        |
-| **Outside services**   | Databases, queues, external services, and APIs not in the workspace, grouped by kind. For an unknown API, add the suggested folder in one click.                                                                           |
-| **Approvals**          | Changes an agent asked to make when it could not ask you in its own chat.                                                                                                                                                  |
-| **Workspace settings** | What agents and LinkMap's AI may do in this workspace (change files, check uncertain links, save to memory, the save reminder) and whether scans keep doc comments.                                                        |
-| **Ask**                | The **Ask** button in the corner of every workspace view opens a chat about the workspace, answered from the map and the code with the file behind each answer. Switch between the models you have set up from its header. |
-| **AI and agents**      | Claude Code and other agent connections, the model in LinkMap, and AI link check limits. Each section shows whether it is set up.                                                                                          |
-| **Audit trail**        | Every sign-in, change, agent tool call and AI check, filterable by who and what.                                                                                                                                           |
-| **Account**            | Change your password, or sign out.                                                                                                                                                                                         |
+| Page                   | What it is for                                                                                                                                                                                                                                                                                                                   |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Map**                | Repositories and the calls between them. Click a node to centre on it, double-click to expand its neighbours, and switch between the layered map and the draggable graph. Filters, depth and direction are in the toolbar.                                                                                                       |
+| **Review**             | Links waiting for a decision, with the calling code and the candidate endpoints. Keyboard: `C` link, `R` none, `J`/`K` move.                                                                                                                                                                                                     |
+| **Trace**              | The route between two pieces of code, stop by stop.                                                                                                                                                                                                                                                                              |
+| **Outside services**   | Databases, queues, external services, and APIs not in the workspace, grouped by kind. For an unknown API, add the suggested folder in one click.                                                                                                                                                                                 |
+| **Approvals**          | Changes an agent asked to make when it could not ask you in its own chat.                                                                                                                                                                                                                                                        |
+| **Workspace settings** | What agents and LinkMap's AI may do in this workspace (change files, check uncertain links, save to memory, the save reminder) and whether scans keep doc comments.                                                                                                                                                              |
+| **Ask**                | The **Ask** button in the corner of every workspace view opens a chat about the workspace, answered from the map and the code with the file behind each answer. Switch between the models you have set up from its header. Earlier chats are kept per workspace in your browser: start a new one, reopen, rename or delete them. |
+| **AI and agents**      | Claude Code and other agent connections, the model in LinkMap, and AI link check limits. Each section shows whether it is set up.                                                                                                                                                                                                |
+| **Audit trail**        | Every sign-in, change, agent tool call and AI check, filterable by who and what.                                                                                                                                                                                                                                                 |
+| **Account**            | Change your password, or sign out.                                                                                                                                                                                                                                                                                               |
+
+To take a repository out of a workspace, point at it in the sidebar and press the bin icon. Its files on disk are not touched. The **Map key** in the corner explains each line and colour on the map.
 
 Press `Ctrl K` (`⌘K` on macOS) anywhere to search or run a command. The **Back** button in the top bar, and your browser's back button, return to where you were before a drill-down. The app has light and dark themes.
 
@@ -349,7 +351,16 @@ The [plugin guide](docs/PLUGINS.md) walks through adding a framework from start 
 
 ## Contributing
 
-Contributions are welcome, especially support for more frameworks and languages. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, the checks a pull request must pass, and how to report bugs and security problems.
+Contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers setup, the checks a pull request must pass, and how to report bugs and security problems. Open work:
+
+| Area                       | Where to start                                                                                                                                                         |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Frameworks and languages   | [Plugin guide](docs/PLUGINS.md), and issues labelled [`plugin wanted`](https://github.com/AchinthaShiran/LinkMap/labels/plugin%20wanted)                               |
+| LLM providers              | Add a provider (OpenAI, Azure OpenAI, Amazon Bedrock, Mistral, LM Studio and others) next to the existing ones in `packages/assistant/src/providers/`                  |
+| Database adapters          | Implement `GraphRepository` and `NoteStore` for PostgreSQL or another database                                                                                         |
+| Hosted and team deployment | Multi-tenant workspaces, sign-in through an identity provider, scanning from GitHub or GitLab: Phase 6 of the [roadmap](docs/product_description.md#8-product-roadmap) |
+| Agents                     | Setup and checks for MCP clients LinkMap doesn't cover yet                                                                                                             |
+| Fixtures, bugs and docs    | Issues labelled [`good first issue`](https://github.com/AchinthaShiran/LinkMap/labels/good%20first%20issue)                                                            |
 
 ## License
 
