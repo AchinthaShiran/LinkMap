@@ -110,7 +110,7 @@ linkmap/
 │  └─ ui-kit/            # Design tokens and shared components
 ├─ fixtures/             # Sample multi-repo systems + expected graphs (accuracy benchmark)
 └─ docs/
-   └─ adr/               # Architecture Decision Records
+   (ADRs live in .10x/adrs/)
 ```
 
 Dependency rule, enforced in CI by dependency-cruiser: `apps → packages`, `adapters → domain`, `domain → nothing`. Plugins import only `plugin-sdk`.
@@ -472,7 +472,7 @@ The plugins named in the request map onto the workflow like this:
 
 Engineering practices:
 
-- **ADRs** in `docs/adr/` for every hard-to-reverse choice (storage engine, parser, plugin API).
+- **ADRs** in `.10x/adrs/` for every hard-to-reverse choice (storage engine, parser, plugin API).
 - **Conventional commits**, changesets for package versioning, plugin SDK follows strict semver.
 - **CI** (GitHub Actions): typecheck, Biome, unit tests, dependency-cruiser layer check, fixture accuracy benchmark, Playwright smoke test, build of daemon binary for macOS/Linux/Windows.
 - **Accuracy benchmark** as a first-class CI gate: each fixture system (e.g. React + Express, React + Spring, multi-service Kafka app) has a hand-labeled expected edge list. CI reports precision and recall per edge kind and fails on regression. This is the product's main success metric (spec §9) turned into a test.
