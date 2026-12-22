@@ -251,7 +251,7 @@ export async function serve(
   });
   const count = hub.registry.list().length;
   print(`LinkMap is running at ${daemon.url} (${count} workspace${count === 1 ? '' : 's'})`);
-  print(`Open this link (it contains your session key): ${daemon.openUrl(current)}`);
+  print(`Open ${daemon.openUrl(current)} and sign in.`);
   if (!WEB_ROOT)
     print(
       styleText(

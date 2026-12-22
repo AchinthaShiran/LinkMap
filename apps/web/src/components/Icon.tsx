@@ -21,6 +21,7 @@ const PATHS = {
   shield: 'M8 1.5 13 3.5v4c0 3-2.2 5.6-5 7-2.8-1.4-5-4-5-7v-4zM5.5 8l1.8 1.8L10.8 6.3',
   arrow: 'M3 8h10M9 4l4 4-4 4',
   back: 'M13 8H3M7 4 3 8l4 4',
+  user: 'M8 2.5a2.75 2.75 0 1 0 0 5.5 2.75 2.75 0 0 0 0-5.5zM2.5 13.5c.8-2.4 2.9-3.75 5.5-3.75s4.7 1.35 5.5 3.75',
 } as const;
 
 export type IconName = keyof typeof PATHS;

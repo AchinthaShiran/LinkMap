@@ -47,7 +47,10 @@ import { applyEdit } from '@linkmap/mcp-server';
 import { DETECTORS } from '@linkmap/workspaces';
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import { ZodError, type z } from 'zod';
+import { AccountStore } from './account.js';
 import { type AssistantOptions, registerAssistant } from './assistant.js';
+import { type AuditActorKind, AuditLog } from './audit.js';
+import { registerAuth } from './auth.js';
 import { registerChanges } from './changes.js';
 import { externalServices, withServices } from './external.js';
 import {
@@ -56,13 +59,17 @@ import {
   WorkspaceMissing,
   WorkspaceNotFound,
 } from './hub.js';
-import { createGuard } from './security.js';
+import { callerOf, createGuard } from './security.js';
 
 export interface DaemonOptions {
   hub: WorkspaceHub;
   token: string;
   /** Lasting key for MCP clients; opens /api/mcp only. */
   mcpKey?: string;
+  /** The owner account; defaults to the one in the LinkMap home. */
+  account?: AccountStore;
+  /** The audit trail; defaults to the one in the LinkMap home. */
+  audit?: AuditLog;
   /** Built web UI to serve at /. Optional so the API can run alone (tests, dev). */
   webRoot?: string;
   /** Hosts accepted in the Host header, e.g. "127.0.0.1:4820". Set after listen. */
@@ -79,10 +86,18 @@ export async function createServer(options: DaemonOptions): Promise<FastifyInsta
   const { hub } = options;
   const app = Fastify({ logger: options.logger ?? false, bodyLimit: 64 * 1024 });
   const allowedHosts = options.allowedHosts ?? [];
+  const account = options.account ?? new AccountStore(hub.registry.home);
+  const audit = options.audit ?? new AuditLog(hub.registry.home);
+  if (!options.audit) app.addHook('onClose', async () => audit.close());
 
   app.addHook(
     'onRequest',
-    createGuard({ token: options.token, mcpKey: options.mcpKey, allowedHosts: () => allowedHosts }),
+    createGuard({
+      token: options.token,
+      mcpKey: options.mcpKey,
+      allowedHosts: () => allowedHosts,
+      sessionUser: (cookie) => account.sessionUser(cookie),
+    }),
   );
   app.addHook('onSend', async (_req, reply) => {
     reply.header('X-Content-Type-Options', 'nosniff');
@@ -314,7 +329,41 @@ export async function createServer(options: DaemonOptions): Promise<FastifyInsta
     { prefix: `${API_PREFIX}/w/:ws` },
   );
 
-  await registerAssistant(app, hub, { ...options.assistant, mcpKey: options.mcpKey });
+  registerAuth(app, account, audit);
+
+  // Every change made through the API lands in the audit trail, with who made it.
+  app.addHook('onResponse', async (req, reply) => {
+    if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return;
+    const route = req.routeOptions.url ?? req.url.split('?')[0] ?? '';
+    if (!route.startsWith(API_PREFIX) || route.startsWith(`${API_PREFIX}/auth/`)) return;
+    if (route === `${API_PREFIX}/mcp`) return; // Agent tool calls are recorded per tool.
+    const caller = callerOf(req);
+    const params = (req.params ?? {}) as Record<string, string>;
+    const body = req.body && typeof req.body === 'object' ? req.body : null;
+    audit.record({
+      actorKind: caller?.kind ?? 'owner',
+      actor: caller?.name ?? 'unknown',
+      action: `${req.method} ${route.slice(API_PREFIX.length)}`,
+      workspace: params.id ?? null,
+      target: params.ref ?? params.actionId ?? params.projectId ?? null,
+      ok: reply.statusCode < 400,
+      detail: { status: reply.statusCode, ...(body ? { body } : {}) },
+    });
+  });
+
+  app.get(`${API_PREFIX}/audit`, async (req) => {
+    const q = req.query as Record<string, string | undefined>;
+    const kinds: AuditActorKind[] = ['owner', 'agent', 'ai', 'system'];
+    return audit.list({
+      limit: q.limit ? Number(q.limit) : 100,
+      before: q.before ? Number(q.before) : undefined,
+      actorKind: kinds.find((k) => k === q.actor),
+      action: q.action || undefined,
+      workspace: q.workspace || undefined,
+    });
+  });
+
+  await registerAssistant(app, hub, { ...options.assistant, mcpKey: options.mcpKey, audit });
   registerChanges(app, hub);
 
   // ---- web UI ----

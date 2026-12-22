@@ -25,6 +25,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import type { FastifyInstance } from 'fastify';
+import { type AuditActorKind, type AuditLog, auditToolCall } from './audit.js';
 import { type ClaudeRunner, registerClaudeCode } from './claude-code.js';
 import { type Launch, registerConsoleLogin } from './console-login.js';
 import { webUrlFor } from './daemon-file.js';
@@ -32,6 +33,8 @@ import { type WorkspaceHub, WorkspaceMissing } from './hub.js';
 import { registerLinkCheck } from './link-check.js';
 
 export interface AssistantOptions {
+  /** The audit trail for agent tool calls and AI spend. */
+  audit?: AuditLog;
   /** Lasting MCP key, so Claude Code can be pointed at this running server. */
   mcpKey?: string;
   settings?: SettingsStore;
@@ -117,9 +120,12 @@ export async function registerAssistant(
             id: null,
           });
       }
+      const agent = String(req.headers['user-agent'] ?? '').split(/[\s/]/)[0] || 'agent';
       const server = createLinkMapMcpServer({
         source: hubSource(hub, settings),
         editMode: 'direct',
+        onToolCall: (c) =>
+          auditToolCall(options.audit, c, c.client === 'unknown agent' ? agent : c.client),
       });
       const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
       reply.hijack();
@@ -186,7 +192,7 @@ export async function registerAssistant(
     return info(req.headers.host);
   });
 
-  registerLinkCheck(app, hub, settings, makeProvider);
+  registerLinkCheck(app, hub, settings, makeProvider, options.audit);
   registerConsoleLogin(app, options.launch);
   registerClaudeCode(
     app,
@@ -219,6 +225,7 @@ export async function registerAssistant(
         source: hubSource(hub, settings, entry.id),
         defaultWorkspace: entry.id,
         editMode: 'propose',
+        onToolCall: (c) => auditToolCall(options.audit, c, 'LinkMap assistant', 'ai', entry.id),
       });
       const client = new Client({ name: 'linkmap-chat', version: '1' });
       const [a, b] = InMemoryTransport.createLinkedPair();

@@ -57,6 +57,18 @@ export function Sidebar(props: { nav?: WorkspaceNav }) {
           current={location.page === 'settings'}
           onClick={() => navigate({ page: 'settings' })}
         />
+        <NavItem
+          icon="shield"
+          label="Audit trail"
+          current={location.page === 'audit'}
+          onClick={() => navigate({ page: 'audit' })}
+        />
+        <NavItem
+          icon="user"
+          label="Account"
+          current={location.page === 'account'}
+          onClick={() => navigate({ page: 'account' })}
+        />
         <ThemeToggle />
       </div>
     </nav>

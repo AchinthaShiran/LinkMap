@@ -82,7 +82,7 @@ export function AssistantSettings() {
     2,
   );
 
-  const auth = `Bearer ${mcpKey ?? sessionStorage.getItem('linkmap.token') ?? ''}`;
+  const auth = `Bearer ${mcpKey ?? '<start LinkMap with linkmap serve to get a key>'}`;
   const httpConfig = JSON.stringify(
     { mcpServers: { linkmap: { type: 'http', url: mcpUrl, headers: { Authorization: auth } } } },
     null,
