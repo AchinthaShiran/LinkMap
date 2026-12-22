@@ -31,6 +31,8 @@ export interface IndexSummary {
   unchanged: number;
   removed: number;
   errors: { projectId: string; path: string; message: string }[];
+  /** Files indexed this run that had syntax errors; their facts may be incomplete. */
+  syntaxErrors: { projectId: string; path: string }[];
 }
 
 export class Indexer {
@@ -69,7 +71,13 @@ export class Indexer {
 
   /** Indexes every project. Unchanged files are skipped by content hash. */
   async indexAll(): Promise<IndexSummary> {
-    const summary: IndexSummary = { indexed: 0, unchanged: 0, removed: 0, errors: [] };
+    const summary: IndexSummary = {
+      indexed: 0,
+      unchanged: 0,
+      removed: 0,
+      errors: [],
+      syntaxErrors: [],
+    };
     for (const project of this.options.repository.listProjects()) {
       await this.indexProject(project, summary);
     }
@@ -78,7 +86,7 @@ export class Indexer {
 
   async indexProject(
     stored: Project,
-    summary: IndexSummary = { indexed: 0, unchanged: 0, removed: 0, errors: [] },
+    summary: IndexSummary = { indexed: 0, unchanged: 0, removed: 0, errors: [], syntaxErrors: [] },
   ): Promise<IndexSummary> {
     const { repository, plugins, detectors, onProgress } = this.options;
 
@@ -111,6 +119,9 @@ export class Indexer {
         if (facts) {
           repository.replaceFileFacts({ ...facts, contentHash: fingerprint });
           summary.indexed++;
+          if (facts.nodes.some((n) => n.kind === 'file' && n.props.syntaxErrors)) {
+            summary.syntaxErrors.push({ projectId: project.id, path });
+          }
           onProgress?.({ type: 'file', projectId: project.id, path, status: 'indexed' });
         }
       } catch (error) {

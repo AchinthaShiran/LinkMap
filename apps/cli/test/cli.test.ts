@@ -47,6 +47,15 @@ describe('linkmap CLI', () => {
     expect((await cli('review')).out).toBe('Nothing to review.');
   });
 
+  it('keeps the workspace folder out of git', async () => {
+    const { readFile } = await import('node:fs/promises');
+    expect((await readFile(join(dir, '.linkmap', '.gitignore'), 'utf8')).trim()).toBe('*');
+  });
+
+  it('prints its version', async () => {
+    expect((await cli('--version')).out).toBe('0.1.0');
+  });
+
   it('refuses to init twice', async () => {
     expect((await cli('init')).code).toBe(1);
   });

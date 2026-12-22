@@ -47,6 +47,8 @@ export async function extractFile(
         },
       });
     }
+    // Tree-sitter recovers from syntax errors, so partial facts are still useful; flag the file.
+    if (tree.rootNode.hasError) facts.setFileProps({ syntaxErrors: true });
     return facts.build();
   } finally {
     tree.delete();

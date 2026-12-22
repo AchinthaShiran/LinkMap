@@ -1,4 +1,5 @@
 import './silence-warnings.js';
+import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import type { Print } from './commands.js';
 
@@ -23,7 +24,20 @@ an endpoint ("GET /api/orders/:id") or an id.
 
 Options:
   -w, --workspace <dir>   Folder that contains .linkmap (default: search upward)
+  -v, --version
   -h, --help`;
+
+/** package.json beside the bundle (ADR-0005), else the workspace root in development. */
+function version(): string {
+  for (const rel of ['./package.json', '../../../package.json']) {
+    try {
+      return (
+        JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8')) as { version: string }
+      ).version;
+    } catch {}
+  }
+  return 'unknown';
+}
 
 export async function run(argv: string[], cwd: string, print: Print): Promise<number> {
   // Loaded lazily so the warning filter is installed before node:sqlite is imported.
@@ -37,8 +51,13 @@ export async function run(argv: string[], cwd: string, print: Print): Promise<nu
       name: { type: 'string' },
       port: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
+      version: { type: 'boolean', short: 'v' },
     },
   });
+  if (values.version) {
+    print(version());
+    return 0;
+  }
   const [command, ...args] = positionals;
   if (!command || values.help) {
     print(HELP);

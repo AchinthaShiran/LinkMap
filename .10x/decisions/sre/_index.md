@@ -1,3 +1,5 @@
-# sre — index
+# SRE — index
 
-No decisions yet. Phase 5/6 for phase1-explorer pending.
+- Local tool: reliability = scans always finish, results reproducible, user can self-recover.
+
+Features: [phase1-explorer](phase1-explorer.md)

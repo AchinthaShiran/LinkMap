@@ -33,3 +33,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm --filter @linkmap/web build
+      - name: Build and smoke-test the packaged CLI
+        run: |
+          pnpm build:cli
+          pnpm smoke:cli
