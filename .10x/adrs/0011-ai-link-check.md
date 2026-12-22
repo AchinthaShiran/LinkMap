@@ -37,3 +37,7 @@ they set, and wants to use their Claude subscription where possible.
 - Negative: a new evidence producer and cache table; a schema migration.
 - Risk: a wrong AI pick looks plausible. Mitigation: it stays "inferred", labelled AI, with the
   reason shown.
+
+## Addendum (2026-12-22): sign-in button
+
+Assistant settings gets a "Sign in with Claude Console" button. The daemon runs the fixed command `ant auth login` (POST /api/v1/assistant/console-login, session token required); nothing from the request reaches the process. It looks `ant` up on PATH first and answers 404 `ant_missing` if absent. On Windows it uses a shell so .cmd shims work. The page re-checks provider status every 3 s for up to 3 minutes.

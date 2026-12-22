@@ -25,6 +25,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import type { FastifyInstance } from 'fastify';
+import { type Launch, registerConsoleLogin } from './console-login.js';
 import { type WorkspaceHub, WorkspaceMissing } from './hub.js';
 import { registerLinkCheck } from './link-check.js';
 
@@ -33,6 +34,8 @@ export interface AssistantOptions {
   credentials?: CredentialStore;
   /** Swappable for tests. */
   createProvider?: (choice: ProviderChoice) => ModelProvider;
+  /** Starts `ant auth login`; swappable for tests. */
+  launch?: Launch;
 }
 
 const CHAT_BODY_LIMIT = 16 * 1024 * 1024;
@@ -171,6 +174,7 @@ export async function registerAssistant(
   });
 
   registerLinkCheck(app, hub, settings, makeProvider);
+  registerConsoleLogin(app, options.launch);
 
   // ---- chat ----
 

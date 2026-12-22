@@ -106,6 +106,7 @@ export function AssistantSettings() {
             )}
           </label>
         )}
+        {chosen?.id === 'anthropic' && <ConsoleSignIn provider={chosen} />}
         {chosen && <Credentials key={chosen.id} provider={chosen} />}
       </section>
 
@@ -322,6 +323,54 @@ function Credentials({ provider }: { provider: AssistantProviderInfo }) {
         {save.error && <span className="form-error">{save.error.message}</span>}
       </div>
     </form>
+  );
+}
+
+const SIGN_IN_WAIT_MS = 3 * 60 * 1000;
+
+/** Starts `ant auth login` on this computer, then checks the provider until it is signed in. */
+function ConsoleSignIn({ provider }: { provider: AssistantProviderInfo }) {
+  const client = useQueryClient();
+  const [waiting, setWaiting] = useState(false);
+  const start = useMutation({ mutationFn: api.consoleLogin, onSuccess: () => setWaiting(true) });
+  const signedIn = provider.summary.includes('Claude Console');
+
+  useEffect(() => {
+    if (!waiting) return;
+    if (signedIn) {
+      setWaiting(false);
+      return;
+    }
+    const timer = setInterval(() => client.invalidateQueries({ queryKey: ['assistant'] }), 3000);
+    const stop = setTimeout(() => setWaiting(false), SIGN_IN_WAIT_MS);
+    return () => {
+      clearInterval(timer);
+      clearTimeout(stop);
+    };
+  }, [waiting, signedIn, client]);
+
+  return (
+    <div className="console-sign-in">
+      <h3>Sign in with Claude Console</h3>
+      <p className="muted">
+        No API key needed. Your browser opens to sign in to your Claude Console account, and the
+        usage is billed to that organization as API usage. A key set below or in the environment is
+        used instead when present.
+      </p>
+      <div className="settings-save">
+        <button
+          type="button"
+          className="button"
+          disabled={start.isPending || waiting}
+          onClick={() => start.mutate()}
+        >
+          {signedIn ? 'Sign in again' : 'Sign in with Claude Console'}
+        </button>
+        {waiting && <span className="muted">Finish signing in in your browser…</span>}
+        {signedIn && !waiting && <span className="muted">{provider.summary}</span>}
+        {start.error && <span className="form-error">{start.error.message}</span>}
+      </div>
+    </div>
   );
 }
 
