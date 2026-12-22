@@ -2151,3 +2151,16 @@ kbd {
 .bubble.dimmed .bubble-caption {
   opacity: 0.4;
 }
+
+/* ---- lines drawn along the layout's routes ---- */
+
+.routed-label {
+  position: absolute;
+  padding: 0.05rem 0.35rem;
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+  font: 12px / 1.3 var(--font-ui);
+  white-space: nowrap;
+  pointer-events: none;
+}

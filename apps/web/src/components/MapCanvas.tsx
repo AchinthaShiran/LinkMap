@@ -1,4 +1,4 @@
-import type { GraphNode, GraphView, Project } from '@linkmap/api-contract';
+import type { GraphEdge, GraphNode, GraphView, Project } from '@linkmap/api-contract';
 import {
   Background,
   BackgroundVariant,
@@ -15,6 +15,7 @@ import {
   useReactFlow,
   useStore,
 } from '@xyflow/react';
+import type { ElkExtendedEdge } from 'elkjs/lib/elk-api.js';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { KIND_LABEL, lineColour, shortWhere, title } from '../format';
 import {
@@ -27,6 +28,7 @@ import {
 } from './GraphParts';
 import { Loading } from './Loading';
 import { describeTypes } from './Rail';
+import { type Point, Routed } from './RoutedEdge';
 import '@xyflow/react/dist/base.css';
 
 // The layout engine is large (~1.4 MB); load it only when the first map is drawn.
@@ -94,7 +96,7 @@ const Station = memo(function Station({ data }: NodeProps<StationNode>) {
 });
 
 const nodeTypes = { station: Station, bubble: Bubble };
-const edgeTypes = { floating: Floating };
+const edgeTypes = { floating: Floating, routed: Routed };
 
 /** Outside services share one neutral colour: they belong to no repository. */
 const SERVICE_COLOUR = '#8b93a7';
@@ -163,6 +165,9 @@ export function MapCanvas({
   onSelectLink,
 }: MapCanvasProps) {
   const [positions, setPositions] = useState<Map<string, { x: number; y: number }> | null>(null);
+  const [routes, setRoutes] = useState<Map<string, { points: Point[]; labelAt?: Point }>>(
+    new Map(),
+  );
   const [hovered, setHovered] = useState<string | null>(null);
   // Hover changes wait a moment, so moving across gaps and edges doesn't flash the whole map.
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -206,6 +211,9 @@ export function MapCanvas({
             'elk.algorithm': 'layered',
             'elk.direction': direction,
             'elk.edgeRouting': 'ORTHOGONAL',
+            'elk.edgeLabels.placement': 'CENTER',
+            'elk.layered.mergeEdges': 'false',
+            'elk.layered.spacing.edgeNodeBetweenLayers': '24',
             'elk.layered.spacing.nodeNodeBetweenLayers': view.nodes.length <= 6 ? '140' : '44',
             'elk.spacing.nodeNode': '24',
             'elk.spacing.edgeEdge': '14',
@@ -216,15 +224,57 @@ export function MapCanvas({
             id: n.id,
             ...stationSize(n),
             // Outside services get their own column at the far end.
-            ...(n.kind === 'external_service'
+            ...(n.kind === 'external_service' && !view.focus
               ? { layoutOptions: { 'elk.layered.layering.layerConstraint': 'LAST' } }
               : {}),
           })),
-          edges: view.edges.map((e) => ({ id: e.id, sources: [e.src], targets: [e.dst] })),
+          edges: view.edges.map((e) => {
+            const text = layeredLabel(e, view);
+            return {
+              id: e.id,
+              sources: [e.src],
+              targets: [e.dst],
+              labels: text
+                ? [
+                    {
+                      id: `${e.id}:label`,
+                      text,
+                      width: textWidth(text, '12px "Atkinson Hyperlegible"') + 12,
+                      height: 18,
+                    },
+                  ]
+                : [],
+            };
+          }),
         }),
       )
       .then((laid) => {
         if (cancelled) return;
+        setRoutes(
+          new Map(
+            ((laid.edges ?? []) as ElkExtendedEdge[]).flatMap((e) => {
+              const section = e.sections?.[0];
+              if (!section) return [];
+              const label = e.labels?.[0];
+              return [
+                [
+                  e.id,
+                  {
+                    points: [section.startPoint, ...(section.bendPoints ?? []), section.endPoint],
+                    ...(label?.x !== undefined && label.y !== undefined
+                      ? {
+                          labelAt: {
+                            x: label.x + (label.width ?? 0) / 2,
+                            y: label.y + (label.height ?? 0) / 2,
+                          },
+                        }
+                      : {}),
+                  },
+                ],
+              ];
+            }),
+          ),
+        );
         setPositions(
           new Map((laid.children ?? []).map((c) => [c.id, { x: c.x ?? 0, y: c.y ?? 0 }])),
         );
@@ -299,7 +349,10 @@ export function MapCanvas({
               id: n.id,
               type: 'station',
               position: positions?.get(n.id) ?? { x: 0, y: 0 },
-              style: positions ? undefined : { visibility: 'hidden' as const },
+              // The width the layout used, so lines meet the item's edge exactly.
+              style: positions
+                ? { width: stationSize(n).width }
+                : { visibility: 'hidden' as const, width: stationSize(n).width },
               data: {
                 node: n,
                 colour:
@@ -378,35 +431,41 @@ export function MapCanvas({
         };
         return floating as Edge;
       }
+      const routed = routes.get(e.id);
+      const label = layeredLabel(e, view);
       return {
         id: e.id,
         source: e.src,
         target: e.dst,
-        // Service lines curve, so they don't share corners with links between repositories.
-        type: outside ? 'default' : 'smoothstep',
-        ...(count && !outside ? { label: edgeLabel(count, e.kind) } : {}),
+        ...(routed
+          ? {
+              type: 'routed',
+              data: {
+                points: routed.points,
+                between,
+                ...(label && routed.labelAt ? { label, labelAt: routed.labelAt } : {}),
+              },
+            }
+          : { type: 'smoothstep', data: { between } }),
         markerEnd: { type: MarkerType.ArrowClosed, color: colour, width: 14, height: 14 },
         style: {
           stroke: colour,
-          strokeWidth: (e.confidence === 'confirmed' ? 4 : crossesLines ? 3 : 2) + (lit ? 1 : 0),
+          strokeWidth: width,
           strokeDasharray: e.confidence === 'inferred' ? '6 5' : outside ? '2 4' : undefined,
           opacity: dimmed ? 0.12 : 1,
           transition: 'opacity 120ms ease',
         },
-        labelStyle: { fontFamily: 'var(--font-ui)', fontSize: 12, fill: 'var(--text)' },
-        labelBgStyle: { fill: 'var(--bg)' },
         focusable: between,
         interactionWidth: between ? 28 : 10,
-        data: { between },
         ...(between
           ? {
               className: 'between',
               ariaLabel: `Show the links behind ${edgeLabel(count ?? 0, e.kind)}`,
             }
           : {}),
-      };
+      } as Edge;
     });
-  }, [view, projects, focusSet, hovered, graphMode]);
+  }, [view, projects, focusSet, hovered, graphMode, routes]);
 
   return (
     <ReactFlow
@@ -509,6 +568,14 @@ const EDGE_NOUN: Record<string, [string, string]> = {
   renders: ['render', 'renders'],
   imports: ['import', 'imports'],
 };
+
+/** The count label on the layered map; lines to outside services carry none. */
+function layeredLabel(e: GraphEdge, view: GraphView): string | undefined {
+  const count = 'count' in e ? (e as GraphEdge & { count: number }).count : undefined;
+  if (!count) return undefined;
+  if (view.nodes.find((n) => n.id === e.dst)?.kind === 'external_service') return undefined;
+  return edgeLabel(count, e.kind);
+}
 
 function edgeLabel(count: number, kind: string): string {
   const [one, many] = EDGE_NOUN[kind] ?? [kind, kind];
