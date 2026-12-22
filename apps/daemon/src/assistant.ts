@@ -25,7 +25,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import type { FastifyInstance } from 'fastify';
-import { type AuditActorKind, type AuditLog, auditToolCall } from './audit.js';
+import { type AuditLog, auditToolCall } from './audit.js';
 import { type ClaudeRunner, registerClaudeCode } from './claude-code.js';
 import { type Launch, registerConsoleLogin } from './console-login.js';
 import { webUrlFor } from './daemon-file.js';
