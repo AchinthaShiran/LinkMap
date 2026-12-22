@@ -1,0 +1,6 @@
+# Architect — index
+
+- Hexagonal: `domain` (types + ports, no deps) <- adapters (`graph-store`), pipeline (`indexer`, `linker`), query (`graph-engine`), apps (`cli`, `daemon`, `web`).
+- ADRs: 0002 storage/parser, 0003 per-file facts, 0004 HTTP matching.
+
+Features: [phase1-explorer](phase1-explorer.md)
