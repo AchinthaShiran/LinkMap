@@ -80,7 +80,7 @@ writeFileSync(
   `${JSON.stringify(
     {
       // 'linkmap' is taken on npm; the command is still `linkmap`.
-      name: '@achinthashiran/linkmap',
+      name: '@achintha_shiran/linkmap',
       version: rootPkg.version,
       description:
         'See how your repositories connect: frontend calls to backend handlers, with evidence.',

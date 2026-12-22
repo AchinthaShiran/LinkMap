@@ -26,7 +26,7 @@ try {
   npm(['install', '--no-audit', '--no-fund', join(work, tarball)], work);
   cpSync(join(root, 'fixtures', 'shop'), join(work, 'shop'), { recursive: true });
 
-  const cli = join(work, 'node_modules', '@achinthashiran', 'linkmap', 'linkmap.mjs');
+  const cli = join(work, 'node_modules', '@achintha_shiran', 'linkmap', 'linkmap.mjs');
   const linkmap = (...args) =>
     execFileSync(process.execPath, [cli, ...args], {
       cwd: work,

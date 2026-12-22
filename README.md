@@ -58,11 +58,11 @@ You need **Node.js 22.13 or later**. LinkMap uses Node's built-in SQLite and a W
 Install it from npm:
 
 ```sh
-npm install -g @achinthashiran/linkmap
+npm install -g @achintha_shiran/linkmap
 linkmap --help
 ```
 
-Or download the tarball from a [GitHub release](https://github.com/AchinthaShiran/LinkMap/releases) and run `npm install -g ./achinthashiran-linkmap-<version>.tgz`.
+Or download the tarball from a [GitHub release](https://github.com/AchinthaShiran/LinkMap/releases) and run `npm install -g ./achintha_shiran-linkmap-<version>.tgz`.
 
 To run from source instead, see [Development](#development).
 
