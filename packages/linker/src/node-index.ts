@@ -1,0 +1,54 @@
+import type { GraphNode } from '@linkmap/domain';
+import { moduleCandidates, resolveRelative } from './paths.js';
+
+const CALLABLE = new Set(['function', 'component', 'class']);
+
+/** Lookups over all nodes, built once per link pass. */
+export class NodeIndex {
+  private readonly byFile = new Map<string, GraphNode[]>();
+  private readonly fileNodes = new Map<string, GraphNode>();
+  readonly endpoints: GraphNode[] = [];
+
+  constructor(nodes: readonly GraphNode[]) {
+    for (const node of nodes) {
+      const path = node.location?.path;
+      if (!path) continue;
+      const key = fileKey(node.projectId, path);
+      if (node.kind === 'file') this.fileNodes.set(key, node);
+      else push(this.byFile, key, node);
+      if (node.kind === 'endpoint') this.endpoints.push(node);
+    }
+  }
+
+  fileNode(projectId: string, path: string): GraphNode | undefined {
+    return this.fileNodes.get(fileKey(projectId, path));
+  }
+
+  allFileNodes(): GraphNode[] {
+    return [...this.fileNodes.values()];
+  }
+
+  /** Resolves an import specifier from a file to the indexed file it points at. */
+  resolveModule(projectId: string, fromFile: string, specifier: string): string | undefined {
+    const base = resolveRelative(fromFile, specifier);
+    if (base === undefined) return undefined;
+    return moduleCandidates(base).find((p) => this.fileNodes.has(fileKey(projectId, p)));
+  }
+
+  /** A function, component or class with this name declared in the file. */
+  callableIn(projectId: string, path: string, name: string): GraphNode | undefined {
+    return this.byFile
+      .get(fileKey(projectId, path))
+      ?.find((n) => CALLABLE.has(n.kind) && n.name === name);
+  }
+}
+
+function fileKey(projectId: string, path: string): string {
+  return `${projectId}\u0000${path}`;
+}
+
+function push<K, V>(map: Map<K, V[]>, key: K, value: V): void {
+  const list = map.get(key);
+  if (list) list.push(value);
+  else map.set(key, [value]);
+}
