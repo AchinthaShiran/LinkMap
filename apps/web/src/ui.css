@@ -10,23 +10,23 @@
 :root,
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #f6f7f9;
+  --bg: #f2f4f8;
   --surface: #ffffff;
-  --surface-2: #f0f2f5;
-  --text: #1a1f26;
-  --muted: #5c6673;
-  --border: #e1e5ea;
-  --border-strong: #c9cfd7;
-  --accent: #2f62e0;
-  --accent-hover: #2552c4;
-  --accent-soft: #e8eefc;
+  --surface-2: #eef2f6;
+  --text: #0b1633;
+  --muted: #4a5568;
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --accent: #e64600;
+  --accent-hover: #ff5a14;
+  --accent-soft: #ffece2;
   --on-accent: #ffffff;
   --ok: #1d7f4b;
   --ok-soft: #e3f3ea;
   --warn: #9a6400;
   --warn-soft: #fbf0d9;
-  --bad: #c2412d;
-  --bad-soft: #fbe6e2;
+  --bad: #c81e3c;
+  --bad-soft: #fde4e8;
   --shadow: 0 1px 2px rgb(16 24 40 / 0.06), 0 4px 16px rgb(16 24 40 / 0.06);
   --shadow-pop: 0 12px 40px rgb(16 24 40 / 0.18);
   --station-fill: #ffffff;
@@ -49,32 +49,34 @@
 
   --rail: 15.5rem;
   --panel: 26rem;
-  --radius-control: 7px;
-  --radius-box: 10px;
+  --radius-control: 8px;
+  --radius-box: 12px;
+  --font-ui: "Inter", system-ui, sans-serif;
+  --font-display: "Manrope", "Inter", sans-serif;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #111418;
-  --surface: #181c21;
-  --surface-2: #1f242a;
-  --text: #e6e9ed;
-  --muted: #9aa4b0;
-  --border: #2a3038;
-  --border-strong: #3a424c;
-  --accent: #5b86f0;
-  --accent-hover: #7499f3;
-  --accent-soft: #1c2a4a;
-  --on-accent: #0d1220;
+  --bg: #070b14;
+  --surface: #0b1220;
+  --surface-2: #0f172a;
+  --text: #f8fafc;
+  --muted: #94a3b8;
+  --border: #1e293b;
+  --border-strong: #2b3a52;
+  --accent: #ff5a14;
+  --accent-hover: #ff6d2e;
+  --accent-soft: #2a160d;
+  --on-accent: #070b14;
   --ok: #4cc283;
   --ok-soft: #17301f;
   --warn: #e3a840;
   --warn-soft: #33270f;
-  --bad: #f07a66;
-  --bad-soft: #3a1c17;
+  --bad: #f2697f;
+  --bad-soft: #3a1520;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
   --shadow-pop: 0 12px 40px rgb(0 0 0 / 0.55);
-  --station-fill: #181c21;
+  --station-fill: #0b1220;
 }
 
 /* ---- base ---- */
@@ -3763,4 +3765,13 @@ kbd {
 .ask-dock .composer textarea {
   min-height: 2rem;
   padding-block: calc((2rem - 1.5em) / 2);
+}
+
+/* ---- Taprobana type: Manrope for headings, Inter for text ---- */
+h1,
+h2,
+h3,
+.page-head h1 {
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
 }

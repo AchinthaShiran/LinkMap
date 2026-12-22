@@ -27,7 +27,9 @@ describe('credential store', () => {
     expect(s.env({ ANTHROPIC_VERTEX_PROJECT_ID: 'proj-env' }).ANTHROPIC_API_KEY).toBe(
       'sk-ant-secret-1234',
     );
-    expect(s.env({ ANTHROPIC_VERTEX_PROJECT_ID: 'proj-env' }).ANTHROPIC_VERTEX_PROJECT_ID).toBe('proj-env');
+    expect(s.env({ ANTHROPIC_VERTEX_PROJECT_ID: 'proj-env' }).ANTHROPIC_VERTEX_PROJECT_ID).toBe(
+      'proj-env',
+    );
   });
 
   it('clears values and refuses unknown names and multi-line values', () => {

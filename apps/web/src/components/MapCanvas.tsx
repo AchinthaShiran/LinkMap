@@ -135,7 +135,7 @@ function textWidth(text: string, font: string): number {
 /** Station size from its text, matching the .station CSS (dot, gap, padding, 260px cap). */
 function stationSize(node: GraphNode): { width: number; height: number } {
   const project = node.kind === 'project';
-  const name = textWidth(title(node), `700 ${project ? 15 : 13}px "Atkinson Hyperlegible"`);
+  const name = textWidth(title(node), `700 ${project ? 15 : 13}px "Inter"`);
   const sub = textWidth(
     project
       ? 'express-service'
@@ -255,7 +255,7 @@ export function MapCanvas({
                     {
                       id: `${e.id}:label`,
                       text,
-                      width: textWidth(text, '12px "Atkinson Hyperlegible"') + 12,
+                      width: textWidth(text, '12px "Inter"') + 12,
                       height: 18,
                     },
                   ]

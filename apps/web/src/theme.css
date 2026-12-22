@@ -12,7 +12,7 @@
   --signal: #b3261e;
   --focus: #0072b2;
 
-  --font-ui: "Atkinson Hyperlegible", system-ui, sans-serif;
+  --font-ui: "Inter", system-ui, sans-serif;
   --font-code: "JetBrains Mono", ui-monospace, monospace;
 
   /* Type scale: 1.2 ratio from a 15px base */
