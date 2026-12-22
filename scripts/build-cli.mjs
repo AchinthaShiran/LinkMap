@@ -85,7 +85,7 @@ writeFileSync(
       description:
         'See how your repositories connect: frontend calls to backend handlers, with evidence.',
       type: 'module',
-      bin: { linkmap: './linkmap.mjs' },
+      bin: { linkmap: 'linkmap.mjs' },
       engines: { node: '>=22.13' },
       files: [
         'linkmap.mjs',
