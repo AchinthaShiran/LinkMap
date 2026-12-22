@@ -45,3 +45,4 @@ MCP replies carry text diagrams (trace, get_node, impact, links_between) and ope
 - claude-plugin: repo is a Claude Code marketplace; plugin/ bridges to the running LinkMap (ADR-0020). Done.
 - live-map: repositories are watched; incremental rescan on change (ADR-0021). Done.
 - audit-retention: retention (default 90 days), CSV/JSON export; escalating per-source sign-in pauses. Done.
+- mcp-sessions: HTTP MCP sessions; approvals asked in the agent's chat, also via the plugin (ADR-0022). Done.

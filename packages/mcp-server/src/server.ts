@@ -14,7 +14,7 @@ import { linkWorkspace, normalizePath } from '@linkmap/linker';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
-import { excerpt, withApproval } from './approvals.js';
+import { excerpt, toolCall, withApproval } from './approvals.js';
 import {
   applyEdit,
   FileAccessError,
@@ -114,31 +114,32 @@ export function createLinkMapMcpServer(options: ServerOptions): McpServer {
         annotations: { readOnlyHint: config.readOnly ?? true, openWorldHint: false },
       },
       // biome-ignore lint/suspicious/noExplicitAny: the SDK's callback type is generic over the schema
-      (async (args: any): Promise<CallToolResult> => {
-        const report = (ok: boolean, error?: string) => {
+      (async (args: any, extra: { requestId?: string | number }): Promise<CallToolResult> =>
+        toolCall.run({ requestId: extra?.requestId }, async (): Promise<CallToolResult> => {
+          const report = (ok: boolean, error?: string) => {
+            try {
+              options.onToolCall?.({
+                tool: name,
+                client: server.server.getClientVersion()?.name ?? 'unknown agent',
+                readOnly: config.readOnly ?? true,
+                args: args ?? {},
+                ok,
+                ...(error ? { error } : {}),
+              });
+            } catch {
+              // Auditing must not break the tool.
+            }
+          };
           try {
-            options.onToolCall?.({
-              tool: name,
-              client: server.server.getClientVersion()?.name ?? 'unknown agent',
-              readOnly: config.readOnly ?? true,
-              args: args ?? {},
-              ok,
-              ...(error ? { error } : {}),
-            });
-          } catch {
-            // Auditing must not break the tool.
+            const text = await run(args);
+            report(true);
+            return { content: [{ type: 'text', text }] };
+          } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            report(false, message);
+            return { content: [{ type: 'text', text: message }], isError: true };
           }
-        };
-        try {
-          const text = await run(args);
-          report(true);
-          return { content: [{ type: 'text', text }] };
-        } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
-          report(false, message);
-          return { content: [{ type: 'text', text: message }], isError: true };
-        }
-      }) as never,
+        })) as never,
     );
 
   tool(

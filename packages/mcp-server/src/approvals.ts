@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import type { GraphRepository, PendingAction } from '@linkmap/domain';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -8,6 +9,13 @@ export const ASK_TIMEOUT_MS = 5 * 60_000;
 export type Answer = 'approve' | 'decline' | 'unanswered';
 
 /**
+ * The tool call being handled. A question tied to it travels on that call's own response
+ * stream, which every Streamable HTTP client reads; untied, it would need the separate GET
+ * stream that many clients (and the plugin bridge) never open.
+ */
+export const toolCall = new AsyncLocalStorage<{ requestId?: string | number }>();
+
+/**
  * Asks the person in their MCP client (Claude Code shows it in the chat). Clients without
  * elicitation, a dismissed question or no answer in time all count as unanswered.
  */
@@ -16,7 +24,7 @@ export async function askInClient(server: McpServer, message: string): Promise<A
   try {
     const result = await server.server.elicitInput(
       { message, requestedSchema: { type: 'object', properties: {} } },
-      { timeout: ASK_TIMEOUT_MS },
+      { timeout: ASK_TIMEOUT_MS, relatedRequestId: toolCall.getStore()?.requestId },
     );
     if (result.action === 'accept') return 'approve';
     if (result.action === 'decline') return 'decline';

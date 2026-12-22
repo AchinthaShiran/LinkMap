@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   API_PREFIX,
   ApplyEditBody,
@@ -24,6 +25,7 @@ import { applyEdit, createLinkMapMcpServer, type WorkspaceSource } from '@linkma
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js';
 import type { FastifyInstance } from 'fastify';
 import { type AuditLog, auditToolCall } from './audit.js';
 import { type ClaudeRunner, registerClaudeCode } from './claude-code.js';
@@ -51,6 +53,8 @@ export interface AssistantOptions {
 
 const CHAT_BODY_LIMIT = 16 * 1024 * 1024;
 const MCP_BODY_LIMIT = 4 * 1024 * 1024;
+const MCP_SESSION_IDLE_MS = 30 * 60_000;
+const MCP_MAX_SESSIONS = 50;
 
 /** The MCP tools' view of the hub. `only` limits it to one workspace (the built-in chat). */
 export function hubSource(
@@ -104,12 +108,51 @@ export async function registerAssistant(
     options.createProvider ?? ((choice) => defaultCreateProvider(choice, credentials.env()));
 
   // ---- MCP over Streamable HTTP, behind the same token and host checks as the API ----
-  // Stateless: a fresh server and transport per request, as the SDK recommends without sessions.
+  // Clients that initialize get a session, so LinkMap can ask them questions mid-call (approvals
+  // in the agent's chat). Requests without a session are served statelessly, as before.
+  const sessions = new Map<
+    string,
+    { transport: StreamableHTTPServerTransport; close(): void; last: number }
+  >();
+  const makeServer = (agent: string) =>
+    createLinkMapMcpServer({
+      source: hubSource(hub, settings),
+      editMode: 'direct',
+      onToolCall: (c) =>
+        auditToolCall(options.audit, c, c.client === 'unknown agent' ? agent : c.client),
+    });
+  const sweep = setInterval(() => {
+    const idle = Date.now() - MCP_SESSION_IDLE_MS;
+    for (const s of [...sessions.values()]) if (s.last < idle) s.close();
+  }, 60_000);
+  sweep.unref();
+  app.addHook('onClose', async () => {
+    clearInterval(sweep);
+    for (const s of [...sessions.values()]) s.close();
+  });
+
   app.route({
     method: ['GET', 'POST', 'DELETE'],
     url: `${API_PREFIX}/mcp`,
     bodyLimit: MCP_BODY_LIMIT,
     handler: async (req, reply) => {
+      const agent = String(req.headers['user-agent'] ?? '').split(/[\s/]/)[0] || 'agent';
+      const sessionId = req.headers['mcp-session-id'];
+      if (typeof sessionId === 'string') {
+        const session = sessions.get(sessionId);
+        if (!session) {
+          // 404 tells the client to start a new session.
+          return reply.code(404).send({
+            jsonrpc: '2.0',
+            error: { code: -32001, message: 'Session not found. Start a new one.' },
+            id: null,
+          });
+        }
+        session.last = Date.now();
+        reply.hijack();
+        await session.transport.handleRequest(req.raw, reply.raw, req.body);
+        return;
+      }
       if (req.method !== 'POST') {
         return reply
           .code(405)
@@ -120,13 +163,38 @@ export async function registerAssistant(
             id: null,
           });
       }
-      const agent = String(req.headers['user-agent'] ?? '').split(/[\s/]/)[0] || 'agent';
-      const server = createLinkMapMcpServer({
-        source: hubSource(hub, settings),
-        editMode: 'direct',
-        onToolCall: (c) =>
-          auditToolCall(options.audit, c, c.client === 'unknown agent' ? agent : c.client),
-      });
+      if (isInitializeRequest(req.body)) {
+        if (sessions.size >= MCP_MAX_SESSIONS) {
+          const oldest = [...sessions.values()].sort((a, b) => a.last - b.last)[0];
+          oldest?.close();
+        }
+        const server = makeServer(agent);
+        let id: string | undefined;
+        const transport = new StreamableHTTPServerTransport({
+          sessionIdGenerator: () => randomUUID(),
+          onsessioninitialized: (sid) => {
+            id = sid;
+            sessions.set(sid, {
+              transport,
+              last: Date.now(),
+              close: () => {
+                sessions.delete(sid);
+                void transport.close();
+                void server.close();
+              },
+            });
+          },
+        });
+        transport.onclose = () => {
+          if (id) sessions.delete(id);
+        };
+        await server.connect(transport);
+        reply.hijack();
+        await transport.handleRequest(req.raw, reply.raw, req.body);
+        return;
+      }
+      // No session: a fresh server for this one request.
+      const server = makeServer(agent);
       const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
       reply.hijack();
       reply.raw.on('close', () => {
