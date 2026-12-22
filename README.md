@@ -50,12 +50,14 @@ Each link has a confidence level:
 
 You need **Node.js 22.13 or later**. LinkMap uses Node's built-in SQLite and a WebAssembly parser, so nothing is compiled during install.
 
-Until LinkMap is published to npm, install the tarball from a [GitHub release](https://github.com/AchinthaShiran/LinkMap/releases):
+Install it from npm:
 
 ```sh
-npm install -g ./linkmap-0.1.0.tgz
+npm install -g @achinthashiran/linkmap
 linkmap --help
 ```
+
+Or download the tarball from a [GitHub release](https://github.com/AchinthaShiran/LinkMap/releases) and run `npm install -g ./achinthashiran-linkmap-<version>.tgz`.
 
 To run from source instead, see [Development](#development).
 
