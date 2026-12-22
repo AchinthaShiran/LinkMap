@@ -3571,7 +3571,7 @@ kbd {
   cursor: not-allowed;
 }
 
-.composer-send.stop {
+.composer-send.is-stop {
   background: var(--text);
 }
 
@@ -4062,4 +4062,43 @@ h3,
   display: flex;
   flex-shrink: 0;
   gap: 0.25rem;
+}
+
+/* ---- Ask composer: one tidy row under the box ---- */
+.ask-dock .composer {
+  gap: 0.4rem;
+  padding: 0.6rem 0.75rem 0.55rem;
+}
+
+.composer-foot {
+  flex-wrap: nowrap;
+}
+
+.composer-foot .model-pick {
+  min-width: 0;
+}
+
+.composer-foot .model-pick select {
+  max-width: 100%;
+  margin-left: -0.45rem;
+  text-overflow: ellipsis;
+}
+
+.composer-foot .composer-hint {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.composer-send.is-stop {
+  background: var(--accent);
+}
+
+.composer-send.is-stop .stop-square {
+  background: var(--on-accent);
+}
+
+@media (max-width: 520px) {
+  .composer-foot .composer-hint {
+    display: none;
+  }
 }
