@@ -1,26 +1,29 @@
 import type { AssistantProviderId, AssistantSettings as Settings } from '@linkmap/api-contract';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { api } from '../api';
 import { AgentConnect } from './AgentConnect';
 import { ClaudeCodeSetup } from './ClaudeCodeSetup';
-import { ConsoleSignIn, Credentials } from './Credentials';
 import { Loading, Spinner } from './Loading';
+import { ModelSettings } from './ModelSettings';
 import { NumberField } from './SettingsFields';
 
 type Tab = 'claude-code' | 'agents' | 'model' | 'checks';
 
-const TABS: { id: Tab; label: string; aliases?: string[] }[] = [
-  { id: 'claude-code', label: 'Claude Code' },
-  { id: 'agents', label: 'Other agents', aliases: ['mcp'] },
-  { id: 'model', label: 'Model in LinkMap' },
-  { id: 'checks', label: 'AI link checks' },
+const TABS: { id: Tab; label: string; group: string; aliases?: string[] }[] = [
+  { id: 'claude-code', label: 'Claude Code', group: 'Agents that use LinkMap' },
+  { id: 'agents', label: 'Other agents', group: 'Agents that use LinkMap', aliases: ['mcp'] },
+  { id: 'model', label: 'Models', group: 'AI inside LinkMap' },
+  { id: 'checks', label: 'AI link checks', group: 'AI inside LinkMap' },
 ];
 
 const INTRO: Record<Tab, string> = {
-  'claude-code': 'Let Claude Code use your map and memory, and review uncertain links for you.',
-  agents: 'Connect Copilot, Cursor or any other MCP agent, and tell it when to reach for LinkMap.',
-  model: 'The model LinkMap itself uses to answer questions in Ask. Optional.',
+  'claude-code':
+    'Claude Code connects straight to LinkMap and calls its tools to read your map and memory, trace changes and review uncertain links. It runs on your Claude plan, so it needs no model or key here.',
+  agents:
+    'The same direct connection for Copilot, Cursor, Windsurf and any other agent that supports MCP. Each agent uses its own model.',
+  model:
+    "Models LinkMap calls itself: to answer in the Ask chat and to run AI link checks. Agents connected above use their own models and don't need one here. Set up several and switch between them in the chat.",
   checks:
     'The model and limits for AI checks of uncertain links. In the workspaces that allow checks, a model picks the endpoint for unmatched and ambiguous calls. Only those calls are sent, in small batches, within these limits. Your own answer on a link always wins.',
 };
@@ -51,6 +54,13 @@ export function AssistantSettings() {
     if (info.data && !draft) setDraft(info.data.settings);
   }, [info.data, draft]);
 
+  // "Saved." shows briefly, then the bar goes away.
+  useEffect(() => {
+    if (!save.isSuccess) return;
+    const t = setTimeout(() => save.reset(), 2500);
+    return () => clearTimeout(t);
+  }, [save.isSuccess, save.reset]);
+
   const dirty =
     !!draft && !!info.data && JSON.stringify(draft) !== JSON.stringify(info.data.settings);
   useEffect(() => {
@@ -71,11 +81,8 @@ export function AssistantSettings() {
     );
   const { providers, mcpUrl, mcpKey, cliPath } = info.data;
   const chosen = providers.find((p) => p.id === draft.provider);
-  const ready = chosen?.ready ?? false;
   const live = (workspaces.data ?? []).filter((w) => !w.missing);
 
-  const setModel = (id: AssistantProviderId, model: string) =>
-    setDraft({ ...draft, models: { ...draft.models, [id]: model } });
   const check = draft.linkCheck;
   const setCheck = (patch: Partial<Settings['linkCheck']>) =>
     setDraft({ ...draft, linkCheck: { ...check, ...patch } });
@@ -86,9 +93,12 @@ export function AssistantSettings() {
       ? { text: 'Connected', ok: true }
       : { text: claude.isPending ? 'Checking…' : 'Not connected' },
     agents: { text: mcpKey ? 'Ready to connect' : 'Key changes on restart', ok: !!mcpKey },
-    model: chosen
-      ? { text: ready ? `${chosen.label}, ready` : `${chosen.label}, not set up`, ok: ready }
-      : { text: 'Not chosen' },
+    model: (() => {
+      const set = providers.filter((p) => p.ready).length;
+      return set
+        ? { text: `${set} set up${chosen ? `, Ask uses ${chosen.label}` : ''}`, ok: true }
+        : { text: 'None set up' };
+    })(),
     checks: count(check.allow)
       ? { text: `On in ${count(check.allow)} of ${live.length}`, ok: true }
       : { text: 'Off' },
@@ -128,22 +138,28 @@ export function AssistantSettings() {
             aria-orientation="vertical"
           >
             {TABS.map((t, i) => (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                id={`tab-${t.id}`}
-                aria-controls="settings-panel"
-                aria-selected={track === t.id}
-                tabIndex={track === t.id ? 0 : -1}
-                onClick={() => select(t.id)}
-                onKeyDown={(e) => onTabKey(e, i)}
-              >
-                <span className="settings-nav-label">{t.label}</span>
-                <span className={`settings-nav-status${status[t.id].ok ? ' ok' : ''}`}>
-                  {status[t.id].text}
-                </span>
-              </button>
+              <Fragment key={t.id}>
+                {t.group !== TABS[i - 1]?.group && (
+                  <span className="settings-nav-group" aria-hidden="true">
+                    {t.group}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  role="tab"
+                  id={`tab-${t.id}`}
+                  aria-controls="settings-panel"
+                  aria-selected={track === t.id}
+                  tabIndex={track === t.id ? 0 : -1}
+                  onClick={() => select(t.id)}
+                  onKeyDown={(e) => onTabKey(e, i)}
+                >
+                  <span className="settings-nav-label">{t.label}</span>
+                  <span className={`settings-nav-status${status[t.id].ok ? ' ok' : ''}`}>
+                    {status[t.id].text}
+                  </span>
+                </button>
+              </Fragment>
             ))}
           </div>
 
@@ -159,87 +175,7 @@ export function AssistantSettings() {
             ) : track === 'agents' ? (
               <AgentConnect mcpUrl={mcpUrl} mcpKey={mcpKey} cliPath={cliPath} />
             ) : track === 'model' ? (
-              <section aria-labelledby="provider-heading">
-                <ol className="guide">
-                  <li className="guide-step" data-state={draft.provider ? 'done' : 'current'}>
-                    <span className="n">1</span>
-                    <h2 id="provider-heading">Choose a provider</h2>
-                    <div className="body">
-                      <div
-                        className="providers"
-                        role="radiogroup"
-                        aria-labelledby="provider-heading"
-                      >
-                        {providers.map((p) => (
-                          <label
-                            key={p.id}
-                            className={`provider ${draft.provider === p.id ? 'chosen' : ''}`}
-                          >
-                            <input
-                              type="radio"
-                              name="provider"
-                              value={p.id}
-                              checked={draft.provider === p.id}
-                              onChange={() => setDraft({ ...draft, provider: p.id })}
-                            />
-                            <span className="provider-name">{p.label}</span>
-                            <span className={`provider-state ${p.ready ? 'ready' : ''}`}>
-                              {p.summary}
-                            </span>
-                            {p.problems.length > 0 && (
-                              <ul className="provider-problems">
-                                {p.problems.map((problem) => (
-                                  <li key={problem}>{problem}</li>
-                                ))}
-                              </ul>
-                            )}
-                          </label>
-                        ))}
-                      </div>
-                      {chosen && (
-                        <label className="field">
-                          <span>Model for {chosen.label}</span>
-                          <input
-                            value={draft.models[chosen.id] ?? ''}
-                            placeholder={chosen.defaultModel || 'for example qwen3-coder'}
-                            onChange={(e) => setModel(chosen.id, e.target.value)}
-                            spellCheck={false}
-                          />
-                          {chosen.defaultModel && (
-                            <span className="muted">Leave empty for {chosen.defaultModel}.</span>
-                          )}
-                        </label>
-                      )}
-                    </div>
-                  </li>
-                  <li className="guide-step" data-state={ready ? 'done' : 'current'}>
-                    <span className="n">2</span>
-                    <h2>Sign in or add a key</h2>
-                    <div className="body">
-                      <p className="muted">
-                        Saved keys stay in a private file on this computer. An environment variable
-                        set before LinkMap starts always takes precedence.
-                      </p>
-                      {chosen?.id === 'anthropic' && <ConsoleSignIn provider={chosen} />}
-                      {chosen && <Credentials key={chosen.id} provider={chosen} />}
-                    </div>
-                  </li>
-                  <li className="guide-step" data-state={ready ? 'done' : 'todo'}>
-                    <span className="n">3</span>
-                    <h2>Check the connection</h2>
-                    <div className="body">
-                      <div className="status-line">
-                        <span className={`status-dot ${ready ? 'ok' : 'warn'}`} />
-                        {chosen
-                          ? ready
-                            ? `${chosen.label} is ready: ${chosen.summary}.`
-                            : `${chosen.label} is not ready yet: ${chosen.summary}.`
-                          : 'Choose a provider first.'}
-                      </div>
-                    </div>
-                  </li>
-                </ol>
-              </section>
+              <ModelSettings providers={providers} draft={draft} onChange={setDraft} />
             ) : (
               <section aria-labelledby="checks-heading">
                 <h2 id="checks-heading" className="visually-hidden">
