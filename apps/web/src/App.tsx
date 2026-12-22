@@ -15,9 +15,11 @@ import {
   type WorkspaceContextValue,
   workspaceApi,
 } from './api';
+import { AccountPage } from './components/AccountPage';
 import { ApprovalsView } from './components/ApprovalsView';
 import { AskView } from './components/AskView';
 import { AssistantSettings } from './components/AssistantSettings';
+import { AuditView } from './components/AuditView';
 import {
   type Command,
   CommandMenu,
@@ -77,7 +79,19 @@ interface Route {
 export function App() {
   const location = useLocation();
   if (location.page === 'workspace') return <WorkspaceView key={location.id} id={location.id} />;
-  return <Frame>{location.page === 'settings' ? <AssistantSettings /> : <Home />}</Frame>;
+  return (
+    <Frame>
+      {location.page === 'settings' ? (
+        <AssistantSettings />
+      ) : location.page === 'audit' ? (
+        <AuditView />
+      ) : location.page === 'account' ? (
+        <AccountPage />
+      ) : (
+        <Home />
+      )}
+    </Frame>
+  );
 }
 
 /** Pages outside a workspace: sidebar, an optional command menu, and the page. */

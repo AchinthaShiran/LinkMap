@@ -2,6 +2,7 @@ import { API_PREFIX, type LinkCheckEvent, type LinkCheckStatus } from '@linkmap/
 import type { ModelProvider, ProviderChoice, SettingsStore } from '@linkmap/assistant';
 import { currentMonth, estimateRun, runLinkCheck, uncertainCalls } from '@linkmap/link-check';
 import type { FastifyInstance } from 'fastify';
+import type { AuditLog } from './audit.js';
 import type { WorkspaceHub } from './hub.js';
 
 /** GET: what a check would cost. POST: runs it and streams progress as server-sent events. */
@@ -10,6 +11,7 @@ export function registerLinkCheck(
   hub: WorkspaceHub,
   settings: SettingsStore,
   makeProvider: (choice: ProviderChoice) => ModelProvider,
+  audit?: AuditLog,
 ): void {
   const route = `${API_PREFIX}/w/:ws/ai-check`;
 
@@ -86,6 +88,21 @@ export function registerLinkCheck(
         signal: abort.signal,
       })) {
         send(event);
+        if (event.type === 'done') {
+          audit?.record({
+            actorKind: 'ai',
+            actor: `${provider.label} ${provider.model}`.trim(),
+            action: 'ai.link_check',
+            workspace: req.params.ws,
+            target: null,
+            detail: {
+              checked: event.checked,
+              suggested: event.suggested,
+              none: event.none,
+              tokens: event.tokens,
+            },
+          });
+        }
       }
     } catch (error) {
       app.log.error(error);

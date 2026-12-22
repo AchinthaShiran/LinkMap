@@ -35,3 +35,4 @@ MCP replies carry text diagrams (trace, get_node, impact, links_between) and ope
 - agent-likely: MCP uncertain_links also offers Likely (one-match, unconfirmed) links for the agent to check. Done.
 - back-nav: Back button + browser back return to the previous map/view/panel. Done.
 - mcp-http: agents connect over HTTP with a lasting MCP key (ADR-0018); review request names likely/unmatched/outside calls; agent-neutral labels. Done.
+- login-audit: owner sign-in (30-day cookie, no token link) and audit trail page (ADR-0019). Done.

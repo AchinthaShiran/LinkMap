@@ -7,7 +7,6 @@ import { join } from 'node:path';
  */
 interface DaemonFile {
   url: string;
-  token: string;
   pid: number;
 }
 
@@ -46,10 +45,10 @@ export function readDaemonFile(home: string): DaemonFile | undefined {
   }
 }
 
-/** `http://127.0.0.1:4820/w/<id>?focus=…#token=…`, or undefined when nothing runs. */
+/** `http://127.0.0.1:4820/w/<id>?focus=…`, or undefined when nothing runs. Opening it asks to sign in. */
 export function webUrlFor(home: string, workspaceId: string, query = ''): string | undefined {
   const info = readDaemonFile(home);
   if (!info) return undefined;
   const q = query ? `?${query}` : '';
-  return `${info.url}/w/${encodeURIComponent(workspaceId)}${q}#token=${info.token}`;
+  return `${info.url}/w/${encodeURIComponent(workspaceId)}${q}`;
 }

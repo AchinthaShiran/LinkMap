@@ -404,3 +404,27 @@ export interface ClaudeCodeStatus {
   /** This LinkMap runs from its packaged CLI, so it can register itself. */
   canConnect: boolean;
 }
+
+// ---- sign-in and audit trail (ADR-0019) ----
+
+export interface AuthStatus {
+  /** Whether the owner account exists yet; false shows the create-account page. */
+  setUp: boolean;
+  /** The signed-in username, or null. */
+  username: string | null;
+  minPassword: number;
+}
+
+export type AuditActorKind = 'owner' | 'agent' | 'ai' | 'system';
+
+export interface AuditEntry {
+  id: number;
+  at: string;
+  actorKind: AuditActorKind;
+  actor: string;
+  action: string;
+  workspace: string | null;
+  target: string | null;
+  ok: boolean;
+  detail: Record<string, unknown> | null;
+}

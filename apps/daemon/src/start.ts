@@ -7,7 +7,7 @@ import { allowHostsFor, createServer } from './server.js';
 
 export interface RunningDaemon {
   url: string;
-  /** Link with the session token in the fragment; open this in a browser. */
+  /** Where to open LinkMap; the page asks to sign in. */
   openUrl(workspaceId?: string): string;
   token: string;
   close(): Promise<void>;
@@ -29,7 +29,7 @@ export async function startDaemon(options: {
   allowedHosts.push(...allowHostsFor(port));
   const url = `http://127.0.0.1:${port}`;
   const home = options.hub.registry.home;
-  writeDaemonFile(home, { url, token });
+  writeDaemonFile(home, { url });
   const cleanUp = () => removeDaemonFile(home);
   process.once('exit', cleanUp);
   // Ctrl+C ends the process without an 'exit' cleanup otherwise.
@@ -40,7 +40,7 @@ export async function startDaemon(options: {
   if (process.listenerCount('SIGINT') === 0) process.once('SIGINT', onSignal);
   return {
     url,
-    openUrl: (ws) => `${url}/${ws ? `w/${ws}` : ''}#token=${token}`,
+    openUrl: (ws) => `${url}/${ws ? `w/${ws}` : ''}`,
     token,
     close: async () => {
       cleanUp();

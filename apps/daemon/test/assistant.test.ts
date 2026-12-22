@@ -143,6 +143,17 @@ describe('assistant routes', () => {
     const result = await client.callTool({ name: 'list_workspaces', arguments: {} });
     expect(JSON.stringify(result.content)).toContain('shop');
     await client.close();
+    // The call is in the audit trail as an agent's; stateless HTTP names it by its User-Agent.
+    const trail = (await (await call('GET', '/audit?action=mcp.read.')).json()) as {
+      action: string;
+      actorKind: string;
+      actor: string;
+    }[];
+    expect(trail[0]).toMatchObject({
+      action: 'mcp.read.list_workspaces',
+      actorKind: 'agent',
+      actor: 'node',
+    });
   });
 
   it('saves settings without secrets and reports provider status', async () => {

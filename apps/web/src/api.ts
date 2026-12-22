@@ -3,6 +3,8 @@ import type {
   ApprovalResult,
   AssistantInfo,
   AssistantSettings,
+  AuditEntry,
+  AuthStatus,
   ChangeEvent,
   ChatEvent,
   ChatMessage,
@@ -29,19 +31,13 @@ import type {
 import { createContext, useContext } from 'react';
 
 const PREFIX = '/api/v1';
-const TOKEN_KEY = 'linkmap.token';
+/** Sign-in lives in an HttpOnly cookie; this header marks requests as coming from the page. */
+const HEADERS = { 'x-linkmap': '1' };
 
-/**
- * The daemon hands out its session key in the URL fragment (#token=...).
- * Keep it for this tab and remove it from the address bar.
- */
-export function captureToken(): string | null {
-  const match = /(?:^|[#&])token=([\w-]+)/.exec(window.location.hash);
-  if (match?.[1]) {
-    sessionStorage.setItem(TOKEN_KEY, match[1]);
-    history.replaceState(null, '', window.location.pathname + window.location.search);
-  }
-  return sessionStorage.getItem(TOKEN_KEY);
+/** Called when the server says the sign-in ended, so the app can show the sign-in page. */
+let onSignedOut: () => void = () => {};
+export function whenSignedOut(handler: () => void): void {
+  onSignedOut = handler;
 }
 
 export class ApiFailure extends Error {
@@ -55,15 +51,16 @@ export class ApiFailure extends Error {
 }
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const token = sessionStorage.getItem(TOKEN_KEY) ?? '';
   const response = await fetch(PREFIX + path, {
     method,
+    credentials: 'same-origin',
     headers: {
-      authorization: `Bearer ${token}`,
+      ...HEADERS,
       ...(body === undefined ? {} : { 'content-type': 'application/json' }),
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
+  if (response.status === 401 && !path.startsWith('/auth/')) onSignedOut();
   if (response.status === 204) return undefined as T;
   const data = (await response.json().catch(() => ({}))) as T | ApiError;
   if (!response.ok) {
@@ -81,6 +78,23 @@ const q = encodeURIComponent;
 
 /** Calls that are not tied to one workspace. */
 export const api = {
+  authStatus: () => call<AuthStatus>('GET', '/auth/status'),
+  setUp: (username: string, password: string) =>
+    call<{ username: string }>('POST', '/auth/setup', { username, password }),
+  signIn: (username: string, password: string) =>
+    call<{ username: string }>('POST', '/auth/login', { username, password }),
+  signOut: () => call<{ ok: true }>('POST', '/auth/logout', {}),
+  changePassword: (current: string, next: string) =>
+    call<{ ok: true }>('POST', '/auth/password', { current, next }),
+  audit: (query: { before?: number; actor?: string; action?: string; workspace?: string }) =>
+    call<AuditEntry[]>(
+      'GET',
+      `/audit?${new URLSearchParams(
+        Object.entries(query).flatMap(([k, v]) =>
+          v === undefined || v === '' ? [] : [[k, String(v)]],
+        ),
+      )}`,
+    ),
   workspaces: () => call<WorkspaceSummary[]>('GET', '/workspaces'),
   createWorkspace: (name: string) => call<WorkspaceSummary>('POST', '/workspaces', { name }),
   removeWorkspace: (id: string) => call<void>('DELETE', `/workspaces/${q(id)}`),
@@ -146,11 +160,11 @@ async function streamEvents<E>(
   signal: AbortSignal,
   method: 'GET' | 'POST' = 'POST',
 ): Promise<void> {
-  const token = sessionStorage.getItem(TOKEN_KEY) ?? '';
   const response = await fetch(PREFIX + path, {
     method,
+    credentials: 'same-origin',
     headers: {
-      authorization: `Bearer ${token}`,
+      ...HEADERS,
       ...(body === undefined ? {} : { 'content-type': 'application/json' }),
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),

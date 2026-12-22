@@ -41,6 +41,18 @@ export interface ServerOptions {
   defaultWorkspace?: string;
   editMode?: EditMode;
   version?: string;
+  /** Told about every tool call, for an audit trail. Never sees the result text. */
+  onToolCall?: (call: ToolCallRecord) => void;
+}
+
+export interface ToolCallRecord {
+  tool: string;
+  /** The MCP client's name, e.g. "claude-code", when it sent one. */
+  client: string;
+  readOnly: boolean;
+  args: Record<string, unknown>;
+  ok: boolean;
+  error?: string;
 }
 
 const INSTRUCTIONS = `LinkMap maps how repositories connect: frontend calls to backend endpoints to handlers, with evidence (file and line).
@@ -103,10 +115,27 @@ export function createLinkMapMcpServer(options: ServerOptions): McpServer {
       },
       // biome-ignore lint/suspicious/noExplicitAny: the SDK's callback type is generic over the schema
       (async (args: any): Promise<CallToolResult> => {
+        const report = (ok: boolean, error?: string) => {
+          try {
+            options.onToolCall?.({
+              tool: name,
+              client: server.server.getClientVersion()?.name ?? 'unknown agent',
+              readOnly: config.readOnly ?? true,
+              args: args ?? {},
+              ok,
+              ...(error ? { error } : {}),
+            });
+          } catch {
+            // Auditing must not break the tool.
+          }
+        };
         try {
-          return { content: [{ type: 'text', text: await run(args) }] };
+          const text = await run(args);
+          report(true);
+          return { content: [{ type: 'text', text }] };
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);
+          report(false, message);
           return { content: [{ type: 'text', text: message }], isError: true };
         }
       }) as never,

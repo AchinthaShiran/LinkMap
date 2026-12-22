@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { SettingsStore } from '@linkmap/assistant';
-import { hubSource, WorkspaceHub } from '@linkmap/daemon';
+import { AuditLog, auditToolCall, hubSource, WorkspaceHub } from '@linkmap/daemon';
 import { createLinkMapMcpServer } from '@linkmap/mcp-server';
 import { workspaceIdFor } from '@linkmap/workspaces';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
@@ -23,13 +23,18 @@ export async function serveMcp(
     defaultWorkspace = workspaceIdFor(folder);
   }
   const hub = new WorkspaceHub();
+  const audit = new AuditLog(hub.registry.home);
   const server = createLinkMapMcpServer({
+    onToolCall: (c) => auditToolCall(audit, c, c.client),
     source: hubSource(hub, new SettingsStore(hub.registry.home)),
     editMode: 'direct',
     version,
     ...(defaultWorkspace ? { defaultWorkspace } : {}),
   });
   const transport = new StdioServerTransport();
-  transport.onclose = () => hub.close();
+  transport.onclose = () => {
+    hub.close();
+    audit.close();
+  };
   await server.connect(transport);
 }
