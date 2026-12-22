@@ -174,7 +174,7 @@ export function MapCanvas({
     return view.edges.map((e) => {
       const crossesLines = byId.get(e.src)?.projectId !== byId.get(e.dst)?.projectId;
       const colour = crossesLines
-        ? '#1d2a33'
+        ? 'var(--text)'
         : lineColour(byId.get(e.src)?.projectId ?? '', projects);
       const dimmed = highlight !== null && !highlight.edges.has(e.id);
       const count = 'count' in e ? e.count : undefined;
@@ -192,8 +192,8 @@ export function MapCanvas({
           strokeDasharray: e.confidence === 'inferred' ? '6 5' : undefined,
           opacity: dimmed ? 0.15 : 1,
         },
-        labelStyle: { fontFamily: 'var(--font-ui)', fontSize: 12, fill: '#1d2a33' },
-        labelBgStyle: { fill: '#eef2ef' },
+        labelStyle: { fontFamily: 'var(--font-ui)', fontSize: 12, fill: 'var(--text)' },
+        labelBgStyle: { fill: 'var(--bg)' },
         focusable: between,
         interactionWidth: between ? 28 : 10,
         data: { between },
@@ -222,7 +222,7 @@ export function MapCanvas({
       maxZoom={2}
       proOptions={{ hideAttribution: true }}
     >
-      <Background variant={BackgroundVariant.Dots} gap={24} size={1} color="#cfd8d3" />
+      <Background variant={BackgroundVariant.Dots} gap={24} size={1} color="var(--border-strong)" />
       <Controls showInteractive={false} position="bottom-left" />
     </ReactFlow>
   );

@@ -34,7 +34,7 @@ export function StationPanel(props: StationPanelProps) {
 
       <div className="actions">
         <button type="button" className="button quiet" onClick={() => props.onShowImpact(node)}>
-          Show impact
+          What depends on this
         </button>
         {traceFrom && traceFrom.id !== node.id ? (
           <button type="button" className="button" onClick={() => props.onTraceTo(node)}>

@@ -1,7 +1,7 @@
 # Status
 
-**Feature:** claude-code-sync (merged 2026-12-22); before it console-sign-in, ai-link-check, assistant-mcp
-**Phase:** Delivery Complete — claude-code-sync
+**Feature:** ui-revamp (merged 2026-12-22); before it claude-code-sync, console-sign-in, ai-link-check
+**Phase:** Delivery Complete — ui-revamp
 
 workspaces-ux: tasks 1-8 done. Tests: 127 passing. Packaged CLI smoke test passing.
 Golden benchmarks: shop 6/6, chat 6/6, android 10/10, 0 extra. SkillUp acceptance: 15/15 detected.
@@ -14,3 +14,5 @@ assistant-mcp: MCP server (stdio, HTTP), Ask chat, settings with saved keys, pro
 ai-link-check: on-demand AI checks of uncertain links with per-run and monthly token budgets, Claude Code review over MCP, Console sign-in. Tests: 162 passing. Smoke passing.
 
 claude-code-sync: live page updates from any process, review_links MCP command. Tests: 167 passing. Smoke passing.
+
+ui-revamp: new shell, light/dark, command menu, review queue, trace, first-run guide, guided AI settings. Tests: 168 passing. Smoke passing.
