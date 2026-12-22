@@ -196,6 +196,10 @@ function WorkspacePage() {
       setPanel({ type: 'project', projectId: node.id });
       return;
     }
+    if (node.kind === 'external_service') {
+      setView('services');
+      return;
+    }
     setFocus(node);
     setPanel({ type: 'detail', nodeId: node.id });
   };
@@ -339,7 +343,7 @@ function WorkspacePage() {
               }}
             />
           ) : view === 'review' ? (
-            <ReviewQueue projects={projects} onOpenNode={select} />
+            <ReviewQueue projects={projects} workspaceName={data.name} onOpenNode={select} />
           ) : view === 'services' ? (
             <ServicesView projects={projects} onOpenNode={select} />
           ) : view === 'trace' ? (

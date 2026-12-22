@@ -40,7 +40,7 @@ import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import { ZodError, type z } from 'zod';
 import { type AssistantOptions, registerAssistant } from './assistant.js';
 import { registerChanges } from './changes.js';
-import { externalServices } from './external.js';
+import { externalServices, withServices } from './external.js';
 import {
   type WorkspaceHandle,
   type WorkspaceHub,
@@ -250,7 +250,8 @@ export async function createServer(options: DaemonOptions): Promise<FastifyInsta
       scoped.get('/graph', async (req): Promise<GraphView> => {
         const { repo } = ws(req);
         const q = parse(GraphQuery, req.query);
-        return q.focus ? focusView(repo, nodeIn(repo, q.focus), q.depth) : systemView(repo);
+        const view = q.focus ? focusView(repo, nodeIn(repo, q.focus), q.depth) : systemView(repo);
+        return withServices(view, await externalServices(repo));
       });
 
       scoped.get('/links', async (req): Promise<CrossLink[]> => {

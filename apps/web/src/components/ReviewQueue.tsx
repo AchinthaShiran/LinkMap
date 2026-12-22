@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useWorkspace } from '../api';
 import { title } from '../format';
+import { reviewRequest } from '../review-request';
 import { AiCheckBar } from './AiCheckBar';
 import { Icon } from './Icon';
 import { RepoTag } from './RepoTag';
@@ -34,6 +35,7 @@ function optionsFor(item: ReviewItem): Option[] {
  */
 export function ReviewQueue(props: {
   projects: readonly Project[];
+  workspaceName: string;
   onOpenNode(node: GraphNode): void;
 }) {
   const { projects } = props;
@@ -130,7 +132,7 @@ export function ReviewQueue(props: {
             <span style={{ width: `${total === 0 ? 100 : (done / total) * 100}%` }} />
           </div>
         </div>
-        <ClaudeCodeHandoff />
+        <ClaudeCodeHandoff workspaceName={props.workspaceName} />
       </div>
 
       {review.isPending ? (
@@ -367,14 +369,14 @@ function OtherEndpoint(props: { onPick(node: GraphNode): void }) {
 }
 
 /** Copies the Claude Code slash command that reviews these links with the user's own plan. */
-function ClaudeCodeHandoff() {
+function ClaudeCodeHandoff({ workspaceName }: { workspaceName: string }) {
   const [copied, setCopied] = useState(false);
-  const command = '/mcp__linkmap__review_links';
+  const command = reviewRequest(workspaceName);
   return (
     <button
       type="button"
       className="button quiet small"
-      title={`Copies ${command}. Paste it into Claude Code after connecting LinkMap in AI and agents.`}
+      title="Copies a request for Claude Code. Paste it into any Claude Code chat after connecting LinkMap in AI and agents."
       onClick={() =>
         void navigator.clipboard.writeText(command).then(() => {
           setCopied(true);

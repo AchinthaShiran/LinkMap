@@ -78,8 +78,9 @@ export function McpGuide() {
         ))}
       </div>
       <p className="muted">
-        There is also one prompt, <code>review_links</code>. Claude Code lists it as{' '}
-        <code>/mcp__linkmap__review_links</code>.
+        There is also one prompt, <code>review_links</code>. The terminal version of Claude Code
+        lists it as <code>/mcp__linkmap__review_links</code>; the VS Code chat may not list MCP
+        prompts, so paste the plain request from the Claude Code tab there instead.
       </p>
 
       <h3>If it doesn't work</h3>
