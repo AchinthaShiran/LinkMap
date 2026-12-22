@@ -43,3 +43,4 @@ MCP replies carry text diagrams (trace, get_node, impact, links_between) and ope
 - mcp-http: agents connect over HTTP with a lasting MCP key (ADR-0018); review request names likely/unmatched/outside calls; agent-neutral labels. Done.
 - login-audit: owner sign-in (30-day cookie, no token link) and audit trail page (ADR-0019). Done.
 - claude-plugin: repo is a Claude Code marketplace; plugin/ bridges to the running LinkMap (ADR-0020). Done.
+- live-map: repositories are watched; incremental rescan on change (ADR-0021). Done.

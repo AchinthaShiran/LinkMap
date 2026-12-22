@@ -23,7 +23,7 @@ export async function startDaemon(options: {
   const token = generateToken();
   const allowedHosts: string[] = [];
   const mcpKey = readOrCreateMcpKey(options.hub.registry.home);
-  const app = await createServer({ ...options, token, mcpKey, allowedHosts });
+  const app = await createServer({ watch: true, ...options, token, mcpKey, allowedHosts });
   await app.listen({ host: '127.0.0.1', port: options.port ?? 0 });
   const { port } = app.server.address() as AddressInfo;
   allowedHosts.push(...allowHostsFor(port));

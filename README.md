@@ -77,6 +77,8 @@ To run from source instead, see [Development](#development).
 
 4. **Scan.** LinkMap indexes each repository and links them. The map then shows your repositories and the calls between them. Select a line to list every call behind it.
 
+   After that, the map stays current on its own. While `linkmap serve` runs, it watches your repositories. A moment after you save a file, it re-reads the changed files and updates the links. Open pages refresh by themselves, and the top bar shows **Live**.
+
 5. **Review** what LinkMap was unsure about (see [Reviewing uncertain links](#reviewing-uncertain-links)).
 
 If you prefer the terminal, the same steps work from the command line:
