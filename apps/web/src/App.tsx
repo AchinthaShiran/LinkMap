@@ -30,6 +30,7 @@ import { MapCanvas, type MapDirection } from './components/MapCanvas';
 import { applyFilter, type MapFilter, MapToolbar } from './components/MapToolbar';
 import type { View } from './components/Rail';
 import { ReviewQueue } from './components/ReviewQueue';
+import { ServicesView } from './components/ServicesView';
 import { SetupGuide } from './components/SetupGuide';
 import { Sidebar } from './components/Sidebar';
 import { StationPanel } from './components/StationPanel';
@@ -93,7 +94,7 @@ function WorkspaceView({ id }: { id: string }) {
   );
 }
 
-const VIEWS: readonly View[] = ['map', 'review', 'trace', 'ask'];
+const VIEWS: readonly View[] = ['map', 'review', 'services', 'trace', 'ask'];
 const LAYOUT_KEY = 'linkmap-layout';
 
 function savedLayout(): MapDirection {
@@ -264,6 +265,7 @@ function WorkspacePage() {
       hint: toCheck > 0 ? `${toCheck} to check` : undefined,
       run: () => go('review'),
     },
+    { id: 'services', label: 'Outside services', icon: 'globe', run: () => go('services') },
     { id: 'trace', label: 'Trace a change', icon: 'trace', run: () => go('trace') },
     { id: 'ask', label: 'Ask about this workspace', icon: 'ask', run: () => go('ask') },
     { id: 'scan', label: 'Scan again', icon: 'scan', run: runScan },
@@ -337,7 +339,9 @@ function WorkspacePage() {
               }}
             />
           ) : view === 'review' ? (
-            <ReviewQueue onOpenNode={select} />
+            <ReviewQueue projects={projects} onOpenNode={select} />
+          ) : view === 'services' ? (
+            <ServicesView projects={projects} onOpenNode={select} />
           ) : view === 'trace' ? (
             <TraceView
               start={traceStart}

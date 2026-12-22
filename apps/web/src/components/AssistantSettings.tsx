@@ -8,12 +8,28 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { McpGuide } from './McpGuide';
 
+type Tab = 'claude-code' | 'model' | 'checks' | 'edits' | 'mcp';
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'claude-code', label: 'Claude Code' },
+  { id: 'model', label: 'Model in LinkMap' },
+  { id: 'checks', label: 'AI link checks' },
+  { id: 'edits', label: 'File changes' },
+  { id: 'mcp', label: 'How MCP works' },
+];
+
+/** The tab named in the address (#checks), so links can open a section directly. */
+function initialTab(): Tab {
+  const hash = location.hash.slice(1);
+  return TABS.find((t) => t.id === hash)?.id ?? 'claude-code';
+}
+
 export function AssistantSettings() {
   const client = useQueryClient();
   const info = useQuery({ queryKey: ['assistant'], queryFn: api.assistant });
   const workspaces = useQuery({ queryKey: ['workspaces'], queryFn: api.workspaces });
   const [draft, setDraft] = useState<Settings | null>(null);
-  const [track, setTrack] = useState<'claude-code' | 'model'>('claude-code');
+  const [track, setTrack] = useState<Tab>(initialTab);
   const save = useMutation({
     mutationFn: api.saveAssistant,
     onSuccess: (data) => {
@@ -85,33 +101,31 @@ export function AssistantSettings() {
           </p>
         </header>
 
-        <div className="tabs" role="tablist" aria-label="How to use AI">
-          <button
-            type="button"
-            role="tab"
-            className="tab"
-            aria-selected={track === 'claude-code'}
-            onClick={() => setTrack('claude-code')}
-          >
-            Claude Code, with your Claude plan
-          </button>
-          <button
-            type="button"
-            role="tab"
-            className="tab"
-            aria-selected={track === 'model'}
-            onClick={() => setTrack('model')}
-          >
-            A model inside LinkMap
-          </button>
+        <div className="tabs settings-tabs" role="tablist" aria-label="Settings sections">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              id={`tab-${t.id}`}
+              className="tab"
+              aria-selected={track === t.id}
+              onClick={() => {
+                setTrack(t.id);
+                history.replaceState(null, '', `#${t.id}`);
+              }}
+            >
+              {t.label}
+            </button>
+          ))}
         </div>
 
         {track === 'claude-code' ? (
           <section aria-label="Connect Claude Code">
-            <ClaudeCodeSetup
-              allowed={check.allow.length > 0}
-              onAllow={() => document.getElementById('checks-heading')?.scrollIntoView()}
-            />
+            <ClaudeCodeSetup allowed={check.allow.length > 0} onAllow={() => setTrack('checks')} />
+          </section>
+        ) : track === 'mcp' ? (
+          <section aria-labelledby="tab-mcp">
             <McpGuide />
             <details className="more-clients">
               <summary>Set up another app, or set it up by hand</summary>
@@ -124,7 +138,7 @@ export function AssistantSettings() {
               />
             </details>
           </section>
-        ) : (
+        ) : track === 'model' ? (
           <section aria-labelledby="provider-heading">
             <ol className="guide">
               <li className="guide-step" data-state={draft.provider ? 'done' : 'current'}>
@@ -205,115 +219,115 @@ export function AssistantSettings() {
               </li>
             </ol>
           </section>
-        )}
-
-        <section aria-labelledby="checks-heading">
-          <h2 id="checks-heading">AI link checks</h2>
-          <p className="muted">
-            Off by default. In the workspaces you allow, the review queue can ask a model to pick
-            the endpoint for unmatched and ambiguous calls, and Claude Code can record its picks.
-            Only those calls are sent, in small batches, within the limits below. Your own answer on
-            a link always wins.
-          </p>
-          <div className="check-grid">
-            <label className="field">
-              <span>Provider</span>
-              <select
-                value={check.provider}
-                onChange={(e) =>
-                  setCheck({ provider: e.target.value as AssistantProviderId, model: '' })
-                }
-              >
-                {providers.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.label}
-                    {p.ready ? '' : ' (not set up)'}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
-              <span>Model</span>
-              <input
-                value={check.model}
-                placeholder={
-                  providers.find((p) => p.id === check.provider)?.defaultModel || 'model name'
-                }
-                onChange={(e) => setCheck({ model: e.target.value })}
-                spellCheck={false}
+        ) : track === 'checks' ? (
+          <section aria-labelledby="checks-heading">
+            <h2 id="checks-heading">AI link checks</h2>
+            <p className="muted">
+              Off by default. In the workspaces you allow, the review queue can ask a model to pick
+              the endpoint for unmatched and ambiguous calls, and Claude Code can record its picks.
+              Only those calls are sent, in small batches, within the limits below. Your own answer
+              on a link always wins.
+            </p>
+            <div className="check-grid">
+              <label className="field">
+                <span>Provider</span>
+                <select
+                  value={check.provider}
+                  onChange={(e) =>
+                    setCheck({ provider: e.target.value as AssistantProviderId, model: '' })
+                  }
+                >
+                  {providers.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.label}
+                      {p.ready ? '' : ' (not set up)'}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                <span>Model</span>
+                <input
+                  value={check.model}
+                  placeholder={
+                    providers.find((p) => p.id === check.provider)?.defaultModel || 'model name'
+                  }
+                  onChange={(e) => setCheck({ model: e.target.value })}
+                  spellCheck={false}
+                />
+              </label>
+              <NumberField
+                label="Calls per check"
+                value={check.maxCallsPerRun}
+                onChange={(v) => setCheck({ maxCallsPerRun: v })}
               />
-            </label>
-            <NumberField
-              label="Calls per check"
-              value={check.maxCallsPerRun}
-              onChange={(v) => setCheck({ maxCallsPerRun: v })}
-            />
-            <NumberField
-              label="Tokens per check"
-              value={check.maxTokensPerRun}
-              onChange={(v) => setCheck({ maxTokensPerRun: v })}
-            />
-            <NumberField
-              label="Tokens per month"
-              value={check.monthlyTokens}
-              onChange={(v) => setCheck({ monthlyTokens: v })}
-            />
-          </div>
-          <ul className="edit-list">
-            {(workspaces.data ?? [])
-              .filter((w) => !w.missing)
-              .map((w) => (
-                <li key={w.id}>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={check.allow.includes(w.id)}
-                      onChange={(e) =>
-                        setCheck({
-                          allow: e.target.checked
-                            ? [...check.allow, w.id]
-                            : check.allow.filter((id) => id !== w.id),
-                        })
-                      }
-                    />
-                    Allow AI checks in <strong>{w.name}</strong>
-                  </label>
-                </li>
-              ))}
-          </ul>
-          {saveBar}
-        </section>
-
-        <section aria-labelledby="edits-heading">
-          <h2 id="edits-heading">File changes</h2>
-          <p className="muted">
-            Off by default. In Ask, each change is shown to you first and written only when you
-            apply it. Agents connected over MCP write changes directly, in the workspaces you allow
-            here.
-          </p>
-          <ul className="edit-list">
-            {(workspaces.data ?? [])
-              .filter((w) => !w.missing)
-              .map((w) => (
-                <li key={w.id}>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={draft.allowEdits.includes(w.id)}
-                      onChange={(e) => toggleEdits(w.id, e.target.checked)}
-                    />
-                    Allow changes in <strong>{w.name}</strong>
-                    <span className="muted"> ({w.projects.length} repositories)</span>
-                  </label>
-                </li>
-              ))}
-          </ul>
-          <p className="muted">
-            Secrets such as <code>.env</code> files and keystores, and folders such as{' '}
-            <code>.git</code> and <code>node_modules</code>, stay out of reach either way.
-          </p>
-          {saveBar}
-        </section>
+              <NumberField
+                label="Tokens per check"
+                value={check.maxTokensPerRun}
+                onChange={(v) => setCheck({ maxTokensPerRun: v })}
+              />
+              <NumberField
+                label="Tokens per month"
+                value={check.monthlyTokens}
+                onChange={(v) => setCheck({ monthlyTokens: v })}
+              />
+            </div>
+            <ul className="edit-list">
+              {(workspaces.data ?? [])
+                .filter((w) => !w.missing)
+                .map((w) => (
+                  <li key={w.id}>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={check.allow.includes(w.id)}
+                        onChange={(e) =>
+                          setCheck({
+                            allow: e.target.checked
+                              ? [...check.allow, w.id]
+                              : check.allow.filter((id) => id !== w.id),
+                          })
+                        }
+                      />
+                      Allow AI checks in <strong>{w.name}</strong>
+                    </label>
+                  </li>
+                ))}
+            </ul>
+            {saveBar}
+          </section>
+        ) : (
+          <section aria-labelledby="edits-heading">
+            <h2 id="edits-heading">File changes</h2>
+            <p className="muted">
+              Off by default. In Ask, each change is shown to you first and written only when you
+              apply it. Agents connected over MCP write changes directly, in the workspaces you
+              allow here.
+            </p>
+            <ul className="edit-list">
+              {(workspaces.data ?? [])
+                .filter((w) => !w.missing)
+                .map((w) => (
+                  <li key={w.id}>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={draft.allowEdits.includes(w.id)}
+                        onChange={(e) => toggleEdits(w.id, e.target.checked)}
+                      />
+                      Allow changes in <strong>{w.name}</strong>
+                      <span className="muted"> ({w.projects.length} repositories)</span>
+                    </label>
+                  </li>
+                ))}
+            </ul>
+            <p className="muted">
+              Secrets such as <code>.env</code> files and keystores, and folders such as{' '}
+              <code>.git</code> and <code>node_modules</code>, stay out of reach either way.
+            </p>
+            {saveBar}
+          </section>
+        )}
       </div>
     </div>
   );
@@ -384,7 +398,7 @@ function ClaudeCodeSetup(props: { allowed: boolean; onAllow(): void }) {
           <span>
             {props.allowed
               ? 'At least one workspace allows AI link checks.'
-              : 'Tick the workspaces Claude Code may record picks for, under AI link checks below.'}
+              : 'Tick the workspaces Claude Code may record picks for, in the AI link checks tab.'}
           </span>
           {!props.allowed && (
             <div>

@@ -19,3 +19,6 @@ ui-revamp: new shell, light/dark, command menu, review queue, trace, first-run g
 
 ## graph-view (2026-12-22)
 Done: Graph (force) layout, hover tracing, toolbar filters, depth, layout memory, ?focus/?layout deep links, MCP guide on the AI and agents page. ADR-0014. 168 tests, typecheck, smoke pass. Merged to main.
+
+## review-context (2026-12-22)
+Outside services view (/external), repository tags in review, settings tabs, review code box fix. ADR-0015. 171 tests, typecheck, smoke pass.

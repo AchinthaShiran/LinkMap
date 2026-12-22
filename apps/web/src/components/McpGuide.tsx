@@ -86,13 +86,13 @@ export function McpGuide() {
       <ol className="mcp-checks">
         <li>
           In a terminal, run <code>claude mcp get linkmap</code>. It should print the linkmap
-          command. If it says no server was found, connect again above.
+          command. If it says no server was found, connect again in the Claude Code tab.
         </li>
         <li>
           In Claude Code, type <code>/mcp</code>. LinkMap should be listed as connected. If it
           failed, check that <code>node</code> is on your PATH.
         </li>
-        <li>Picks don't appear? Tick the workspace under AI link checks, then save.</li>
+        <li>Picks don't appear? Tick the workspace in the AI link checks tab, then save.</li>
         <li>After updating LinkMap, start a new Claude Code session so it loads the new tools.</li>
       </ol>
     </section>

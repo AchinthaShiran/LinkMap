@@ -16,6 +16,8 @@ const PATHS = {
   close: 'M4 4l8 8M12 4l-8 8',
   sparkle: 'M8 2v3M8 11v3M2 8h3M11 8h3M4 4l2 2M10 10l2 2M4 12l2-2M10 6l2-2',
   check: 'M3 8.5 6 11.5 13 4.5',
+  globe:
+    'M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM1.5 8h13M8 1.5c-2 2-2 11 0 13M8 1.5c2 2 2 11 0 13',
   arrow: 'M3 8h10M9 4l4 4-4 4',
 } as const;
 

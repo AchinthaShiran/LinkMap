@@ -8,6 +8,7 @@ import type {
   ClaudeCodeStatus,
   CrossLink,
   EditProposal,
+  ExternalService,
   FolderInspection,
   FolderListing,
   GraphNode,
@@ -112,6 +113,7 @@ export function workspaceApi(id: string) {
     graph: (focus?: string, depth = 2) =>
       call<GraphView>('GET', focus ? `${w}/graph?focus=${q(focus)}&depth=${depth}` : `${w}/graph`),
     review: () => call<ReviewItem[]>('GET', `${w}/review`),
+    external: () => call<ExternalService[]>('GET', `${w}/external`),
     links: (from: string, to: string) =>
       call<CrossLink[]>('GET', `${w}/links?from=${q(from)}&to=${q(to)}`),
     decide: (referenceId: string, targetNodeId: string | null) =>
