@@ -227,7 +227,7 @@ export function AskView(props: { hidden: boolean; workspaceName: string }) {
               repository and file behind each answer.
               {editsAllowed
                 ? ' It can also propose file changes; nothing is written until you apply one.'
-                : ' File changes are off here, so it describes changes instead of proposing them.'}
+                : ' File changes are off in Workspace settings, so it describes changes instead of proposing them.'}
             </p>
             <ul className="starters">
               {STARTERS.map((s) => (

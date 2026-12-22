@@ -33,6 +33,7 @@ import { Sidebar } from './components/Sidebar';
 import { StationPanel } from './components/StationPanel';
 import { TraceView } from './components/TraceView';
 import { Unavailable } from './components/Unavailable';
+import { WorkspaceSettings } from './components/WorkspaceSettings';
 import { title } from './format';
 import { useLiveChanges } from './live';
 import { navigate, useLocation } from './router';
@@ -60,6 +61,7 @@ const VIEW_NAME: Record<View, string> = {
   memory: 'Memory',
   trace: 'Trace',
   ask: 'Ask',
+  'workspace-settings': 'Workspace settings',
 };
 
 function placeKey(p: Place): string {
@@ -102,7 +104,16 @@ function WorkspaceView({ id }: { id: string }) {
   );
 }
 
-const VIEWS: readonly View[] = ['map', 'review', 'approvals', 'services', 'memory', 'trace', 'ask'];
+const VIEWS: readonly View[] = [
+  'map',
+  'review',
+  'approvals',
+  'services',
+  'memory',
+  'trace',
+  'ask',
+  'workspace-settings',
+];
 const LAYOUT_KEY = 'linkmap-layout';
 
 function savedLayout(): MapDirection {
@@ -301,6 +312,12 @@ function WorkspacePage() {
     { id: 'memory', label: 'Memory', icon: 'memory', run: () => go('memory') },
     { id: 'trace', label: 'Trace a change', icon: 'trace', run: () => go('trace') },
     { id: 'ask', label: 'Ask about this workspace', icon: 'ask', run: () => go('ask') },
+    {
+      id: 'workspace-settings',
+      label: 'Workspace settings',
+      icon: 'settings',
+      run: () => go('workspace-settings'),
+    },
     { id: 'scan', label: 'Scan again', icon: 'scan', run: runScan },
     {
       id: 'settings',
@@ -391,7 +408,9 @@ function WorkspacePage() {
           ) : view === 'services' ? (
             <ServicesView projects={projects} onOpenNode={select} />
           ) : view === 'memory' ? (
-            <MemoryView onOpenNode={select} />
+            <MemoryView onOpenNode={select} onSettings={() => go('workspace-settings')} />
+          ) : view === 'workspace-settings' ? (
+            <WorkspaceSettings name={data.name} />
           ) : view === 'trace' ? (
             <TraceView
               start={traceStart}

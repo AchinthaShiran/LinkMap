@@ -5,7 +5,7 @@ import { reviewRequest } from '../review-request';
 import { Spinner } from './Loading';
 
 /** Guided setup for Claude Code: connect, allow, then run the review command. */
-export function ClaudeCodeSetup(props: { allowed: boolean; onAllow(): void }) {
+export function ClaudeCodeSetup(props: { allowed: boolean }) {
   const client = useQueryClient();
   const status = useQuery({ queryKey: ['claude-code'], queryFn: api.claudeCode });
   const connect = useMutation({
@@ -75,15 +75,8 @@ export function ClaudeCodeSetup(props: { allowed: boolean; onAllow(): void }) {
           <span>
             {props.allowed
               ? 'At least one workspace allows AI link checks.'
-              : 'Tick the workspaces Claude Code may record picks for, in the AI link checks tab.'}
+              : 'Open the workspace, go to Workspace settings, and turn on "AI may check uncertain links".'}
           </span>
-          {!props.allowed && (
-            <div>
-              <button type="button" className="button quiet small" onClick={props.onAllow}>
-                Go to AI link checks
-              </button>
-            </div>
-          )}
         </div>
       </li>
       <li className="guide-step" data-state={connected && props.allowed ? 'current' : 'todo'}>

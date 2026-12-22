@@ -2920,3 +2920,246 @@ kbd {
     flex-direction: row;
   }
 }
+
+/* ---- AI and agents: section list beside one panel ---- */
+
+.settings > .settings-inner {
+  max-width: 62rem;
+}
+
+.settings-layout {
+  display: grid;
+  grid-template-columns: 13.5rem minmax(0, 1fr);
+  gap: 1.75rem;
+  align-items: start;
+}
+
+.settings-nav {
+  position: sticky;
+  top: 1rem;
+  display: grid;
+  gap: 2px;
+}
+
+.settings-nav button {
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.55rem 0.75rem;
+  border: 0;
+  border-left: 2px solid transparent;
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.settings-nav button:hover {
+  background: var(--surface-2);
+}
+
+.settings-nav button[aria-selected="true"] {
+  border-left-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.settings-nav button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.settings-nav-label {
+  font-weight: 700;
+}
+
+.settings-nav-status {
+  color: var(--muted);
+  font-size: var(--t-small);
+}
+
+.settings-nav-status.ok::before {
+  content: "";
+  display: inline-block;
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-right: 0.4rem;
+  border-radius: 50%;
+  background: var(--ok);
+  vertical-align: 0.05em;
+}
+
+.settings-panel {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.settings-panel section {
+  border: 0;
+  background: none;
+  padding: 0;
+}
+
+.settings-intro {
+  margin: 0;
+  max-width: 44rem;
+  color: var(--muted);
+}
+
+.field-hint {
+  font-size: var(--t-small);
+}
+
+.settings-save {
+  position: sticky;
+  bottom: 1rem;
+  z-index: 5;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.65rem 0.75rem 0.65rem 1.1rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-box);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+}
+
+.settings-save-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.segmented.agent-clients,
+.guide .segmented {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: 0 0 0.5rem;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  width: fit-content;
+}
+
+@media (max-width: 52rem) {
+  .settings-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings-nav {
+    position: static;
+    grid-auto-flow: column;
+    grid-auto-columns: max-content;
+    overflow-x: auto;
+  }
+
+  .settings-nav button {
+    border-left: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: var(--radius-control) var(--radius-control) 0 0;
+  }
+
+  .settings-nav button[aria-selected="true"] {
+    border-bottom-color: var(--accent);
+  }
+}
+
+/* ---- workspace settings: one switch per permission ---- */
+
+.perm-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-box);
+  background: var(--surface);
+}
+
+.perm-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 2rem;
+  padding: 1rem 1.25rem;
+}
+
+.perm-list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.perm-list h2 {
+  margin: 0 0 0.25rem;
+  font-size: var(--t-body);
+}
+
+.perm-list p {
+  margin: 0;
+  max-width: 40rem;
+  color: var(--muted);
+  font-size: var(--t-small);
+}
+
+.perm-list li.blocked h2 {
+  color: var(--muted);
+}
+
+.switch {
+  position: relative;
+  flex-shrink: 0;
+  display: inline-flex;
+  cursor: pointer;
+}
+
+.switch input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: inherit;
+}
+
+.switch-track {
+  width: 2.5rem;
+  height: 1.4rem;
+  border-radius: 999px;
+  background: var(--border-strong);
+  transition: background 0.15s;
+}
+
+.switch-track::after {
+  content: "";
+  display: block;
+  width: 1rem;
+  height: 1rem;
+  margin: 0.2rem;
+  border-radius: 50%;
+  background: var(--surface);
+  transition: transform 0.15s;
+}
+
+.switch input:checked + .switch-track {
+  background: var(--accent);
+}
+
+.switch input:checked + .switch-track::after {
+  transform: translateX(1.1rem);
+}
+
+.switch input:focus-visible + .switch-track {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.switch:has(input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .switch-track,
+  .switch-track::after {
+    transition: none;
+  }
+}

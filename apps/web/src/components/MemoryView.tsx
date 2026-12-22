@@ -19,9 +19,8 @@ const KIND_LABEL: Record<NoteKindValue, string> = {
 };
 
 /** What people and agents learned about this workspace, kept between sessions. */
-export function MemoryView(props: { onOpenNode(node: GraphNode): void }) {
+export function MemoryView(props: { onOpenNode(node: GraphNode): void; onSettings(): void }) {
   const ws = useWorkspace();
-  const client = useQueryClient();
   const [text, setText] = useState('');
   const [query, setQuery] = useState('');
   const [kind, setKind] = useState<NoteKindValue | ''>('');
@@ -40,12 +39,6 @@ export function MemoryView(props: { onOpenNode(node: GraphNode): void }) {
   const notes = useQuery({
     queryKey: ws.key('memory', query, kind, forgotten),
     queryFn: () => ws.api.memory({ q: query, kind, archived: forgotten }),
-  });
-  const refresh = () => client.invalidateQueries({ queryKey: ws.key('memory') });
-  const agents = useMutation({
-    mutationFn: (change: { agentsMayWrite?: boolean; remindAgents?: boolean }) =>
-      ws.api.setMemorySettings(change),
-    onSuccess: refresh,
   });
 
   useEffect(() => {
@@ -66,26 +59,18 @@ export function MemoryView(props: { onOpenNode(node: GraphNode): void }) {
           </p>
         </header>
 
-        <div className="notes-agents">
-          <label>
-            <input
-              type="checkbox"
-              checked={notes.data?.agentsMayWrite ?? true}
-              disabled={!notes.data || agents.isPending}
-              onChange={(e) => agents.mutate({ agentsMayWrite: e.target.checked })}
-            />
-            Agents may save and change memory
-          </label>
-          <label>
-            <input
-              type="checkbox"
-              checked={notes.data?.remindAgents ?? true}
-              disabled={!notes.data || agents.isPending}
-              onChange={(e) => agents.mutate({ remindAgents: e.target.checked })}
-            />
-            Remind agents to save what they learned before a session ends
-          </label>
-        </div>
+        {notes.data && (
+          <p className="notes-agents muted">
+            {notes.data.agentsMayWrite
+              ? notes.data.remindAgents
+                ? 'Agents may save here, and Claude Code is reminded to.'
+                : 'Agents may save here. Reminders are off.'
+              : 'Agents can read memory here but not save.'}{' '}
+            <button type="button" className="link-button accent" onClick={props.onSettings}>
+              Change in Workspace settings
+            </button>
+          </p>
+        )}
 
         <div className="notes-bar">
           <input

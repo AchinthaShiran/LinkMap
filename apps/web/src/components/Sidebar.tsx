@@ -98,6 +98,7 @@ function WorkspaceSection({ nav }: { nav: WorkspaceNav }) {
     { view: 'memory', icon: 'memory', label: 'Memory' },
     { view: 'trace', icon: 'trace', label: 'Trace a change' },
     { view: 'ask', icon: 'ask', label: 'Ask' },
+    { view: 'workspace-settings', icon: 'settings', label: 'Workspace settings' },
   ];
   return (
     <>

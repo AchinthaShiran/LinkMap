@@ -27,6 +27,7 @@ import type {
   ReviewItem,
   ScanResponse,
   TraceResponse,
+  WorkspacePermissions,
   WorkspaceResponse,
   WorkspaceSummary,
 } from '@linkmap/api-contract';
@@ -165,6 +166,9 @@ export function workspaceApi(id: string) {
       call<NoteDto>('POST', `${w}/memory`, note),
     updateNote: (id: string, patch: Partial<NoteDto>) =>
       call<NoteDto>('PUT', `${w}/memory/${q(id)}`, patch),
+    permissions: () => call<WorkspacePermissions>('GET', `${w}/permissions`),
+    setPermissions: (change: Partial<WorkspacePermissions>) =>
+      call<WorkspacePermissions>('PUT', `${w}/permissions`, change),
     setMemorySettings: (change: { agentsMayWrite?: boolean; remindAgents?: boolean }) =>
       call<{ agentsMayWrite: boolean; remindAgents: boolean }>(
         'PUT',
