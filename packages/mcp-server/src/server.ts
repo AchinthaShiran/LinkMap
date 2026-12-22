@@ -499,6 +499,7 @@ export function createLinkMapMcpServer(options: ServerOptions): McpServer {
       const calls = uncertainCalls(repo, {
         includeAnswered: include_answered === true,
         includeUnmatched: true,
+        includeLikely: true,
       });
       const rest = reviewBreakdown(repo, new Set(calls.map((c) => c.referenceId)));
       const footer = [rest, openLink(info.id, 'view=review')].filter(Boolean).join('\n');
@@ -543,9 +544,11 @@ export function createLinkMapMcpServer(options: ServerOptions): McpServer {
           "AI link checks are turned off for this workspace. The user can turn them on in LinkMap's Assistant settings.",
         );
       }
-      const call = uncertainCalls(repo, { includeAnswered: true, includeUnmatched: true }).find(
-        (c) => c.referenceId === reference,
-      );
+      const call = uncertainCalls(repo, {
+        includeAnswered: true,
+        includeUnmatched: true,
+        includeLikely: true,
+      }).find((c) => c.referenceId === reference);
       if (!call)
         throw new FileAccessError(
           `No uncertain call ${reference}. List them with uncertain_links.`,
@@ -776,6 +779,7 @@ const KIND_NOTE: Record<UncertainCall['kind'], string> = {
   unresolved: 'no exact match',
   ambiguous: 'several endpoints score alike',
   unmatched: 'no endpoint looks like it',
+  likely: 'one endpoint matches, not yet confirmed: check it is the right one',
 };
 
 function renderCalls(calls: UncertainCall[], limit: number): string {
