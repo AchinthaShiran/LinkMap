@@ -23,6 +23,7 @@ export async function extractFile(
   path: string,
   content: string,
   plugins: readonly ExtractorPlugin[],
+  options: { docs?: boolean } = {},
 ): Promise<FileFacts | undefined> {
   const language = languageFor(path);
   if (!language) return undefined;
@@ -34,7 +35,7 @@ export async function extractFile(
   const { tree, grammar } = await parseSource(language, content);
   try {
     const file: ParsedFile = { project, path, content, language, tree, grammar };
-    const facts = new FactsBuilder(project.id, path, contentHash(content));
+    const facts = new FactsBuilder(project.id, path, contentHash(content), options.docs ?? true);
     const queries = new Map<string, ReturnType<typeof grammar.query>>();
     for (const plugin of applicable) {
       plugin.extract({
@@ -64,6 +65,7 @@ export async function extractSource(input: {
   path?: string;
   types?: string[];
   plugins: readonly ExtractorPlugin[];
+  docs?: boolean;
 }): Promise<FileFacts> {
   const project: ProjectInfo = {
     id: 'test',
@@ -76,6 +78,7 @@ export async function extractSource(input: {
     input.path ?? 'src/file.tsx',
     input.source,
     input.plugins,
+    { docs: input.docs ?? true },
   );
   if (!facts) throw new Error('No plugin applied to the source');
   return facts;

@@ -18,6 +18,12 @@ const ROWS: { key: keyof WorkspacePermissions; title: string; detail: string }[]
       'A model, or Claude Code over MCP, picks the endpoint for unmatched and ambiguous calls in the review queue. Only those calls are sent, within the limits set under AI and agents.',
   },
   {
+    key: 'docComments',
+    title: 'Read doc comments when scanning',
+    detail:
+      'Keeps the docstring or doc comment above each function, endpoint and component. They show in its details, count in search, and give agents more context. Applies from the next scan.',
+  },
+  {
     key: 'agentsMayWrite',
     title: 'Agents may save to memory',
     detail: 'Agents add and correct memory entries as they learn. Off, they can still read memory.',

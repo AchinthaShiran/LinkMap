@@ -131,7 +131,7 @@ export class SqliteGraphRepository implements GraphRepository {
         'INSERT OR REPLACE INTO node VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       );
       const insertFts = this.db.prepare(
-        'INSERT INTO node_fts (id, name, qualified_name, path) VALUES (?, ?, ?, ?)',
+        'INSERT INTO node_fts (id, name, qualified_name, path, doc) VALUES (?, ?, ?, ?, ?)',
       );
       for (const n of facts.nodes) {
         insertNode.run(
@@ -146,7 +146,13 @@ export class SqliteGraphRepository implements GraphRepository {
           n.location?.endLine ?? null,
           JSON.stringify(n.props),
         );
-        insertFts.run(n.id, splitIdentifier(n.name), n.qualifiedName, n.location?.path ?? '');
+        insertFts.run(
+          n.id,
+          splitIdentifier(n.name),
+          n.qualifiedName,
+          n.location?.path ?? '',
+          typeof n.props.doc === 'string' ? n.props.doc : '',
+        );
       }
       const insertEdge = this.db.prepare(
         `INSERT OR IGNORE INTO edge VALUES (?, ?, ?, ?, 'detected', 'local', ?, ?, '{}')`,
@@ -195,9 +201,13 @@ export class SqliteGraphRepository implements GraphRepository {
 
   private rebuildFts(): void {
     this.db.exec('DELETE FROM node_fts');
-    const rows = this.db.prepare('SELECT id, name, qualified_name, path FROM node').all() as Row[];
+    const rows = this.db
+      .prepare(
+        "SELECT id, name, qualified_name, path, COALESCE(json_extract(props, '$.doc'), '') AS doc FROM node",
+      )
+      .all() as Row[];
     const insert = this.db.prepare(
-      'INSERT INTO node_fts (id, name, qualified_name, path) VALUES (?, ?, ?, ?)',
+      'INSERT INTO node_fts (id, name, qualified_name, path, doc) VALUES (?, ?, ?, ?, ?)',
     );
     for (const r of rows)
       insert.run(
@@ -205,6 +215,7 @@ export class SqliteGraphRepository implements GraphRepository {
         splitIdentifier(String(r.name)),
         r.qualified_name ?? null,
         r.path ?? '',
+        r.doc ?? '',
       );
   }
 
@@ -277,7 +288,7 @@ export class SqliteGraphRepository implements GraphRepository {
     const rows = this.db
       .prepare(
         `${NODE_SELECT} JOIN node_fts ON node.id = node_fts.id
-         WHERE node_fts MATCH ? ORDER BY bm25(node_fts, 0, 5, 2, 1) LIMIT ?`,
+         WHERE node_fts MATCH ? ORDER BY bm25(node_fts, 0, 5, 2, 1, 0.5) LIMIT ?`,
       )
       .all(terms.join(' OR '), limit) as Row[];
     return rows.map(toNode);

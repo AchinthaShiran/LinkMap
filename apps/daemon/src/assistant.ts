@@ -259,6 +259,7 @@ export async function registerAssistant(
         known.has(id),
       ),
       memoryQuiet: (body.memoryQuiet ?? settings.read().memoryQuiet).filter((id) => known.has(id)),
+      docsOff: (body.docsOff ?? settings.read().docsOff).filter((id) => known.has(id)),
       linkCheck,
     });
     return info(req.headers.host);

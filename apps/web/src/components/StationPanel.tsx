@@ -33,6 +33,8 @@ export function StationPanel(props: StationPanelProps) {
         <span className="path">{where(node)}</span>
       </header>
 
+      {typeof node.props.doc === 'string' && <p className="node-doc">{node.props.doc}</p>}
+
       <div className="actions">
         <button type="button" className="button quiet" onClick={() => props.onShowImpact(node)}>
           What depends on this

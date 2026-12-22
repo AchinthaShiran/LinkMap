@@ -138,4 +138,14 @@ export const MIGRATIONS: string[] = [
     created_at TEXT NOT NULL
   );
   `,
+  `
+  -- Search also matches doc comments and docstrings (props.doc), weighted below names.
+  DROP TABLE node_fts;
+  CREATE VIRTUAL TABLE node_fts USING fts5(
+    id UNINDEXED, name, qualified_name, path, doc, tokenize = 'unicode61 tokenchars ''_'''
+  );
+  INSERT INTO node_fts (id, name, qualified_name, path, doc)
+    SELECT id, name, qualified_name, COALESCE(path, ''), COALESCE(json_extract(props, '$.doc'), '')
+    FROM node;
+  `,
 ];
