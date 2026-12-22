@@ -324,11 +324,9 @@ export function AskView(props: { open: boolean; onClose(): void; workspaceName: 
         }}
       >
         <div className="composer-box">
-          <label className="visually-hidden" htmlFor="ask-input">
-            Your question
-          </label>
           <textarea
             id="ask-input"
+            aria-label="Your question"
             ref={inputRef}
             rows={1}
             value={draft}
