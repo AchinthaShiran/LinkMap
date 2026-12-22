@@ -46,6 +46,12 @@ export const GraphQuery = z.object({
   depth: z.coerce.number().int().min(1).max(4).default(2),
 });
 
+/** Links from one repository to another, for the overview's line between them. */
+export const LinksQuery = z.object({
+  from: z.string().min(1).max(64),
+  to: z.string().min(1).max(64),
+});
+
 export const CreateWorkspaceBody = z.object({ name: z.string().trim().min(1).max(80) });
 
 export const IgnoreHostBody = z.object({
@@ -131,6 +137,13 @@ export interface GraphView {
   nodes: GraphNode[];
   edges: (GraphEdge & { count?: number })[];
   focus?: string;
+}
+
+/** One link between two repositories, with both ends. */
+export interface CrossLink {
+  edge: GraphEdge;
+  from: GraphNode;
+  to: GraphNode;
 }
 
 export interface ImpactItem {
