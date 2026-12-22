@@ -12,6 +12,7 @@ export function AssistantSettings() {
   const info = useQuery({ queryKey: ['assistant'], queryFn: api.assistant });
   const workspaces = useQuery({ queryKey: ['workspaces'], queryFn: api.workspaces });
   const [draft, setDraft] = useState<Settings | null>(null);
+  const [track, setTrack] = useState<'claude-code' | 'model'>('claude-code');
   const save = useMutation({
     mutationFn: api.saveAssistant,
     onSuccess: (data) => {
@@ -55,205 +56,371 @@ export function AssistantSettings() {
     2,
   );
 
+  const ready = chosen?.ready ?? false;
+  const saveBar = (
+    <div className="settings-save">
+      <button
+        type="button"
+        className="button"
+        disabled={!dirty || save.isPending}
+        onClick={() => save.mutate(draft)}
+      >
+        {save.isPending ? 'Saving…' : 'Save settings'}
+      </button>
+      {dirty && !save.isPending && <span className="muted">You have unsaved changes.</span>}
+      {save.isSuccess && !dirty && <span className="muted">Saved.</span>}
+      {save.error && <span className="form-error">{save.error.message}</span>}
+    </div>
+  );
+
   return (
-    <div className="settings">
-      <h1>Assistant</h1>
-      <p className="lede">
-        Choose the model that answers in Ask, decide where it may change files, and connect your own
-        agents to the same map.
-      </p>
+    <div className="page settings">
+      <div className="page-inner">
+        <header className="page-head">
+          <h1>AI and agents</h1>
+          <p>
+            LinkMap works without AI. Connect it to answer questions in Ask, check uncertain links,
+            or let Claude Code work with your map.
+          </p>
+        </header>
 
-      <section aria-labelledby="provider-heading">
-        <h2 id="provider-heading">Model provider</h2>
-        <p className="muted">
-          Enter keys below, or set them as environment variables before starting LinkMap. Saved keys
-          stay in a private file on this computer, and an environment variable always takes
-          precedence.
-        </p>
-        <div className="providers" role="radiogroup" aria-labelledby="provider-heading">
-          {providers.map((p) => (
-            <label key={p.id} className={`provider ${draft.provider === p.id ? 'chosen' : ''}`}>
-              <input
-                type="radio"
-                name="provider"
-                value={p.id}
-                checked={draft.provider === p.id}
-                onChange={() => setDraft({ ...draft, provider: p.id })}
+        <div className="tabs" role="tablist" aria-label="How to use AI">
+          <button
+            type="button"
+            role="tab"
+            className="tab"
+            aria-selected={track === 'claude-code'}
+            onClick={() => setTrack('claude-code')}
+          >
+            Claude Code, with your Claude plan
+          </button>
+          <button
+            type="button"
+            role="tab"
+            className="tab"
+            aria-selected={track === 'model'}
+            onClick={() => setTrack('model')}
+          >
+            A model inside LinkMap
+          </button>
+        </div>
+
+        {track === 'claude-code' ? (
+          <section aria-label="Connect Claude Code">
+            <ClaudeCodeSetup
+              allowed={check.allow.length > 0}
+              onAllow={() => document.getElementById('checks-heading')?.scrollIntoView()}
+            />
+            <details className="more-clients">
+              <summary>Other MCP clients</summary>
+              <Snippet label="Claude Code, by hand" text={`claude mcp add linkmap -- ${command}`} />
+              <Snippet label="Claude Desktop and other clients (stdio)" text={desktop} />
+              <Snippet
+                label="Over HTTP, while this LinkMap runs"
+                text={`${mcpUrl}\nAuthorization: Bearer ${sessionStorage.getItem('linkmap.token') ?? ''}`}
+                note="The key changes each time LinkMap starts, so prefer a command for agents you keep."
               />
-              <span className="provider-name">{p.label}</span>
-              <span className={`provider-state ${p.ready ? 'ready' : ''}`}>{p.summary}</span>
-              {p.problems.length > 0 && (
-                <ul className="provider-problems">
-                  {p.problems.map((problem) => (
-                    <li key={problem}>{problem}</li>
-                  ))}
-                </ul>
-              )}
-            </label>
-          ))}
-        </div>
-        {chosen && (
-          <label className="field">
-            <span>Model for {chosen.label}</span>
-            <input
-              value={draft.models[chosen.id] ?? ''}
-              placeholder={chosen.defaultModel || 'for example qwen3-coder'}
-              onChange={(e) => setModel(chosen.id, e.target.value)}
-              spellCheck={false}
-            />
-            {chosen.defaultModel && (
-              <span className="muted">Leave empty for {chosen.defaultModel}.</span>
-            )}
-          </label>
+            </details>
+          </section>
+        ) : (
+          <section aria-labelledby="provider-heading">
+            <ol className="guide">
+              <li className="guide-step" data-state={draft.provider ? 'done' : 'current'}>
+                <span className="n">1</span>
+                <h2 id="provider-heading">Choose a provider</h2>
+                <div className="body">
+                  <div className="providers" role="radiogroup" aria-labelledby="provider-heading">
+                    {providers.map((p) => (
+                      <label
+                        key={p.id}
+                        className={`provider ${draft.provider === p.id ? 'chosen' : ''}`}
+                      >
+                        <input
+                          type="radio"
+                          name="provider"
+                          value={p.id}
+                          checked={draft.provider === p.id}
+                          onChange={() => setDraft({ ...draft, provider: p.id })}
+                        />
+                        <span className="provider-name">{p.label}</span>
+                        <span className={`provider-state ${p.ready ? 'ready' : ''}`}>
+                          {p.summary}
+                        </span>
+                        {p.problems.length > 0 && (
+                          <ul className="provider-problems">
+                            {p.problems.map((problem) => (
+                              <li key={problem}>{problem}</li>
+                            ))}
+                          </ul>
+                        )}
+                      </label>
+                    ))}
+                  </div>
+                  {chosen && (
+                    <label className="field">
+                      <span>Model for {chosen.label}</span>
+                      <input
+                        value={draft.models[chosen.id] ?? ''}
+                        placeholder={chosen.defaultModel || 'for example qwen3-coder'}
+                        onChange={(e) => setModel(chosen.id, e.target.value)}
+                        spellCheck={false}
+                      />
+                      {chosen.defaultModel && (
+                        <span className="muted">Leave empty for {chosen.defaultModel}.</span>
+                      )}
+                    </label>
+                  )}
+                  {chosen?.id === 'anthropic' && <ConsoleSignIn provider={chosen} />}
+                  {chosen && <Credentials key={chosen.id} provider={chosen} />}
+                </div>
+              </li>
+              <li className="guide-step" data-state={ready ? 'done' : 'current'}>
+                <span className="n">2</span>
+                <h2>Sign in or add a key</h2>
+                <div className="body">
+                  <p className="muted">
+                    Saved keys stay in a private file on this computer. An environment variable set
+                    before LinkMap starts always takes precedence.
+                  </p>
+                  {chosen?.id === 'anthropic' && <ConsoleSignIn provider={chosen} />}
+                  {chosen && <Credentials key={chosen.id} provider={chosen} />}
+                </div>
+              </li>
+              <li className="guide-step" data-state={ready ? 'done' : 'todo'}>
+                <span className="n">3</span>
+                <h2>Check the connection</h2>
+                <div className="body">
+                  <div className="status-line">
+                    <span className={`status-dot ${ready ? 'ok' : 'warn'}`} />
+                    {chosen
+                      ? ready
+                        ? `${chosen.label} is ready: ${chosen.summary}.`
+                        : `${chosen.label} is not ready yet: ${chosen.summary}.`
+                      : 'Choose a provider first.'}
+                  </div>
+                  {saveBar}
+                </div>
+              </li>
+            </ol>
+          </section>
         )}
-        {chosen?.id === 'anthropic' && <ConsoleSignIn provider={chosen} />}
-        {chosen && <Credentials key={chosen.id} provider={chosen} />}
-      </section>
 
-      <section aria-labelledby="edits-heading">
-        <h2 id="edits-heading">File changes</h2>
-        <p className="muted">
-          Off by default. In Ask, each change is shown to you first and written only when you apply
-          it. Agents connected over MCP write changes directly, in the workspaces you allow here.
-        </p>
-        <ul className="edit-list">
-          {(workspaces.data ?? [])
-            .filter((w) => !w.missing)
-            .map((w) => (
-              <li key={w.id}>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={draft.allowEdits.includes(w.id)}
-                    onChange={(e) => toggleEdits(w.id, e.target.checked)}
-                  />
-                  Allow changes in <strong>{w.name}</strong>
-                  <span className="muted"> ({w.projects.length} repositories)</span>
-                </label>
-              </li>
-            ))}
-        </ul>
-        <p className="muted">
-          Secrets such as <code>.env</code> files and keystores, and folders such as{' '}
-          <code>.git</code> and <code>node_modules</code>, stay out of reach either way.
-        </p>
-      </section>
-
-      <section aria-labelledby="checks-heading">
-        <h2 id="checks-heading">AI link checks</h2>
-        <p className="muted">
-          Off by default. When a workspace is allowed, the review list gets a button that asks a
-          model to pick the right endpoint for unresolved and ambiguous calls. Only those calls are
-          sent, in small batches, and a check stops at the limits below. Your choice on a link
-          always overrides the model's.
-        </p>
-        <div className="check-grid">
-          <label className="field">
-            <span>Provider</span>
-            <select
-              value={check.provider}
-              onChange={(e) =>
-                setCheck({ provider: e.target.value as AssistantProviderId, model: '' })
-              }
-            >
-              {providers.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label}
-                  {p.ready ? '' : ' (not set up)'}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            <span>Model</span>
-            <input
-              value={check.model}
-              placeholder={
-                providers.find((p) => p.id === check.provider)?.defaultModel || 'model name'
-              }
-              onChange={(e) => setCheck({ model: e.target.value })}
-              spellCheck={false}
+        <section aria-labelledby="checks-heading">
+          <h2 id="checks-heading">AI link checks</h2>
+          <p className="muted">
+            Off by default. In the workspaces you allow, the review queue can ask a model to pick
+            the endpoint for unmatched and ambiguous calls, and Claude Code can record its picks.
+            Only those calls are sent, in small batches, within the limits below. Your own answer on
+            a link always wins.
+          </p>
+          <div className="check-grid">
+            <label className="field">
+              <span>Provider</span>
+              <select
+                value={check.provider}
+                onChange={(e) =>
+                  setCheck({ provider: e.target.value as AssistantProviderId, model: '' })
+                }
+              >
+                {providers.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                    {p.ready ? '' : ' (not set up)'}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>Model</span>
+              <input
+                value={check.model}
+                placeholder={
+                  providers.find((p) => p.id === check.provider)?.defaultModel || 'model name'
+                }
+                onChange={(e) => setCheck({ model: e.target.value })}
+                spellCheck={false}
+              />
+            </label>
+            <NumberField
+              label="Calls per check"
+              value={check.maxCallsPerRun}
+              onChange={(v) => setCheck({ maxCallsPerRun: v })}
             />
-          </label>
-          <NumberField
-            label="Calls per check"
-            value={check.maxCallsPerRun}
-            onChange={(v) => setCheck({ maxCallsPerRun: v })}
-          />
-          <NumberField
-            label="Tokens per check"
-            value={check.maxTokensPerRun}
-            onChange={(v) => setCheck({ maxTokensPerRun: v })}
-          />
-          <NumberField
-            label="Tokens per month"
-            value={check.monthlyTokens}
-            onChange={(v) => setCheck({ monthlyTokens: v })}
-          />
-        </div>
-        <ul className="edit-list">
-          {(workspaces.data ?? [])
-            .filter((w) => !w.missing)
-            .map((w) => (
-              <li key={w.id}>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={check.allow.includes(w.id)}
-                    onChange={(e) =>
-                      setCheck({
-                        allow: e.target.checked
-                          ? [...check.allow, w.id]
-                          : check.allow.filter((id) => id !== w.id),
-                      })
-                    }
-                  />
-                  Allow AI checks in <strong>{w.name}</strong>
-                </label>
-              </li>
-            ))}
-        </ul>
-        <p className="muted">
-          To use your Claude subscription instead, connect Claude Code below and ask it to review
-          uncertain links. It reads them with <code>uncertain_links</code> and answers with{' '}
-          <code>suggest_link</code>, in the workspaces allowed here, and nothing is billed to
-          LinkMap.
-        </p>
-      </section>
+            <NumberField
+              label="Tokens per check"
+              value={check.maxTokensPerRun}
+              onChange={(v) => setCheck({ maxTokensPerRun: v })}
+            />
+            <NumberField
+              label="Tokens per month"
+              value={check.monthlyTokens}
+              onChange={(v) => setCheck({ monthlyTokens: v })}
+            />
+          </div>
+          <ul className="edit-list">
+            {(workspaces.data ?? [])
+              .filter((w) => !w.missing)
+              .map((w) => (
+                <li key={w.id}>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={check.allow.includes(w.id)}
+                      onChange={(e) =>
+                        setCheck({
+                          allow: e.target.checked
+                            ? [...check.allow, w.id]
+                            : check.allow.filter((id) => id !== w.id),
+                        })
+                      }
+                    />
+                    Allow AI checks in <strong>{w.name}</strong>
+                  </label>
+                </li>
+              ))}
+          </ul>
+          {saveBar}
+        </section>
 
-      <div className="settings-save">
-        <button
-          type="button"
-          className="button"
-          disabled={!dirty || save.isPending}
-          onClick={() => save.mutate(draft)}
-        >
-          {save.isPending ? 'Saving…' : 'Save settings'}
-        </button>
-        {save.isSuccess && !dirty && <span className="muted">Saved.</span>}
-        {save.error && <span className="form-error">{save.error.message}</span>}
+        <section aria-labelledby="edits-heading">
+          <h2 id="edits-heading">File changes</h2>
+          <p className="muted">
+            Off by default. In Ask, each change is shown to you first and written only when you
+            apply it. Agents connected over MCP write changes directly, in the workspaces you allow
+            here.
+          </p>
+          <ul className="edit-list">
+            {(workspaces.data ?? [])
+              .filter((w) => !w.missing)
+              .map((w) => (
+                <li key={w.id}>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={draft.allowEdits.includes(w.id)}
+                      onChange={(e) => toggleEdits(w.id, e.target.checked)}
+                    />
+                    Allow changes in <strong>{w.name}</strong>
+                    <span className="muted"> ({w.projects.length} repositories)</span>
+                  </label>
+                </li>
+              ))}
+          </ul>
+          <p className="muted">
+            Secrets such as <code>.env</code> files and keystores, and folders such as{' '}
+            <code>.git</code> and <code>node_modules</code>, stay out of reach either way.
+          </p>
+          {saveBar}
+        </section>
       </div>
-
-      <section aria-labelledby="connect-heading">
-        <h2 id="connect-heading">Connect other agents</h2>
-        <p className="muted">
-          LinkMap speaks MCP, so Claude Code, Claude Desktop and other MCP clients can use the same
-          tools as Ask. Run inside a workspace folder, the command picks that workspace as the
-          default.
-        </p>
-        <Snippet label="Claude Code" text={`claude mcp add linkmap -- ${command}`} />
-        <Snippet label="Claude Desktop and other clients (stdio)" text={desktop} />
-        <Snippet
-          label="Over HTTP, while this LinkMap runs"
-          text={`${mcpUrl}\nAuthorization: Bearer ${sessionStorage.getItem('linkmap.token') ?? ''}`}
-          note="The key changes each time LinkMap starts, so prefer the command above for agents you keep."
-        />
-      </section>
     </div>
   );
 }
 
-/** The chosen provider's keys and connection values, saved to LinkMap's private file. */
+/** Guided setup for Claude Code: connect, allow, then run the review command. */
+function ClaudeCodeSetup(props: { allowed: boolean; onAllow(): void }) {
+  const client = useQueryClient();
+  const status = useQuery({ queryKey: ['claude-code'], queryFn: api.claudeCode });
+  const connect = useMutation({
+    mutationFn: api.connectClaudeCode,
+    onSuccess: (data) => client.setQueryData(['claude-code'], data),
+  });
+  const [copied, setCopied] = useState(false);
+  const s = status.data;
+  const connected = s?.connected ?? false;
+  return (
+    <ol className="guide">
+      <li className="guide-step" data-state={connected ? 'done' : 'current'}>
+        <span className="n">1</span>
+        <h2>Connect LinkMap to Claude Code</h2>
+        <div className="body">
+          {status.isPending ? (
+            <div className="skeleton" style={{ height: '1.5rem', width: '18rem' }} />
+          ) : !s?.installed ? (
+            <p className="muted">
+              Claude Code isn't installed on this computer, or isn't on the PATH LinkMap started
+              with. Install it, restart LinkMap, then come back.
+            </p>
+          ) : connected ? (
+            <div className="status-line">
+              <span className="status-dot ok" />
+              Connected. Claude Code starts LinkMap's tools when it needs them.
+            </div>
+          ) : (
+            <>
+              <p className="muted">
+                Adds LinkMap as an MCP server for your user in Claude Code. Its work counts against
+                your Claude plan, not an API key.
+              </p>
+              <div className="status-line">
+                <button
+                  type="button"
+                  className="button"
+                  disabled={connect.isPending || !s.canConnect}
+                  onClick={() => connect.mutate()}
+                >
+                  {connect.isPending ? 'Connecting…' : 'Connect Claude Code'}
+                </button>
+                {!s.canConnect && (
+                  <span className="muted">
+                    Start LinkMap with the linkmap command to connect from here.
+                  </span>
+                )}
+              </div>
+            </>
+          )}
+          {connect.error && <p className="form-error">{connect.error.message}</p>}
+        </div>
+      </li>
+      <li
+        className="guide-step"
+        data-state={props.allowed ? 'done' : connected ? 'current' : 'todo'}
+      >
+        <span className="n">2</span>
+        <h2>Allow it to record link picks</h2>
+        <div className="body">
+          <span>
+            {props.allowed
+              ? 'At least one workspace allows AI link checks.'
+              : 'Tick the workspaces Claude Code may record picks for, under AI link checks below.'}
+          </span>
+          {!props.allowed && (
+            <div>
+              <button type="button" className="button quiet small" onClick={props.onAllow}>
+                Go to AI link checks
+              </button>
+            </div>
+          )}
+        </div>
+      </li>
+      <li className="guide-step" data-state={connected && props.allowed ? 'current' : 'todo'}>
+        <span className="n">3</span>
+        <h2>Ask Claude Code to review</h2>
+        <div className="body">
+          <span>
+            In Claude Code, run this command. It hands Claude the links waiting for a check and the
+            steps to settle them. Its picks show up in the review queue as it works.
+          </span>
+          <div className="status-line">
+            <code>/mcp__linkmap__review_links</code>
+            <button
+              type="button"
+              className="button quiet small"
+              onClick={() =>
+                void navigator.clipboard
+                  .writeText('/mcp__linkmap__review_links')
+                  .then(() => setCopied(true))
+              }
+            >
+              {copied ? 'Copied' : 'Copy'}
+            </button>
+          </div>
+        </div>
+      </li>
+    </ol>
+  );
+}
+
 function Credentials({ provider }: { provider: AssistantProviderInfo }) {
   const client = useQueryClient();
   const [values, setValues] = useState<Record<string, string>>({});

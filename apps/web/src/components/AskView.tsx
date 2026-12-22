@@ -204,7 +204,7 @@ export function AskView(props: { hidden: boolean; workspaceName: string }) {
           className="button quiet"
           onClick={() => navigate({ page: 'settings' })}
         >
-          Assistant settings
+          AI and agents
         </button>
       </header>
 

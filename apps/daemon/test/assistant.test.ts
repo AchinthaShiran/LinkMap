@@ -51,6 +51,15 @@ const launch = async (command: string, args: string[]) => {
   launched.push([command, ...args]);
 };
 
+const claudeCalls: string[][] = [];
+let claudeHasLinkmap = false;
+const claude = async (args: string[]) => {
+  claudeCalls.push(args);
+  if (args[1] === 'get') return { code: claudeHasLinkmap ? 0 : 1, output: '' };
+  if (args[1] === 'add') claudeHasLinkmap = true;
+  return { code: 0, output: '' };
+};
+
 describe('assistant routes', () => {
   let app: FastifyInstance;
   let url: string;
@@ -90,7 +99,13 @@ describe('assistant routes', () => {
       hub,
       token: TOKEN,
       allowedHosts,
-      assistant: { settings, createProvider: fakeProvider, launch },
+      assistant: {
+        settings,
+        createProvider: fakeProvider,
+        launch,
+        claude,
+        cliPath: () => 'D:/linkmap/linkmap.mjs',
+      },
     });
     await app.listen({ host: '127.0.0.1', port: 0 });
     const { port } = app.server.address() as AddressInfo;
@@ -322,6 +337,27 @@ describe('assistant routes', () => {
     await until('"changed"');
     expect(text).toContain('{"type":"changed","external":true}');
     abort.abort();
+  });
+
+  it('connects LinkMap to Claude Code and reports it', async () => {
+    expect(await (await call('GET', '/assistant/claude-code')).json()).toEqual({
+      installed: true,
+      connected: false,
+      canConnect: true,
+    });
+    const res = await call('POST', '/assistant/claude-code');
+    expect(((await res.json()) as { connected: boolean }).connected).toBe(true);
+    expect(claudeCalls).toContainEqual([
+      'mcp',
+      'add',
+      '--scope',
+      'user',
+      'linkmap',
+      '--',
+      'node',
+      'D:/linkmap/linkmap.mjs',
+      'mcp',
+    ]);
   });
 
   it('explains a provider that is not set up', async () => {

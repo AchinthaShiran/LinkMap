@@ -7,10 +7,9 @@ import type {
 } from '@linkmap/api-contract';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ReactFlowProvider } from '@xyflow/react';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   ApiFailure,
-  api,
   useWorkspace,
   WorkspaceContext,
   type WorkspaceContextValue,
@@ -18,21 +17,28 @@ import {
 } from './api';
 import { AskView } from './components/AskView';
 import { AssistantSettings } from './components/AssistantSettings';
+import {
+  type Command,
+  CommandMenu,
+  CommandTrigger,
+  useCommandShortcut,
+} from './components/CommandMenu';
 import { Home } from './components/Home';
-import { ImpactPanel } from './components/ImpactPanel';
+import { Icon } from './components/Icon';
 import { LinksPanel } from './components/LinksPanel';
 import { MapCanvas } from './components/MapCanvas';
-import { Rail, type View } from './components/Rail';
-import { ReviewPanel } from './components/ReviewPanel';
-import { SearchBox } from './components/SearchBox';
+import type { View } from './components/Rail';
+import { ReviewQueue } from './components/ReviewQueue';
+import { SetupGuide } from './components/SetupGuide';
+import { Sidebar } from './components/Sidebar';
 import { StationPanel } from './components/StationPanel';
+import { TraceView } from './components/TraceView';
 import { KIND_LABEL, lineColour, plural, timeAgo, title } from './format';
 import { useLiveChanges } from './live';
 import { navigate, useLocation } from './router';
 
 type Panel =
   | { type: 'detail'; nodeId: string }
-  | { type: 'impact'; nodeId: string }
   | { type: 'project'; projectId: string }
   | { type: 'links'; from: string; to: string }
   | null;
@@ -45,21 +51,32 @@ interface Route {
 
 export function App() {
   const location = useLocation();
-  if (location.page === 'settings') {
-    return (
-      <div className="shell home-shell">
-        <Topbar />
-        <AssistantSettings />
-      </div>
-    );
-  }
-  return location.page === 'home' ? (
+  if (location.page === 'workspace') return <WorkspaceView key={location.id} id={location.id} />;
+  return <Frame>{location.page === 'settings' ? <AssistantSettings /> : <Home />}</Frame>;
+}
+
+/** Pages outside a workspace: sidebar, an optional command menu, and the page. */
+function Frame(props: { children: React.ReactNode }) {
+  const [menu, setMenu] = useState(false);
+  const open = useCallback(() => setMenu(true), []);
+  useCommandShortcut(open);
+  const commands: Command[] = [
+    { id: 'home', label: 'Go to workspaces', icon: 'home', run: () => navigate({ page: 'home' }) },
+    {
+      id: 'settings',
+      label: 'Open AI and agents settings',
+      icon: 'settings',
+      run: () => navigate({ page: 'settings' }),
+    },
+  ];
+  return (
     <div className="shell home-shell">
-      <Topbar />
-      <Home />
+      <Sidebar />
+      <div className="workarea">
+        <main>{props.children}</main>
+      </div>
+      {menu && <CommandMenu commands={commands} onClose={() => setMenu(false)} />}
     </div>
-  ) : (
-    <WorkspaceView key={location.id} id={location.id} />
   );
 }
 
@@ -75,15 +92,28 @@ function WorkspaceView({ id }: { id: string }) {
   );
 }
 
+const VIEWS: readonly View[] = ['map', 'review', 'trace', 'ask'];
+
+/** `?view=review` opens a view directly, so links can point at the review queue. */
+function initialView(): View {
+  const wanted = new URLSearchParams(window.location.search).get('view');
+  return VIEWS.find((v) => v === wanted) ?? 'map';
+}
+
 function WorkspacePage() {
   const ws = useWorkspace();
   const client = useQueryClient();
-  const [view, setView] = useState<View>('map');
+  const [view, setView] = useState<View>(initialView);
   const [focus, setFocus] = useState<GraphNode | null>(null);
   const [panel, setPanel] = useState<Panel>(null);
   const [traceFrom, setTraceFrom] = useState<GraphNode | null>(null);
   const [route, setRoute] = useState<Route | null>(null);
   const [lastScan, setLastScan] = useState<ScanResponse | null>(null);
+  const [traceStart, setTraceStart] = useState<GraphNode | null>(null);
+  const [guiding, setGuiding] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const openMenu = useCallback(() => setMenu(true), []);
+  useCommandShortcut(openMenu);
 
   const liveKey = useMemo(() => ws.key(), [ws]);
   const liveNote = useLiveChanges(ws.api, liveKey);
@@ -138,9 +168,24 @@ function WorkspacePage() {
   }, [route, graph.data]);
 
   if (workspace.isError) return <Unavailable error={workspace.error} />;
-  if (!workspace.data) return <p className="map-empty">Opening the workspace…</p>;
+  if (!workspace.data) {
+    return (
+      <div className="shell home-shell">
+        <Sidebar />
+        <div className="workarea">
+          <main className="state" aria-busy="true">
+            <div className="skeleton" style={{ width: '16rem', height: '1.5rem' }} />
+            <div className="skeleton" style={{ width: '24rem', height: '1rem' }} />
+          </main>
+        </div>
+      </div>
+    );
+  }
   const data = workspace.data;
   const projects = data.projects;
+  const toCheck = data.stats.unresolved + (data.stats.byConfidence.inferred ?? 0);
+  const showGuide =
+    view === 'map' && (projects.length === 0 || !data.stats.lastIndexedAt || guiding);
 
   const caption = route
     ? route.result.steps
@@ -150,192 +195,197 @@ function WorkspacePage() {
       ? `Around ${title(focus)}`
       : 'All repositories';
 
+  const go = (next: View) => {
+    setView(next);
+    if (next !== 'map') setPanel(null);
+  };
+  const runScan = () => {
+    if (!data.stats.lastIndexedAt) setGuiding(true);
+    scan.mutate();
+  };
+  const commands: Command[] = [
+    { id: 'map', label: 'Show the map', icon: 'map', run: () => go('map') },
+    {
+      id: 'review',
+      label: 'Review links',
+      icon: 'review',
+      hint: toCheck > 0 ? `${toCheck} to check` : undefined,
+      run: () => go('review'),
+    },
+    { id: 'trace', label: 'Trace a change', icon: 'trace', run: () => go('trace') },
+    { id: 'ask', label: 'Ask about this workspace', icon: 'ask', run: () => go('ask') },
+    { id: 'scan', label: 'Scan again', icon: 'scan', run: runScan },
+    {
+      id: 'settings',
+      label: 'Open AI and agents settings',
+      icon: 'settings',
+      run: () => navigate({ page: 'settings' }),
+    },
+    { id: 'home', label: 'Switch workspace', icon: 'home', run: () => navigate({ page: 'home' }) },
+  ].filter((c): c is Command => Boolean(c));
+
   return (
     <div className="shell">
-      <Topbar current={data.name}>
-        <SearchBox onSelect={select} />
-        <span className="spacer" />
-        <span className="live-note" role="status" aria-live="polite">
-          {liveNote}
-        </span>
-        <ScanStatus
-          running={scan.isPending}
-          result={lastScan}
-          error={scan.error}
-          lastIndexedAt={data.stats.lastIndexedAt}
-          toCheck={data.stats.unresolved + (data.stats.byConfidence.inferred ?? 0)}
-          onDismiss={() => setLastScan(null)}
-        />
-        <button
-          type="button"
-          className="button"
-          disabled={scan.isPending || projects.length === 0}
-          onClick={() => scan.mutate()}
-        >
-          {scan.isPending ? 'Scanning…' : 'Scan again'}
-        </button>
-      </Topbar>
-
-      <Rail
-        workspace={data}
-        view={view}
-        onView={setView}
-        selectedProjectId={panel?.type === 'project' ? panel.projectId : null}
-        onSelectProject={(projectId) => {
-          setView('map');
-          setPanel({ type: 'project', projectId });
+      <Sidebar
+        nav={{
+          workspace: data,
+          view,
+          onView: go,
+          selectedProjectId: panel?.type === 'project' ? panel.projectId : null,
+          onSelectProject: (projectId) => {
+            setView('map');
+            setPanel({ type: 'project', projectId });
+          },
+          onAdded: () => void refresh(),
         }}
-        onAdded={() => void refresh()}
       />
 
-      <AskView hidden={view !== 'ask'} workspaceName={data.name} />
+      <div className="workarea">
+        <header className="toolbar">
+          <CommandTrigger onOpen={openMenu} />
+          <span className="spacer" />
+          {liveNote && (
+            <span className="live-note" role="status">
+              {liveNote}
+            </span>
+          )}
+          <ScanStatus
+            running={scan.isPending}
+            result={showGuide ? null : lastScan}
+            error={showGuide ? null : scan.error}
+            lastIndexedAt={data.stats.lastIndexedAt}
+            toCheck={toCheck}
+            onDismiss={() => setLastScan(null)}
+          />
+          <button
+            type="button"
+            className="button quiet"
+            disabled={scan.isPending || projects.length === 0}
+            onClick={runScan}
+          >
+            <Icon name="scan" size={14} />
+            {scan.isPending ? 'Scanning…' : 'Scan again'}
+          </button>
+        </header>
 
-      <main className="map" aria-label="Map" hidden={view === 'ask'}>
-        {projects.length === 0 ? (
-          <div className="map-empty">
-            <h1>Add the repositories of {data.name}</h1>
-            <p>
-              Use <strong>Add a repository</strong> on the left. Add the frontend and the backend of
-              the same system, and LinkMap draws the calls between them.
-            </p>
-          </div>
-        ) : (
-          <>
-            <div className="map-caption">
-              <h1>{caption}</h1>
-              {!focus && !route && !traceFrom && data.stats.crossProject > 0 && (
-                <span className="muted">Select a line to list the calls behind it.</span>
-              )}
-              {(focus || route) && (
-                <button
-                  type="button"
-                  className="button quiet"
-                  onClick={() => {
-                    setFocus(null);
-                    setRoute(null);
-                  }}
-                >
-                  Show all repositories
-                </button>
-              )}
-              {traceFrom && (
-                <span className="muted">
-                  Choose where the route from {title(traceFrom)} ends.{' '}
-                  <button type="button" className="button quiet" onClick={() => setTraceFrom(null)}>
-                    Cancel
+        <main aria-label={view === 'map' ? 'Map' : undefined}>
+          <AskView hidden={view !== 'ask'} workspaceName={data.name} />
+          {showGuide ? (
+            <SetupGuide
+              workspace={data}
+              scanning={scan.isPending}
+              scanError={scan.error}
+              result={lastScan}
+              onScan={runScan}
+              onAdded={() => void refresh()}
+              onFinish={(next) => {
+                setGuiding(false);
+                setLastScan(null);
+                go(next);
+              }}
+            />
+          ) : view === 'review' ? (
+            <ReviewQueue onOpenNode={select} />
+          ) : view === 'trace' ? (
+            <TraceView
+              start={traceStart}
+              projects={projects}
+              onStart={setTraceStart}
+              onShowOnMap={select}
+            />
+          ) : view === 'map' ? (
+            <div className="map">
+              <div className="map-caption">
+                <h1>{caption}</h1>
+                {!focus && !route && !traceFrom && data.stats.crossProject > 0 && (
+                  <span className="muted">Select a line to list the calls behind it.</span>
+                )}
+                {(focus || route) && (
+                  <button
+                    type="button"
+                    className="button quiet small"
+                    onClick={() => {
+                      setFocus(null);
+                      setRoute(null);
+                    }}
+                  >
+                    Show all repositories
                   </button>
-                </span>
+                )}
+                {traceFrom && (
+                  <span className="muted">
+                    Choose where the route from {title(traceFrom)} ends.{' '}
+                    <button
+                      type="button"
+                      className="button quiet small"
+                      onClick={() => setTraceFrom(null)}
+                    >
+                      Cancel
+                    </button>
+                  </span>
+                )}
+              </div>
+              {shownView && (
+                <ReactFlowProvider>
+                  <MapCanvas
+                    view={shownView}
+                    projects={projects}
+                    selectedId={panel?.type === 'detail' ? panel.nodeId : null}
+                    highlight={null}
+                    onSelect={(n) =>
+                      traceFrom && n.kind !== 'project' ? void traceTo(n) : select(n)
+                    }
+                    onSelectLink={(from, to) => setPanel({ type: 'links', from, to })}
+                  />
+                </ReactFlowProvider>
               )}
+              <Legend />
             </div>
-            {shownView && (
-              <ReactFlowProvider>
-                <MapCanvas
-                  view={shownView}
-                  projects={projects}
-                  selectedId={
-                    panel?.type === 'detail' || panel?.type === 'impact' ? panel.nodeId : null
-                  }
-                  highlight={null}
-                  onSelect={(n) =>
-                    traceFrom && n.kind !== 'project' ? void traceTo(n) : select(n)
-                  }
-                  onSelectLink={(from, to) => setPanel({ type: 'links', from, to })}
-                />
-              </ReactFlowProvider>
-            )}
-            <Legend />
-          </>
-        )}
-      </main>
+          ) : null}
+        </main>
+      </div>
 
-      {view !== 'ask' && (view === 'review' || panel) && (
+      {view === 'map' && !showGuide && panel && (
         <aside className="panel" aria-label="Details">
-          {view === 'review' ? (
-            <ReviewPanel onSelect={select} />
-          ) : panel?.type === 'detail' ? (
+          <button
+            type="button"
+            className="button quiet small panel-close"
+            onClick={() => setPanel(null)}
+            aria-label="Close details"
+          >
+            <Icon name="close" size={14} />
+          </button>
+          {panel.type === 'detail' ? (
             <StationPanel
               nodeId={panel.nodeId}
               projects={projects}
               traceFrom={traceFrom}
               onSelect={select}
-              onShowImpact={(n) => setPanel({ type: 'impact', nodeId: n.id })}
+              onShowImpact={(n) => {
+                setTraceStart(n);
+                go('trace');
+              }}
               onStartTrace={setTraceFrom}
               onTraceTo={(n) => void traceTo(n)}
             />
-          ) : panel?.type === 'impact' ? (
-            <ImpactPanel
-              nodeId={panel.nodeId}
-              projects={projects}
-              onSelect={select}
-              onClose={() => setPanel({ type: 'detail', nodeId: panel.nodeId })}
-            />
-          ) : panel?.type === 'links' ? (
+          ) : panel.type === 'links' ? (
             <LinksPanel from={panel.from} to={panel.to} projects={projects} onSelect={select} />
-          ) : panel?.type === 'project' ? (
+          ) : (
             <ProjectPanel projectId={panel.projectId} projects={projects} onSelect={select} />
-          ) : null}
+          )}
         </aside>
       )}
-    </div>
-  );
-}
 
-/** Wordmark (back to the workspace list) and, inside a workspace, the switcher. */
-function Topbar(props: { current?: string; children?: React.ReactNode }) {
-  const location = useLocation();
-  const workspaces = useQuery({ queryKey: ['workspaces'], queryFn: api.workspaces });
-  const currentId = location.page === 'workspace' ? location.id : '';
-  return (
-    <header className="topbar">
-      <a
-        className="wordmark"
-        href="/"
-        onClick={(e) => {
-          e.preventDefault();
-          navigate({ page: 'home' });
-        }}
-      >
-        <Wordmark />
-        LinkMap
-      </a>
-      {props.current !== undefined && (
-        <label className="switcher">
-          <span className="visually-hidden">Workspace</span>
-          <select
-            value={currentId}
-            onChange={(e) =>
-              navigate(
-                e.target.value === ''
-                  ? { page: 'home' }
-                  : { page: 'workspace', id: e.target.value },
-              )
-            }
-          >
-            {(workspaces.data ?? [])
-              .filter((w) => !w.missing)
-              .map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name}
-                </option>
-              ))}
-            {!workspaces.data?.some((w) => w.id === currentId) && (
-              <option value={currentId}>{props.current}</option>
-            )}
-            <option value="">All workspaces…</option>
-          </select>
-        </label>
+      {menu && (
+        <CommandMenu
+          commands={commands}
+          search={ws.api.search}
+          searchKey={ws.key('search')}
+          onPickNode={select}
+          onClose={() => setMenu(false)}
+        />
       )}
-      {props.children}
-      {props.current === undefined && <span className="spacer" />}
-      <button
-        type="button"
-        className="link-button topbar-link"
-        aria-current={location.page === 'settings' ? 'page' : undefined}
-        onClick={() => navigate({ page: 'settings' })}
-      >
-        Assistant
-      </button>
-    </header>
+    </div>
   );
 }
 
@@ -428,7 +478,7 @@ function Legend() {
     <div className="legend">
       <span>
         <svg width="28" height="6" aria-hidden="true">
-          <line x1="0" y1="3" x2="28" y2="3" stroke="#1d2a33" strokeWidth="3" />
+          <line x1="0" y1="3" x2="28" y2="3" stroke="currentColor" strokeWidth="3" />
         </svg>
         Found in code
       </span>
@@ -439,7 +489,7 @@ function Legend() {
             y1="3"
             x2="28"
             y2="3"
-            stroke="#1d2a33"
+            stroke="currentColor"
             strokeWidth="3"
             strokeDasharray="6 5"
           />
@@ -448,33 +498,11 @@ function Legend() {
       </span>
       <span>
         <svg width="28" height="8" aria-hidden="true">
-          <line x1="0" y1="4" x2="28" y2="4" stroke="#1d2a33" strokeWidth="5" />
+          <line x1="0" y1="4" x2="28" y2="4" stroke="currentColor" strokeWidth="5" />
         </svg>
         Confirmed
       </span>
     </div>
-  );
-}
-
-function Wordmark() {
-  return (
-    <svg width="26" height="18" viewBox="0 0 26 18" aria-hidden="true">
-      <path
-        d="M1 14 H9 L17 4 H25"
-        fill="none"
-        stroke="#0072B2"
-        strokeWidth="3"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M1 4 H9 L17 14 H25"
-        fill="none"
-        stroke="#E69F00"
-        strokeWidth="3"
-        strokeLinejoin="round"
-      />
-      <circle cx="13" cy="9" r="3.5" fill="#fff" stroke="#1d2a33" strokeWidth="2" />
-    </svg>
   );
 }
 
@@ -495,16 +523,18 @@ function Unavailable({ error }: { error: Error }) {
               `Check that \`linkmap serve\` is still running, then reload. (${error.message})`,
             ];
   return (
-    <div className="map-empty">
-      <h1>{heading}</h1>
-      <p>{body}</p>
-      {status !== 401 && status !== 0 && (
-        <p>
-          <button type="button" className="button" onClick={() => navigate({ page: 'home' })}>
-            Go to your workspaces
-          </button>
-        </p>
-      )}
-    </div>
+    <Frame>
+      <div className="state">
+        <h1>{heading}</h1>
+        <p>{body}</p>
+        {status !== 401 && status !== 0 && (
+          <p>
+            <button type="button" className="button" onClick={() => navigate({ page: 'home' })}>
+              Go to your workspaces
+            </button>
+          </p>
+        )}
+      </div>
+    </Frame>
   );
 }

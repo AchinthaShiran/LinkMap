@@ -25,6 +25,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import type { FastifyInstance } from 'fastify';
+import { type ClaudeRunner, registerClaudeCode } from './claude-code.js';
 import { type Launch, registerConsoleLogin } from './console-login.js';
 import { type WorkspaceHub, WorkspaceMissing } from './hub.js';
 import { registerLinkCheck } from './link-check.js';
@@ -36,6 +37,10 @@ export interface AssistantOptions {
   createProvider?: (choice: ProviderChoice) => ModelProvider;
   /** Starts `ant auth login`; swappable for tests. */
   launch?: Launch;
+  /** Runs the Claude Code CLI; swappable for tests. */
+  claude?: ClaudeRunner;
+  /** Path of the packaged CLI, when LinkMap runs from it. */
+  cliPath?: () => string | null;
 }
 
 const CHAT_BODY_LIMIT = 16 * 1024 * 1024;
@@ -83,6 +88,9 @@ export async function registerAssistant(
   options: AssistantOptions = {},
 ): Promise<void> {
   const settings = options.settings ?? new SettingsStore(hub.registry.home);
+  const cliPath =
+    options.cliPath ??
+    (() => (/linkmap\.mjs$/.test(process.argv[1] ?? '') ? (process.argv[1] as string) : null));
   const credentials = options.credentials ?? new CredentialStore(hub.registry.home, knownEnvVars);
   // Built per request, so saved values take effect without a restart.
   const makeProvider =
@@ -143,7 +151,7 @@ export async function registerAssistant(
       settings: current,
       providers: list,
       mcpUrl: `http://${host ?? '127.0.0.1'}${API_PREFIX}/mcp`,
-      cliPath: /linkmap\.mjs$/.test(process.argv[1] ?? '') ? (process.argv[1] as string) : null,
+      cliPath: cliPath(),
     };
   };
 
@@ -175,6 +183,7 @@ export async function registerAssistant(
 
   registerLinkCheck(app, hub, settings, makeProvider);
   registerConsoleLogin(app, options.launch);
+  registerClaudeCode(app, cliPath, options.claude);
 
   // ---- chat ----
 

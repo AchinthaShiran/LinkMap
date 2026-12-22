@@ -89,7 +89,7 @@ export function ImpactPanel(props: {
 }
 
 /** A checklist for a pull request description, grouped by repository. */
-function impactMarkdown(
+export function impactMarkdown(
   changed: string,
   groups: { project: Project; items: { node: GraphNode; depth: number; confidence: string }[] }[],
 ): string {

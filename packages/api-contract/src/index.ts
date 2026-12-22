@@ -351,3 +351,13 @@ export type ChatEvent =
  * run by Claude Code) wrote the change.
  */
 export type ChangeEvent = { type: 'ready' } | { type: 'changed'; external: boolean };
+
+/** GET/POST /assistant/claude-code. */
+export interface ClaudeCodeStatus {
+  /** The `claude` command is on PATH. */
+  installed: boolean;
+  /** Claude Code lists LinkMap as an MCP server. */
+  connected: boolean;
+  /** This LinkMap runs from its packaged CLI, so it can register itself. */
+  canConnect: boolean;
+}

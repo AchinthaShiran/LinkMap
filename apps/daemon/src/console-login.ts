@@ -9,7 +9,7 @@ const STARTUP_GRACE_MS = 1500;
 export type Launch = (command: string, args: string[]) => Promise<void>;
 
 /** Finds a command on PATH, including Windows extensions such as .exe and .cmd. */
-function onPath(command: string): string | undefined {
+export function onPath(command: string): string | undefined {
   const exts =
     process.platform === 'win32'
       ? (process.env.PATHEXT ?? '.EXE;.CMD;.BAT').split(';').filter(Boolean)
