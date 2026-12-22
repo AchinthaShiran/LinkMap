@@ -11,7 +11,7 @@ export default defineConfig({
     ],
     testTimeout: 20_000,
     // One React for the app and the testing library.
-    server: { deps: { inline: ['@testing-library/react'] } },
+    server: { deps: { inline: ['@testing-library/react', 'react', 'react-dom'] } },
     setupFiles: ['./vitest.setup.ts'],
   },
 });
