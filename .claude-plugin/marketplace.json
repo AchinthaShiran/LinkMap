@@ -1,0 +1,12 @@
+{
+  "name": "linkmap",
+  "description": "LinkMap for Claude Code",
+  "owner": { "name": "Achintha Bandara" },
+  "plugins": [
+    {
+      "name": "linkmap",
+      "source": "./plugin",
+      "description": "Map how your repositories connect, and let Claude trace, check impact and review links with LinkMap."
+    }
+  ]
+}

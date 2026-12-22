@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { generateToken } from './security.js';
 
@@ -14,6 +14,7 @@ export function readOrCreateMcpKey(home: string): string {
     if (key.length >= 32) return key;
   }
   const key = generateToken();
+  mkdirSync(home, { recursive: true });
   const tmp = `${file}.${process.pid}.tmp`;
   writeFileSync(tmp, key, { mode: 0o600 });
   renameSync(tmp, file);

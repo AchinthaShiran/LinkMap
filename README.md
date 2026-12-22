@@ -173,7 +173,22 @@ LinkMap serves the map to coding agents through the [Model Context Protocol](htt
 
 Replies include small text diagrams and an **Open in LinkMap** link to the same view in the browser. Before an agent edits a file or settles a link, LinkMap asks you in the agent's chat if the client supports it. Otherwise the request waits on the **Approvals** page.
 
-### Recommended: connect to the running server (HTTP)
+### Easiest: install the Claude Code plugin
+
+The plugin connects Claude Code to LinkMap with no config to copy:
+
+```
+/plugin marketplace add <owner>/linkmap
+/plugin install linkmap@linkmap
+```
+
+From a local clone, use `/plugin marketplace add /path/to/linkmap` instead.
+
+- **How it connects:** the plugin runs a small bridge with no dependencies (`plugin/bridge/linkmap-bridge.mjs`). It finds your running LinkMap through `~/.linkmap` and passes Claude Code's calls to it. Claude Code always talks to the current LinkMap, under your settings, and its calls appear in the audit trail under its own name.
+- **If LinkMap is not running:** the bridge starts `linkmap mcp` itself when the command is installed. Otherwise it tells you how to start LinkMap.
+- **What else it adds:** a `linkmap` skill, so Claude reaches for trace and impact before changing code across repositories, and `/linkmap:review-links` to work through the review list.
+
+### Connect any agent to the running server (HTTP)
 
 Start LinkMap first with `linkmap serve`, then copy the config from *AI and agents → MCP*. It looks like this:
 
