@@ -1,13 +1,13 @@
 {
   "name": "linkmap",
   "displayName": "LinkMap",
-  "version": "0.1.0",
-  "description": "See how your repositories connect: search, trace and impact across frontends and backends, and review uncertain links, from the LinkMap running on your machine.",
+  "version": "0.2.0",
+  "description": "See how your repositories connect and keep shared notes agents reuse across sessions: search, trace and impact across frontends and backends, review uncertain links, and recall what earlier sessions learned, from the LinkMap running on your machine.",
   "author": {
     "name": "Achintha Bandara"
   },
   "license": "Apache-2.0",
-  "keywords": ["architecture", "dependencies", "api", "code-map", "mcp"],
+  "keywords": ["architecture", "dependencies", "api", "code-map", "mcp", "memory", "context"],
   "homepage": "https://github.com/AchinthaShiran/LinkMap",
   "repository": "https://github.com/AchinthaShiran/LinkMap"
 }

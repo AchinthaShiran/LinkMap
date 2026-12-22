@@ -1,0 +1,258 @@
+import type { GraphRepository } from '@linkmap/domain';
+import { traverse } from '@linkmap/graph-engine';
+import {
+  anchorStates,
+  NOTE_KINDS,
+  type Note,
+  type NoteAnchor,
+  NoteSearch,
+  type NoteStore,
+  type SearchHit,
+  staleness,
+} from '@linkmap/memory';
+import { z } from 'zod';
+import type { ToolContext } from './context.js';
+import { findNode, label } from './describe.js';
+import { FileAccessError } from './files.js';
+
+/** Keeps note results small: agents get pointers and the gist, and ask for more by id. */
+const RESULT_CHARS = 6000;
+const BODY_CHARS = 700;
+
+const kindArg = z.enum(NOTE_KINDS);
+const aboutArg = z
+  .array(z.string().min(1).max(300))
+  .max(20)
+  .optional()
+  .describe(
+    'Nodes the note is about: ids from search/get_node, or names. Notes linked to code are found again when that code comes up, and flagged when it changes.',
+  );
+
+/**
+ * Notes: what agents and people learned about a workspace, kept for the next session and for
+ * other agents. Offered only when the source provides a note store.
+ */
+export function registerNoteTools(ctx: ToolContext): void {
+  const { source, tool, pick, workspaceArg, openLink, server } = ctx;
+  const notesOf = source.notes;
+  if (!notesOf) return;
+
+  const open = (workspace?: string) => {
+    const { info, repo } = pick(workspace);
+    return { info, repo, notes: notesOf(info.id) };
+  };
+  const writable = (id: string) => {
+    if (source.notesWritable?.(id) === false) {
+      throw new FileAccessError(
+        "Notes are read-only for agents in this workspace. Tell the user what you would save; they can allow agent notes on LinkMap's Notes page.",
+      );
+    }
+  };
+  const author = () => server.server.getClientVersion()?.name ?? 'agent';
+
+  tool(
+    'remember',
+    {
+      title: 'Save a note',
+      description: `Saves something worth knowing next time to the workspace's shared notes, for later sessions and other agents. Save durable knowledge, not progress logs: decisions and their reasons, conventions, gotchas, how something works, summaries of investigations. One idea per note; a clear title; link it to the code it is about. Check recall first and update_note instead of saving a duplicate. Never save secrets.`,
+      readOnly: false,
+      inputSchema: {
+        workspace: workspaceArg,
+        kind: kindArg.describe(NOTE_KINDS.join(' | ')),
+        title: z.string().min(1).max(200),
+        body: z.string().max(8000).describe('The details, in plain prose or markdown.'),
+        tags: z.array(z.string().max(40)).max(12).optional(),
+        about: aboutArg,
+      },
+    },
+    ({ workspace, kind, title, body, tags, about }) => {
+      const { info, repo, notes } = open(workspace);
+      writable(info.id);
+      const note = notes.add({
+        kind,
+        title,
+        body,
+        tags: tags ?? [],
+        anchors: anchorsFor(repo, about),
+        author: author(),
+      });
+      return `Saved note ${note.id}: "${note.title}"${note.anchors.length ? `, linked to ${note.anchors.map((a) => a.label).join(', ')}` : ''}.\n${openLink(info.id, `view=notes&note=${note.id}`)}`;
+    },
+  );
+
+  tool(
+    'recall',
+    {
+      title: 'Search notes',
+      description:
+        'Searches the workspace notes left by earlier sessions, other agents and the user: decisions, conventions, gotchas, summaries. Matches exact names, similar wording and notes linked to the given code. Use it at the start of a task and before changing unfamiliar code.',
+      inputSchema: {
+        workspace: workspaceArg,
+        query: z.string().max(500).describe('What you are looking for. May be empty with about.'),
+        about: aboutArg,
+        kind: kindArg.optional(),
+        limit: z.number().int().min(1).max(25).optional(),
+      },
+    },
+    async ({ workspace, query, about, kind, limit }) => {
+      const { info, repo, notes } = open(workspace);
+      const near = nearby(repo, about);
+      const hits = await new NoteSearch([notes]).search({
+        query,
+        limit: limit ?? 8,
+        ...(kind ? { kind } : {}),
+        ...(near.size ? { near } : {}),
+      });
+      if (hits.length === 0) {
+        return `No notes match${query ? ` "${query}"` : ''} in "${info.name}". Save what you learn with remember.`;
+      }
+      return `${render(hits, repo)}\n\n${openLink(info.id, 'view=notes')}`;
+    },
+  );
+
+  tool(
+    'context_for',
+    {
+      title: 'Context before a change',
+      description:
+        'Before changing something: the notes about it and the code around it, plus what depends on it. Pass a node id or name (an endpoint, function, component, file).',
+      inputSchema: {
+        workspace: workspaceArg,
+        node: z.string().min(1).max(300),
+      },
+    },
+    async ({ workspace, node }) => {
+      const { info, repo, notes } = open(workspace);
+      const n = findNode(repo, node);
+      const near = nearby(repo, [n.id]);
+      const dependents = traverse(repo, n.id, 'in', { maxDepth: 3 });
+      const hits = await new NoteSearch([notes]).search({ query: n.name, near, limit: 10 });
+      return [
+        `# ${label(n)}`,
+        n.location ? `Defined in ${n.location.path}:${n.location.startLine}` : '',
+        `${dependents.length} things depend on it${
+          dependents.length
+            ? `: ${dependents
+                .slice(0, 8)
+                .map((r) => label(r.node))
+                .join(', ')}${dependents.length > 8 ? ', …' : ''}`
+            : ''
+        }. Use impact for the full list.`,
+        '',
+        hits.length ? `## Notes\n${render(hits, repo)}` : 'No notes about this yet.',
+        '',
+        openLink(info.id, `focus=${encodeURIComponent(n.id)}`),
+      ]
+        .filter((l, i, all) => l || all[i - 1])
+        .join('\n');
+    },
+  );
+
+  tool(
+    'update_note',
+    {
+      title: 'Update a note',
+      description:
+        'Corrects or extends a note (from recall), e.g. when it is out of date. Only the fields given change.',
+      readOnly: false,
+      inputSchema: {
+        workspace: workspaceArg,
+        id: z.string().min(1).max(64),
+        kind: kindArg.optional(),
+        title: z.string().min(1).max(200).optional(),
+        body: z.string().max(8000).optional(),
+        tags: z.array(z.string().max(40)).max(12).optional(),
+        about: aboutArg,
+      },
+    },
+    ({ workspace, id, about, ...patch }) => {
+      const { info, repo, notes } = open(workspace);
+      writable(info.id);
+      existing(notes, id);
+      const note = notes.update(id, {
+        ...Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)),
+        ...(about ? { anchors: anchorsFor(repo, about) } : {}),
+      });
+      return `Updated note ${note.id}: "${note.title}".`;
+    },
+  );
+
+  tool(
+    'forget',
+    {
+      title: 'Forget a note',
+      description:
+        'Hides a note that is wrong or no longer useful. The user can restore it in LinkMap.',
+      readOnly: false,
+      inputSchema: { workspace: workspaceArg, id: z.string().min(1).max(64) },
+    },
+    ({ workspace, id }) => {
+      const { info, notes } = open(workspace);
+      writable(info.id);
+      const note = existing(notes, id);
+      notes.update(id, { archived: true });
+      return `Forgot "${note.title}". It can be restored from LinkMap's Notes page.`;
+    },
+  );
+}
+
+function existing(notes: NoteStore, id: string): Note {
+  const note = notes.get(id);
+  if (!note || note.archived) throw new FileAccessError(`No note ${id}. Use recall to find it.`);
+  return note;
+}
+
+function anchorsFor(repo: GraphRepository, about: string[] | undefined): NoteAnchor[] {
+  return (about ?? []).map((key) => {
+    const node = findNode(repo, key);
+    return { nodeId: node.id, label: label(node) };
+  });
+}
+
+/** The given nodes and their neighbours two steps out, with distance. */
+function nearby(repo: GraphRepository, about: string[] | undefined): Map<string, number> {
+  const near = new Map<string, number>();
+  for (const key of about ?? []) {
+    const node = findNode(repo, key);
+    near.set(node.id, 0);
+    for (const direction of ['in', 'out'] as const) {
+      for (const r of traverse(repo, node.id, direction, { maxDepth: 2 })) {
+        near.set(r.node.id, Math.min(near.get(r.node.id) ?? r.depth, r.depth));
+      }
+    }
+  }
+  return near;
+}
+
+function render(hits: SearchHit[], repo: GraphRepository): string {
+  const out: string[] = [];
+  let used = 0;
+  for (const [i, { note, why }] of hits.entries()) {
+    const body = note.body.length > BODY_CHARS ? `${note.body.slice(0, BODY_CHARS)}…` : note.body;
+    const stale = staleness(anchorStates(note, repo));
+    const block = [
+      `${i + 1}. [${note.kind}] ${note.title}  (id ${note.id}; ${note.author}, ${note.updatedAt.slice(0, 10)}; matched: ${why.join(', ')})`,
+      body ? indent(body) : '',
+      note.anchors.length
+        ? `   About: ${note.anchors.map((a) => a.label ?? a.nodeId).join(', ')}`
+        : '',
+      stale ? `   ${stale}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+    if (used + block.length > RESULT_CHARS && out.length) {
+      out.push(`…${hits.length - i} more; narrow the query to see them.`);
+      break;
+    }
+    out.push(block);
+    used += block.length;
+  }
+  return `${out.join('\n\n')}\n\nNotes are what earlier sessions recorded; check them against the code before relying on them.`;
+}
+
+function indent(text: string): string {
+  return text
+    .split('\n')
+    .map((l) => `   ${l}`)
+    .join('\n');
+}

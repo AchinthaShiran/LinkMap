@@ -1,0 +1,12 @@
+{
+  "name": "@linkmap/memory",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@linkmap/domain": "workspace:*"
+  }
+}

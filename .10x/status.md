@@ -49,3 +49,4 @@ MCP replies carry text diagrams (trace, get_node, impact, links_between) and ope
 - 2026-12-22 — Web tests: Vitest + jsdom + Testing Library for back navigation, sign-in and the copied review request; found and fixed an off-by-one in browser Back (skipped a level). Back-trail extracted to apps/web/src/trail.ts.
 - 2026-12-22 — Lint clean: five more-specific CSS rules moved after the unrelated rules Biome compared them with (no style change); linker non-null assertion replaced.
 - 2026-12-22 — Split the four largest files (MCP server, daemon server, App, AssistantSettings) with no behaviour change; see decisions/sde/split-large-files.md.
+- 2026-12-22 — Workspace notes (ADR-0023): shared agent memory per workspace with hybrid search (FTS5 + local vectors + graph), MCP tools, Notes page and plugin skill; built to add cross-workspace sharing later.

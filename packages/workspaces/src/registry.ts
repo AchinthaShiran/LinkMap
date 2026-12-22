@@ -6,6 +6,8 @@ import { SqliteGraphRepository } from '@linkmap/graph-store';
 
 export const WORKSPACE_DIR = '.linkmap';
 export const DB_FILE = 'workspace.db';
+/** Notes live in their own file so rescans and graph rebuilds never touch them. */
+export const NOTES_FILE = 'notes.db';
 
 export interface WorkspaceEntry {
   id: string;
@@ -22,6 +24,10 @@ export function linkmapHome(): string {
 
 export function databasePath(folder: string): string {
   return join(resolve(folder), WORKSPACE_DIR, DB_FILE);
+}
+
+export function notesPath(folder: string): string {
+  return join(resolve(folder), WORKSPACE_DIR, NOTES_FILE);
 }
 
 export function workspaceExists(folder: string): boolean {

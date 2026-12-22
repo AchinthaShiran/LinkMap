@@ -8,6 +8,8 @@ import type {
   FolderListing,
   GraphView,
   NodeDetail,
+  NoteDto,
+  NotesResponse,
   PendingAction,
   ReviewItem,
   WorkspaceResponse,
@@ -28,7 +30,12 @@ describe('daemon', () => {
   let shopId: string;
   const hub = new WorkspaceHub(new WorkspaceRegistry(mkdtempSync(join(tmpdir(), 'linkmap-hub-'))));
 
-  const raw = (method: 'GET' | 'POST' | 'DELETE', url: string, body?: unknown, headers = {}) =>
+  const raw = (
+    method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+    url: string,
+    body?: unknown,
+    headers = {},
+  ) =>
     app.inject({
       method,
       url: `/api/v1${url}`,
@@ -36,8 +43,12 @@ describe('daemon', () => {
       ...(body === undefined ? {} : { payload: body as object }),
     });
   /** Calls a route of the shop workspace; '/workspace' is the workspace itself. */
-  const api = (method: 'GET' | 'POST' | 'DELETE', url: string, body?: unknown, headers = {}) =>
-    raw(method, `/w/${shopId}${url === '/workspace' ? '/' : url}`, body, headers);
+  const api = (
+    method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+    url: string,
+    body?: unknown,
+    headers = {},
+  ) => raw(method, `/w/${shopId}${url === '/workspace' ? '/' : url}`, body, headers);
 
   beforeAll(async () => {
     app = await createServer({ hub, token: TOKEN, allowedHosts: allowHostsFor(4820) });
@@ -255,5 +266,36 @@ describe('daemon', () => {
     expect(repo.decisions().get(call?.id ?? '')?.targetNodeId).toBeNull();
     expect((await api('GET', '/approvals')).json()).toEqual([]);
     expect((await api('POST', '/approvals/decide-1', { approve: true })).statusCode).toBe(404);
+  });
+
+  it('keeps notes per workspace: write, search, forget, restore, and agent write switch', async () => {
+    const created = await api('POST', '/notes', {
+      kind: 'convention',
+      title: 'Prices are integer cents',
+      body: 'Never floats. token=abcdef123456 should not survive.',
+      tags: ['money'],
+    });
+    expect(created.statusCode).toBe(201);
+    const note = created.json<NoteDto>();
+    expect(note).toMatchObject({ author: 'you', archived: false });
+    expect(note.body).not.toContain('abcdef123456');
+
+    const found = (await api('GET', '/notes?q=cents')).json<NotesResponse>();
+    expect(found.notes.map((n) => n.id)).toEqual([note.id]);
+    expect(found.notes[0]?.why).toContain('words');
+    expect(found.agentsMayWrite).toBe(true);
+
+    expect((await api('PUT', `/notes/${note.id}`, { archived: true })).statusCode).toBe(200);
+    expect((await api('GET', '/notes')).json<NotesResponse>().notes).toEqual([]);
+    const archived = (await api('GET', '/notes?archived=1')).json<NotesResponse>();
+    expect(archived.notes.map((n) => n.id)).toEqual([note.id]);
+    await api('PUT', `/notes/${note.id}`, { archived: false });
+
+    expect((await api('PUT', '/notes/nope', { pinned: true })).statusCode).toBe(404);
+    expect((await api('POST', '/notes', { kind: 'nope', title: 'x' })).statusCode).toBe(400);
+
+    await api('PUT', '/notes-settings', { agentsMayWrite: false });
+    expect((await api('GET', '/notes')).json<NotesResponse>().agentsMayWrite).toBe(false);
+    await api('PUT', '/notes-settings', { agentsMayWrite: true });
   });
 });

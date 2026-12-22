@@ -20,6 +20,8 @@ import type {
   LinkCheckEvent,
   LinkCheckStatus,
   NodeDetail,
+  NoteDto,
+  NotesResponse,
   PendingAction,
   Project,
   ReviewItem,
@@ -154,6 +156,17 @@ export function workspaceApi(id: string) {
     resolveApproval: (id: string, approve: boolean) =>
       call<ApprovalResult>('POST', `${w}/approvals/${q(id)}`, { approve }),
     external: () => call<ExternalService[]>('GET', `${w}/external`),
+    notes: (f: { q?: string; kind?: string; archived?: boolean } = {}) =>
+      call<NotesResponse>(
+        'GET',
+        `${w}/notes?q=${q(f.q ?? '')}&${f.kind ? `kind=${q(f.kind)}&` : ''}archived=${f.archived ? 1 : 0}`,
+      ),
+    addNote: (note: Pick<NoteDto, 'kind' | 'title' | 'body' | 'tags'>) =>
+      call<NoteDto>('POST', `${w}/notes`, note),
+    updateNote: (id: string, patch: Partial<NoteDto>) =>
+      call<NoteDto>('PUT', `${w}/notes/${q(id)}`, patch),
+    setNotesSettings: (agentsMayWrite: boolean) =>
+      call<{ agentsMayWrite: boolean }>('PUT', `${w}/notes-settings`, { agentsMayWrite }),
     links: (from: string, to: string) =>
       call<CrossLink[]>('GET', `${w}/links?from=${q(from)}&to=${q(to)}`),
     decide: (referenceId: string, targetNodeId: string | null) =>

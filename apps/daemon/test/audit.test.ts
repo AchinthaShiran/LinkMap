@@ -65,3 +65,11 @@ describe('sign-in throttle', () => {
     expect(t.wait('a')).toBe(0);
   });
 });
+
+describe('redact', () => {
+  it('removes secrets inside text, not only under secret field names', () => {
+    const out = redact({ body: 'deploy with api_key=abcd1234efgh please' }) as { body: string };
+    expect(out.body).not.toContain('abcd1234efgh');
+    expect(out.body).toContain('deploy with');
+  });
+});

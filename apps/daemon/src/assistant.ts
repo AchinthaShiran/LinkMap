@@ -89,6 +89,11 @@ export function hubSource(
     },
     allowEdits: (id) => settings.read().allowEdits.includes(id),
     allowAiCheck: (id) => settings.read().linkCheck.allow.includes(id),
+    notes: (id) => {
+      if (only && id !== only) throw new Error('This chat only covers its own workspace.');
+      return hub.get(id).notes;
+    },
+    notesWritable: (id) => !settings.read().notesReadOnly.includes(id),
     webUrl: (id, query) => webUrlFor(hub.registry.home, id, query),
   };
 }
@@ -245,6 +250,9 @@ export async function registerAssistant(
     settings.write({
       ...body,
       allowEdits: body.allowEdits.filter((id) => known.has(id)),
+      notesReadOnly: (body.notesReadOnly ?? settings.read().notesReadOnly).filter((id) =>
+        known.has(id),
+      ),
       linkCheck,
     });
     return info(req.headers.host);

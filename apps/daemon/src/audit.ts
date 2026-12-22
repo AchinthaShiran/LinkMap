@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { redactSecrets } from '@linkmap/memory';
 
 /** Who did something: the signed-in owner, an agent over MCP, LinkMap's own AI check, or LinkMap. */
 export type AuditActorKind = 'owner' | 'agent' | 'ai' | 'system';
@@ -39,8 +40,10 @@ const MAX_TEXT = 500;
 /** Removes secrets and trims long text so the trail never stores what it should not. */
 export function redact(value: unknown, depth = 0): unknown {
   if (depth > 4) return '…';
-  if (typeof value === 'string')
-    return value.length > MAX_TEXT ? `${value.slice(0, MAX_TEXT)}…` : value;
+  if (typeof value === 'string') {
+    const text = redactSecrets(value);
+    return text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}…` : text;
+  }
   if (Array.isArray(value)) return value.slice(0, 50).map((v) => redact(v, depth + 1));
   if (value && typeof value === 'object') {
     const out: Record<string, unknown> = {};
