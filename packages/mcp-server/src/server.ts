@@ -20,7 +20,7 @@ export function createLinkMapMcpServer(options: ServerOptions): McpServer {
   const { source } = options;
   const editMode = options.editMode ?? 'direct';
   const server = new McpServer(
-    { name: SERVER_NAME, version: options.version ?? '0.1.0' },
+    { name: SERVER_NAME, version: options.version ?? '1.0.0' },
     { instructions: INSTRUCTIONS },
   );
 

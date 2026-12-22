@@ -58,7 +58,7 @@ describe('linkmap CLI', () => {
   });
 
   it('prints its version', async () => {
-    expect((await cli('--version')).out).toBe('0.1.0');
+    expect((await cli('--version')).out).toBe('1.0.0');
   });
 
   it('refuses to init twice', async () => {
