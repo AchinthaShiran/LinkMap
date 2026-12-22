@@ -7,6 +7,8 @@ Thanks for helping. LinkMap maps how repositories connect, and most of its reach
 - **Support a framework or language.** Vue, Angular, Next.js, NestJS, Django, Flask, Spring Boot, ASP.NET Core, Go, Swift, Flutter, GraphQL, gRPC and message queues are all open. Start with the [plugin guide](docs/PLUGINS.md). Issues labelled `plugin wanted` list the ones people have asked for.
 - **Improve matching.** A call LinkMap can't resolve, or links to the wrong endpoint, makes a good issue. A failing fixture that shows it makes a better one.
 - **Add a fixture.** A small sample project in `fixtures/` with the links it should produce. These catch regressions and are a good first pull request.
+- **Add a database adapter.** Maps and memory are stored through two interfaces, `GraphRepository` (`packages/domain/src/ports.ts`) and `NoteStore` (`packages/memory/src/types.ts`). SQLite is the only implementation today; a PostgreSQL adapter is the first one wanted, and it must pass the same tests the SQLite one does.
+- **Help build the hosted version.** Running LinkMap as a shared web service for a team is on the roadmap (Phase 6 in `docs/product_description.md`): multi-tenant workspaces, sign-in through an identity provider, scanning repositories straight from GitHub or GitLab, and remote MCP access. These are large pieces of work, so open an issue to agree on the design before writing code.
 - **Connect more agents.** Setup instructions and checks for MCP clients LinkMap doesn't cover yet.
 - **Fix bugs and improve docs.** Issues labelled `good first issue` are a place to start.
 
