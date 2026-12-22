@@ -99,7 +99,10 @@ function retrofitBasePaths(index: NodeIndex): Map<string, string> {
     found.set(file.projectId, set);
   }
   const bases = new Map<string, string>();
-  for (const [projectId, set] of found) if (set.size === 1) bases.set(projectId, [...set][0]!);
+  for (const [projectId, set] of found) {
+    const [only, ...others] = set;
+    if (only !== undefined && others.length === 0) bases.set(projectId, only);
+  }
   return bases;
 }
 

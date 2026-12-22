@@ -46,3 +46,4 @@ MCP replies carry text diagrams (trace, get_node, impact, links_between) and ope
 - live-map: repositories are watched; incremental rescan on change (ADR-0021). Done.
 - audit-retention: retention (default 90 days), CSV/JSON export; escalating per-source sign-in pauses. Done.
 - mcp-sessions: HTTP MCP sessions; approvals asked in the agent's chat, also via the plugin (ADR-0022). Done.
+- 2026-12-22 — Web tests: Vitest + jsdom + Testing Library for back navigation, sign-in and the copied review request; found and fixed an off-by-one in browser Back (skipped a level). Back-trail extracted to apps/web/src/trail.ts.
