@@ -22,7 +22,8 @@ await build({
   target: 'node22',
   format: 'esm',
   minify: false,
-  sourcemap: 'linked',
+  // No source maps in the package: they doubled its size and are not needed to run it.
+  sourcemap: false,
   legalComments: 'external',
   banner: {
     // Bundled CommonJS dependencies call require(); give them one.
@@ -69,8 +70,8 @@ for (const file of [
 
 const webDist = join(root, 'apps/web/dist');
 execSync('pnpm --filter @linkmap/web build', { cwd: root, stdio: 'inherit' });
-cpSync(webDist, join(out, 'web'), { recursive: true });
-for (const doc of ['README.md', 'LICENSE']) {
+cpSync(webDist, join(out, 'web'), { recursive: true, filter: (src) => !src.endsWith('.map') });
+for (const doc of ['README.md', 'LICENSE', 'NOTICE']) {
   if (existsSync(join(root, doc))) cpSync(join(root, doc), join(out, doc));
 }
 
@@ -78,7 +79,8 @@ writeFileSync(
   join(out, 'package.json'),
   `${JSON.stringify(
     {
-      name: 'linkmap',
+      // 'linkmap' is taken on npm; the command is still `linkmap`.
+      name: '@achinthashiran/linkmap',
       version: rootPkg.version,
       description:
         'See how your repositories connect: frontend calls to backend handlers, with evidence.',
@@ -88,12 +90,12 @@ writeFileSync(
       files: [
         'linkmap.mjs',
         'cli.mjs',
-        'cli.mjs.map',
         'cli.mjs.LEGAL.txt',
         'wasm',
         'web',
         'README.md',
         'LICENSE',
+        'NOTICE',
       ],
       ...(rootPkg.license ? { license: rootPkg.license } : {}),
       ...(rootPkg.homepage ? { homepage: rootPkg.homepage } : {}),
