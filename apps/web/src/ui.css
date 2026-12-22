@@ -3781,3 +3781,252 @@ h3,
   font-family: var(--font-display);
   letter-spacing: -0.01em;
 }
+
+/* ---- Ask: conversations and a roomier header ---- */
+.ask-dock .ask-head {
+  padding: 0.5rem 0.5rem 0.5rem 0.6rem;
+}
+
+.ask-dock .ask-title {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+  padding: 0.35rem 0.5rem;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--muted);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ask-dock .ask-title:hover,
+.ask-dock .ask-title[aria-expanded="true"] {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.ask-dock .ask-title[aria-expanded="true"] > svg:last-child {
+  transform: rotate(180deg);
+}
+
+.ask-title-text {
+  display: grid;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.ask-title-name {
+  overflow: hidden;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ask-dock .ask-log[hidden],
+.ask-dock .composer[hidden] {
+  display: none;
+}
+
+.ask-sessions {
+  grid-row: 2 / 4;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-height: 0;
+  padding: 0.75rem;
+  overflow-y: auto;
+}
+
+.ask-sessions ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ask-sessions li {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding-right: 0.25rem;
+  border-radius: var(--radius-control);
+}
+
+.ask-sessions li:hover {
+  background: var(--surface-2);
+}
+
+.ask-sessions li.on {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.ask-session-open {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 0.1rem;
+  padding: 0.55rem 0.7rem;
+  border: 0;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ask-session-open .muted {
+  font-size: var(--t-small);
+}
+
+.ask-session-title {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ask-session-actions {
+  display: flex;
+  opacity: 0;
+}
+
+.ask-sessions li:hover .ask-session-actions,
+.ask-sessions li:focus-within .ask-session-actions {
+  opacity: 1;
+}
+
+.ask-session-confirm {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.ask-session-rename {
+  flex: 1;
+  padding: 0.3rem;
+}
+
+.ask-session-rename input,
+.ask-sessions-filter {
+  width: 100%;
+  max-width: none;
+}
+
+.ask-sessions-empty {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  color: var(--muted);
+}
+
+/* The question: a quiet bubble on the right, the answer as plain text below. */
+.ask-dock .turn.user {
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.composer-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.composer-foot .model-pick select,
+.composer-foot .model-pick.single {
+  max-width: 17rem;
+  padding: 0.2rem 0.45rem;
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+}
+
+.composer-foot .model-pick select:hover {
+  border-color: var(--border);
+  color: var(--text);
+}
+
+/* Only lines between repositories can be clicked. The others ignore the pointer, so the cursor
+   stays the map's grab hand instead of flickering as it crosses them. */
+.react-flow__edge:not(.between) {
+  pointer-events: none;
+}
+
+/* ---- map key: a small card in the bottom-right, folds to a button ---- */
+.legend {
+  right: 8rem;
+  bottom: 1rem;
+  display: grid;
+  gap: 0.5rem;
+  width: 17rem;
+  padding: 0.7rem 0.6rem 0.7rem 0.8rem;
+  border-radius: var(--radius-box);
+  font-size: var(--t-small);
+}
+
+.legend header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.legend h2 {
+  font-size: var(--t-small);
+  font-weight: 700;
+  color: var(--text);
+}
+
+.legend ul {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.legend li {
+  display: grid;
+  grid-template-columns: 30px 1fr;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.legend li > span {
+  display: grid;
+  line-height: 1.3;
+}
+
+.legend strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.legend li .muted {
+  font-size: 0.72rem;
+}
+
+.legend > p {
+  margin: 0;
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.72rem;
+}
+
+.legend.legend-chip {
+  width: auto;
+  padding: 0.4rem 0.8rem;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--t-small);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.legend.legend-chip:hover {
+  border-color: var(--accent);
+}

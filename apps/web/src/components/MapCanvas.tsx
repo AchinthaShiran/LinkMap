@@ -102,7 +102,7 @@ const edgeTypes = { floating: Floating, routed: Routed };
  * Outside services belong to no repository, so they get neutral colours by kind: grey for web
  * services, slate green for data stores, and ochre for APIs whose code is not in the workspace.
  */
-const SERVICE_COLOUR = '#8b93a7';
+export const SERVICE_COLOUR = '#8b93a7';
 const DATA_COLOUR = '#6f9488';
 const UNKNOWN_COLOUR = '#b48a46';
 const DATA_STORES = new Set(['database', 'cache', 'queue', 'search', 'storage']);
@@ -436,6 +436,7 @@ export function MapCanvas({
           type: 'floating',
           style: { opacity: dimmed ? 0.12 : 1 },
           focusable: between,
+          ...(between ? { className: 'between' } : {}),
           interactionWidth: between ? 28 : 12,
           data: {
             label: outside ? 'USES' : relLabel(e.kind, count),

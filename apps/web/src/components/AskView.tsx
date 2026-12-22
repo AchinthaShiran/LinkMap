@@ -7,6 +7,7 @@ import type {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { api, useWorkspace } from '../api';
+import { loadSessions, type StoredSession, saveSessions, titleFrom, when } from '../ask-sessions';
 import { navigate } from '../router';
 import { Icon } from './Icon';
 import { Markdown } from './Markdown';
@@ -31,6 +32,10 @@ type Turn =
   | { role: 'user'; text: string }
   | { role: 'assistant'; items: Item[]; error?: string; streaming: boolean };
 
+type Session = StoredSession<Turn, ChatMessage>;
+
+const newId = () => `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
 const STARTERS = [
   'Which backend endpoints does each app call?',
   'What would break if I changed the orders endpoint?',
@@ -46,8 +51,59 @@ export function AskView(props: { open: boolean; onClose(): void; workspaceName: 
   const info = useQuery({ queryKey: ['assistant'], queryFn: api.assistant });
   const [turns, setTurns] = useState<Turn[]>([]);
   const [history, setHistory] = useState<ChatMessage[]>([]);
+  const [sessions, setSessions] = useState<Session[]>(() => loadSessions(ws.id));
+  const [current, setCurrent] = useState<string>(newId);
+  const [showList, setShowList] = useState(false);
+  const title = sessions.find((x) => x.id === current)?.title ?? 'New conversation';
+
+  // A different workspace has its own conversations.
+  useEffect(() => {
+    setSessions(loadSessions(ws.id));
+    setTurns([]);
+    setHistory([]);
+    setCurrent(newId());
+    setShowList(false);
+  }, [ws.id]);
   const [draft, setDraft] = useState('');
   const [running, setRunning] = useState<AbortController | null>(null);
+
+  // Keep the conversation once an answer finishes, so it can be reopened later.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: save when an answer completes
+  useEffect(() => {
+    if (running || turns.length === 0) return;
+    const first = turns.find((t) => t.role === 'user');
+    setSessions((all) => {
+      const old = all.find((x) => x.id === current);
+      const session: Session = {
+        id: current,
+        title: old?.title ?? titleFrom(first?.role === 'user' ? first.text : 'Conversation'),
+        updated: Date.now(),
+        turns,
+        history,
+      };
+      const next = [session, ...all.filter((x) => x.id !== current)];
+      saveSessions(ws.id, next);
+      return next;
+    });
+  }, [running, history]);
+
+  const startNew = () => {
+    setTurns([]);
+    setHistory([]);
+    setCurrent(newId());
+    setShowList(false);
+    inputRef.current?.focus();
+  };
+  const open = (session: Session) => {
+    setTurns(session.turns.map((t) => (t.role === 'assistant' ? { ...t, streaming: false } : t)));
+    setHistory(session.history);
+    setCurrent(session.id);
+    setShowList(false);
+  };
+  const change = (next: Session[]) => {
+    setSessions(next);
+    saveSessions(ws.id, next);
+  };
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
@@ -213,22 +269,28 @@ export function AskView(props: { open: boolean; onClose(): void; workspaceName: 
       aria-label={`Ask about ${props.workspaceName}`}
     >
       <header className="ask-head">
-        <div className="ask-title">
-          <h1>Ask</h1>
-          <span className="muted">{props.workspaceName}</span>
-        </div>
-        <ModelPicker />
+        <button
+          type="button"
+          className="ask-title"
+          aria-expanded={showList}
+          aria-controls="ask-sessions"
+          title="Conversations"
+          onClick={() => setShowList((v) => !v)}
+        >
+          <Icon name="history" size={16} />
+          <span className="ask-title-text">
+            <span className="ask-title-name">{showList ? 'Conversations' : title}</span>
+            <span className="muted">Ask · {props.workspaceName}</span>
+          </span>
+          <Icon name="chevron" size={14} />
+        </button>
         <button
           type="button"
           className="icon-nav"
           aria-label="New conversation"
           title="New conversation"
-          disabled={running !== null || turns.length === 0}
-          onClick={() => {
-            setTurns([]);
-            setHistory([]);
-            inputRef.current?.focus();
-          }}
+          disabled={running !== null || (turns.length === 0 && !showList)}
+          onClick={startNew}
         >
           <Icon name="plus" size={17} />
         </button>
@@ -252,7 +314,28 @@ export function AskView(props: { open: boolean; onClose(): void; workspaceName: 
         </button>
       </header>
 
-      <div className="ask-log" aria-live="polite">
+      {showList && (
+        <SessionList
+          sessions={sessions}
+          current={current}
+          busy={running !== null}
+          onOpen={open}
+          onNew={startNew}
+          onRename={(id, name) =>
+            change(sessions.map((x) => (x.id === id ? { ...x, title: name } : x)))
+          }
+          onDelete={(id) => {
+            change(sessions.filter((x) => x.id !== id));
+            if (id === current) {
+              setTurns([]);
+              setHistory([]);
+              setCurrent(newId());
+            }
+          }}
+        />
+      )}
+
+      <div className="ask-log" aria-live="polite" hidden={showList}>
         {provider && !provider.ready && (
           <div className="ask-setup">
             <p>
@@ -318,6 +401,7 @@ export function AskView(props: { open: boolean; onClose(): void; workspaceName: 
 
       <form
         className="composer"
+        hidden={showList}
         onSubmit={(e) => {
           e.preventDefault();
           void send(draft);
@@ -361,7 +445,10 @@ export function AskView(props: { open: boolean; onClose(): void; workspaceName: 
             </button>
           )}
         </div>
-        <p className="composer-hint">Enter to send, Shift+Enter for a new line</p>
+        <div className="composer-foot">
+          <ModelPicker />
+          <p className="composer-hint">Enter to send, Shift+Enter for a new line</p>
+        </div>
       </form>
     </aside>
   );
@@ -411,6 +498,140 @@ function ModelPicker() {
         ))}
       </select>
     </label>
+  );
+}
+
+/** This workspace's saved conversations: open, rename or delete one. */
+function SessionList(props: {
+  sessions: Session[];
+  current: string;
+  busy: boolean;
+  onOpen(session: Session): void;
+  onNew(): void;
+  onRename(id: string, title: string): void;
+  onDelete(id: string): void;
+}) {
+  const [filter, setFilter] = useState('');
+  const [editing, setEditing] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<string | null>(null);
+  const shown = props.sessions.filter((x) =>
+    x.title.toLowerCase().includes(filter.trim().toLowerCase()),
+  );
+  return (
+    <section id="ask-sessions" className="ask-sessions" aria-label="Conversations">
+      {props.sessions.length > 5 && (
+        <input
+          type="search"
+          className="ask-sessions-filter"
+          aria-label="Find a conversation"
+          placeholder="Find a conversation"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+        />
+      )}
+      {props.sessions.length === 0 ? (
+        <div className="ask-sessions-empty">
+          <p>No saved conversations yet. Each one is kept here once it gets an answer.</p>
+          <button type="button" className="button small" onClick={props.onNew}>
+            Start a conversation
+          </button>
+        </div>
+      ) : (
+        <ul>
+          {shown.map((x) => (
+            <li key={x.id} className={x.id === props.current ? 'on' : ''}>
+              {editing === x.id ? (
+                <form
+                  className="ask-session-rename"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const value = new FormData(e.currentTarget).get('title');
+                    const name = typeof value === 'string' ? value.trim() : '';
+                    if (name) props.onRename(x.id, name.slice(0, 120));
+                    setEditing(null);
+                  }}
+                >
+                  <input
+                    name="title"
+                    aria-label="Conversation name"
+                    defaultValue={x.title}
+                    // biome-ignore lint/a11y/noAutofocus: the user just asked to rename it
+                    autoFocus
+                    onBlur={(e) => e.currentTarget.form?.requestSubmit()}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') {
+                        e.stopPropagation();
+                        setEditing(null);
+                      }
+                    }}
+                  />
+                </form>
+              ) : (
+                <button
+                  type="button"
+                  className="ask-session-open"
+                  disabled={props.busy}
+                  aria-current={x.id === props.current}
+                  onClick={() => props.onOpen(x)}
+                >
+                  <span className="ask-session-title">{x.title}</span>
+                  <span className="muted">
+                    {when(x.updated)} · {x.turns.filter((t) => t.role === 'user').length}{' '}
+                    {x.turns.filter((t) => t.role === 'user').length === 1
+                      ? 'question'
+                      : 'questions'}
+                  </span>
+                </button>
+              )}
+              {confirm === x.id ? (
+                <span className="ask-session-confirm">
+                  <button
+                    type="button"
+                    className="button small danger"
+                    onClick={() => {
+                      props.onDelete(x.id);
+                      setConfirm(null);
+                    }}
+                  >
+                    Delete
+                  </button>
+                  <button
+                    type="button"
+                    className="button small quiet"
+                    onClick={() => setConfirm(null)}
+                  >
+                    Keep
+                  </button>
+                </span>
+              ) : (
+                <span className="ask-session-actions">
+                  <button
+                    type="button"
+                    className="icon-nav"
+                    aria-label={`Rename ${x.title}`}
+                    title="Rename"
+                    onClick={() => setEditing(x.id)}
+                  >
+                    <Icon name="pencil" size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-nav"
+                    aria-label={`Delete ${x.title}`}
+                    title="Delete"
+                    disabled={props.busy && x.id === props.current}
+                    onClick={() => setConfirm(x.id)}
+                  >
+                    <Icon name="trash" size={14} />
+                  </button>
+                </span>
+              )}
+            </li>
+          ))}
+          {shown.length === 0 && <li className="muted">No conversation matches.</li>}
+        </ul>
+      )}
+    </section>
   );
 }
 
