@@ -125,6 +125,17 @@ export interface WorkspaceResponse {
   projects: Project[];
   stats: GraphStats;
   scanning: boolean;
+  /** Whether LinkMap is watching the repositories and rescanning on change. */
+  live: LiveStatus;
+}
+
+export interface LiveStatus {
+  watching: boolean;
+  /** Repository folders being watched. */
+  repositories: number;
+  /** When the last automatic scan finished. */
+  lastScanAt: string | null;
+  lastError: string | null;
 }
 
 export interface ScanResponse {

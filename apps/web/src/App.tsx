@@ -1,6 +1,7 @@
 import type {
   GraphNode,
   GraphView,
+  LiveStatus,
   Project,
   ScanResponse,
   TraceResponse,
@@ -399,6 +400,7 @@ function WorkspacePage() {
             result={showGuide ? null : lastScan}
             error={showGuide ? null : scan.error}
             lastIndexedAt={data.stats.lastIndexedAt}
+            live={data.live}
             toCheck={toCheck}
             onDismiss={() => setLastScan(null)}
           />
@@ -565,6 +567,7 @@ function ScanStatus(props: {
   error: Error | null;
   lastIndexedAt: string | undefined;
   toCheck: number;
+  live?: LiveStatus;
   onDismiss(): void;
 }) {
   let text: React.ReactNode;
@@ -590,8 +593,22 @@ function ScanStatus(props: {
   } else {
     text = props.lastIndexedAt ? `Scanned ${timeAgo(props.lastIndexedAt)}` : 'Not scanned yet';
   }
+  const live = props.live;
   return (
     <span className="scan-status muted" aria-live="polite">
+      {live?.watching && !props.running && (
+        <span
+          className={`live-badge${live.lastError ? ' failed' : ''}`}
+          title={
+            live.lastError
+              ? `The last automatic update failed: ${live.lastError}`
+              : `Watching ${plural(live.repositories, 'repository', 'repositories')}. The map updates a moment after you save a file.`
+          }
+        >
+          <span className="live-dot" aria-hidden="true" />
+          {live.lastError ? 'Live, update failed' : 'Live'}
+        </span>
+      )}
       {text}
     </span>
   );

@@ -4,7 +4,7 @@ import type { PackageJson, ProjectDetector } from '@linkmap/plugin-sdk';
 import ignore, { type Ignore } from 'ignore';
 
 /** Folders never worth indexing, whatever .gitignore says. */
-const ALWAYS_SKIPPED = [
+export const ALWAYS_SKIPPED = [
   'node_modules',
   '.git',
   'dist',

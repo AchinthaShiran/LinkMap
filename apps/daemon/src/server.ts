@@ -59,7 +59,9 @@ import {
   WorkspaceMissing,
   WorkspaceNotFound,
 } from './hub.js';
+import { scanWorkspace } from './scan.js';
 import { callerOf, createGuard } from './security.js';
+import { LiveWatcher } from './watch.js';
 
 export interface DaemonOptions {
   hub: WorkspaceHub;
@@ -70,6 +72,8 @@ export interface DaemonOptions {
   account?: AccountStore;
   /** The audit trail; defaults to the one in the LinkMap home. */
   audit?: AuditLog;
+  /** Watch repositories and rescan on change, so maps stay current. Off by default (tests). */
+  watch?: boolean;
   /** Built web UI to serve at /. Optional so the API can run alone (tests, dev). */
   webRoot?: string;
   /** Hosts accepted in the Host header, e.g. "127.0.0.1:4820". Set after listen. */
@@ -89,6 +93,11 @@ export async function createServer(options: DaemonOptions): Promise<FastifyInsta
   const account = options.account ?? new AccountStore(hub.registry.home);
   const audit = options.audit ?? new AuditLog(hub.registry.home);
   if (!options.audit) app.addHook('onClose', async () => audit.close());
+  const live = new LiveWatcher(hub, { audit, log: (m) => app.log.warn(m) });
+  if (options.watch) {
+    live.start();
+    app.addHook('onClose', async () => live.stop());
+  }
 
   app.addHook(
     'onRequest',
@@ -191,6 +200,7 @@ export async function createServer(options: DaemonOptions): Promise<FastifyInsta
           projects: repo.listProjects(),
           stats: repo.stats(),
           scanning: scanning !== undefined,
+          live: live.statusOf(entry.id),
         };
       });
 
@@ -199,6 +209,7 @@ export async function createServer(options: DaemonOptions): Promise<FastifyInsta
         const path = resolve(body.path);
         if (!existsSync(path)) throw new NotFound(`No such folder: ${path}`);
         const project = await ws(req).indexer.addProject(path);
+        if (options.watch) live.refresh();
         return reply.code(201).send(project);
       });
 
@@ -206,6 +217,7 @@ export async function createServer(options: DaemonOptions): Promise<FastifyInsta
         const { repo } = ws(req);
         if (!repo.getProject(req.params.id)) throw new NotFound('No such project');
         repo.removeProject(req.params.id);
+        if (options.watch) live.refresh();
         linkWorkspace(repo);
         return reply.code(204).send();
       });
@@ -219,18 +231,7 @@ export async function createServer(options: DaemonOptions): Promise<FastifyInsta
       scoped.post('/scan', async (req): Promise<ScanResponse> => {
         const handle = ws(req);
         if (handle.scanning) throw new Conflict('A scan is already running.');
-        const run = (async () => {
-          const started = Date.now();
-          const summary = await handle.indexer.indexAll();
-          linkWorkspace(handle.repo);
-          return { ...summary, durationMs: Date.now() - started };
-        })();
-        handle.scanning = run;
-        try {
-          return await run;
-        } finally {
-          handle.scanning = undefined;
-        }
+        return scanWorkspace(handle);
       });
 
       scoped.get('/search', async (req) => {
