@@ -1,7 +1,7 @@
 # Status
 
-**Feature:** ai-link-check (merged 2026-12-22); before it assistant-mcp, jvm-http, android-retrofit, workspaces-ux
-**Phase:** Delivery Complete — ai-link-check
+**Feature:** claude-code-sync (merged 2026-12-22); before it console-sign-in, ai-link-check, assistant-mcp
+**Phase:** Delivery Complete — claude-code-sync
 
 workspaces-ux: tasks 1-8 done. Tests: 127 passing. Packaged CLI smoke test passing.
 Golden benchmarks: shop 6/6, chat 6/6, android 10/10, 0 extra. SkillUp acceptance: 15/15 detected.
@@ -12,3 +12,5 @@ Environment: C: full; Claude config on D:\.claude (active); pnpm store on D:.
 assistant-mcp: MCP server (stdio, HTTP), Ask chat, settings with saved keys, providers Claude API, Vertex, Gemini (Vertex), Ollama; HTTP methods from arguments. Tests: 155 passing. Smoke passing.
 
 ai-link-check: on-demand AI checks of uncertain links with per-run and monthly token budgets, Claude Code review over MCP, Console sign-in. Tests: 162 passing. Smoke passing.
+
+claude-code-sync: live page updates from any process, review_links MCP command. Tests: 167 passing. Smoke passing.

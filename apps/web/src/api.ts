@@ -2,6 +2,7 @@ import type {
   ApiError,
   AssistantInfo,
   AssistantSettings,
+  ChangeEvent,
   ChatEvent,
   ChatMessage,
   CrossLink,
@@ -121,6 +122,9 @@ export function workspaceApi(id: string) {
     aiCheckStatus: () => call<LinkCheckStatus>('GET', `${w}/ai-check`),
     aiCheck: (onEvent: (event: LinkCheckEvent) => void, signal: AbortSignal) =>
       streamEvents(`${w}/ai-check`, undefined, onEvent, signal),
+    /** Resolves when the stream ends; the caller reconnects. */
+    changes: (onEvent: (event: ChangeEvent) => void, signal: AbortSignal) =>
+      streamEvents(`${w}/changes`, undefined, onEvent, signal, 'GET'),
   };
 }
 
@@ -130,10 +134,11 @@ async function streamEvents<E>(
   body: unknown,
   onEvent: (event: E) => void,
   signal: AbortSignal,
+  method: 'GET' | 'POST' = 'POST',
 ): Promise<void> {
   const token = sessionStorage.getItem(TOKEN_KEY) ?? '';
   const response = await fetch(PREFIX + path, {
-    method: 'POST',
+    method,
     headers: {
       authorization: `Bearer ${token}`,
       ...(body === undefined ? {} : { 'content-type': 'application/json' }),

@@ -6,3 +6,4 @@ Features: [phase1-explorer](phase1-explorer.md)
 - [android-retrofit](android-retrofit.md) — Kotlin + Retrofit, links panel
 - assistant-mcp: [assistant-mcp.md](assistant-mcp.md)
 - [ai-link-check](ai-link-check.md) — 162 tests pass; budgets, invented ids, human override covered
+- [claude-code-sync](claude-code-sync.md) — 167 tests; cross-process change, prompt content and permission paths covered

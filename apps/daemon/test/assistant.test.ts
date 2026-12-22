@@ -15,7 +15,8 @@ import {
   type ModelTurn,
   SettingsStore,
 } from '@linkmap/assistant';
-import { WorkspaceRegistry } from '@linkmap/workspaces';
+import { SqliteGraphRepository } from '@linkmap/graph-store';
+import { databasePath, WorkspaceRegistry } from '@linkmap/workspaces';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import type { FastifyInstance } from 'fastify';
@@ -293,6 +294,34 @@ describe('assistant routes', () => {
     expect(missing.status).toBe(404);
     expect(((await missing.json()) as { error: string }).error).toBe('ant_missing');
     antInstalled = true;
+  });
+
+  it('streams a change written by another process, such as linkmap mcp', async () => {
+    const abort = new AbortController();
+    const res = await fetch(`${url}/api/v1/w/${wsId}/changes`, {
+      headers: { authorization: `Bearer ${TOKEN}` },
+      signal: abort.signal,
+    });
+    expect(res.headers.get('content-type')).toContain('text/event-stream');
+    const reader = (res.body as ReadableStream<Uint8Array>).getReader();
+    const decoder = new TextDecoder();
+    let text = '';
+    const until = async (needle: string) => {
+      while (!text.includes(needle)) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        text += decoder.decode(value);
+      }
+    };
+    await until('"ready"');
+    const entry = hub.registry.get(wsId);
+    if (!entry) throw new Error('workspace missing');
+    const other = new SqliteGraphRepository(databasePath(entry.path));
+    other.addAiUsage({ month: '2026-12', inputTokens: 1, outputTokens: 1, calls: 1 });
+    other.close();
+    await until('"changed"');
+    expect(text).toContain('{"type":"changed","external":true}');
+    abort.abort();
   });
 
   it('explains a provider that is not set up', async () => {

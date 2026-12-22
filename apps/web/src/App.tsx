@@ -27,6 +27,7 @@ import { ReviewPanel } from './components/ReviewPanel';
 import { SearchBox } from './components/SearchBox';
 import { StationPanel } from './components/StationPanel';
 import { KIND_LABEL, lineColour, plural, timeAgo, title } from './format';
+import { useLiveChanges } from './live';
 import { navigate, useLocation } from './router';
 
 type Panel =
@@ -84,6 +85,8 @@ function WorkspacePage() {
   const [route, setRoute] = useState<Route | null>(null);
   const [lastScan, setLastScan] = useState<ScanResponse | null>(null);
 
+  const liveKey = useMemo(() => ws.key(), [ws]);
+  const liveNote = useLiveChanges(ws.api, liveKey);
   const workspace = useQuery({ queryKey: ws.key('workspace'), queryFn: ws.api.workspace });
   const graph = useQuery({
     queryKey: ws.key('graph', focus?.id ?? 'system'),
@@ -152,6 +155,9 @@ function WorkspacePage() {
       <Topbar current={data.name}>
         <SearchBox onSelect={select} />
         <span className="spacer" />
+        <span className="live-note" role="status" aria-live="polite">
+          {liveNote}
+        </span>
         <ScanStatus
           running={scan.isPending}
           result={lastScan}

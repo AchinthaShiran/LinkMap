@@ -93,6 +93,11 @@ export interface GraphRepository {
   setHostIgnored(host: string, ignored: boolean): void;
 
   stats(): GraphStats;
+  /**
+   * Changes whenever the stored data changes, from this connection or another process
+   * (for example `linkmap mcp` started by an agent). Compare values; the number has no meaning.
+   */
+  changeMark(): string;
   close(): void;
 }
 

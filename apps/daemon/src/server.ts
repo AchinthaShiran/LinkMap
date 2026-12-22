@@ -39,6 +39,7 @@ import { DETECTORS } from '@linkmap/workspaces';
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import { ZodError, type z } from 'zod';
 import { type AssistantOptions, registerAssistant } from './assistant.js';
+import { registerChanges } from './changes.js';
 import {
   type WorkspaceHandle,
   type WorkspaceHub,
@@ -282,6 +283,7 @@ export async function createServer(options: DaemonOptions): Promise<FastifyInsta
   );
 
   await registerAssistant(app, hub, options.assistant);
+  registerChanges(app, hub);
 
   // ---- web UI ----
 
