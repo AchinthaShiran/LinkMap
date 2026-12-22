@@ -7,7 +7,7 @@ import type {
 } from '@linkmap/api-contract';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ReactFlowProvider } from '@xyflow/react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ApiFailure,
   useWorkspace,
@@ -46,6 +46,27 @@ type Panel =
   | { type: 'project'; projectId: string }
   | { type: 'links'; from: string; to: string }
   | null;
+
+/** One stop in the workspace history, for the Back button. */
+interface Place {
+  view: View;
+  focus: GraphNode | null;
+  panel: Panel;
+  route: Route | null;
+}
+
+const VIEW_NAME: Record<View, string> = {
+  map: 'the map',
+  review: 'Review',
+  approvals: 'Approvals',
+  services: 'Outside services',
+  trace: 'Trace',
+  ask: 'Ask',
+};
+
+function placeKey(p: Place): string {
+  return [p.view, p.focus?.id, JSON.stringify(p.panel), p.route?.to.id].join('|');
+}
 
 interface Route {
   from: GraphNode;
@@ -157,6 +178,36 @@ function WorkspacePage() {
       .finally(() => setExpanding(null));
   };
   const [filter, setFilter] = useState<MapFilter>({ kinds: null, uncertainOnly: false });
+  // Back: each drill-down pushes where you were; the browser's back button pops it too.
+  const trail = useRef<Place[]>([]);
+  const [, setTrailSize] = useState(0);
+  const here: Place = { view, focus, panel, route };
+  const remember = () => {
+    const last = trail.current.at(-1);
+    if (last && placeKey(last) === placeKey(here)) return;
+    trail.current = [...trail.current.slice(-49), here];
+    setTrailSize(trail.current.length);
+    window.history.pushState({ linkmapPlace: trail.current.length }, '');
+  };
+  useEffect(() => {
+    const onPop = (e: PopStateEvent) => {
+      if (!e.isTrusted) return;
+      const depth = typeof e.state?.linkmapPlace === 'number' ? e.state.linkmapPlace - 1 : 0;
+      if (trail.current.length <= depth) return;
+      const to = trail.current[depth];
+      trail.current = trail.current.slice(0, depth);
+      setTrailSize(depth);
+      if (!to) return;
+      setView(to.view);
+      setFocus(to.focus);
+      setPanel(to.panel);
+      setRoute(to.route);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+  const previous = trail.current.at(-1);
+
   const [menu, setMenu] = useState(false);
   const openMenu = useCallback(() => setMenu(true), []);
   useCommandShortcut(openMenu);
@@ -196,6 +247,7 @@ function WorkspacePage() {
   });
 
   const select = (node: GraphNode) => {
+    remember();
     setView('map');
     setRoute(null);
     if (node.kind === 'project') {
@@ -213,6 +265,7 @@ function WorkspacePage() {
   const traceTo = async (to: GraphNode) => {
     if (!traceFrom) return;
     const result = await ws.api.trace(traceFrom.id, to.id);
+    remember();
     setRoute({ from: traceFrom, to, result });
     setTraceFrom(null);
     setPanel({ type: 'detail', nodeId: to.id });
@@ -259,6 +312,7 @@ function WorkspacePage() {
       : 'All repositories';
 
   const go = (next: View) => {
+    if (next !== view) remember();
     setView(next);
     if (next !== 'map') setPanel(null);
   };
@@ -298,6 +352,7 @@ function WorkspacePage() {
           onView: go,
           selectedProjectId: panel?.type === 'project' ? panel.projectId : null,
           onSelectProject: (projectId) => {
+            remember();
             setView('map');
             setPanel({ type: 'project', projectId });
           },
@@ -307,6 +362,17 @@ function WorkspacePage() {
 
       <div className="workarea">
         <header className="toolbar">
+          {previous && (
+            <button
+              type="button"
+              className="button quiet back-button"
+              onClick={() => window.history.back()}
+              title="Go back (Alt+←)"
+            >
+              <Icon name="back" size={14} />
+              Back to {describePlace(previous)}
+            </button>
+          )}
           <CommandTrigger onOpen={openMenu} />
           <span className="spacer" />
           {liveNote && (
@@ -375,6 +441,7 @@ function WorkspacePage() {
                 filter={filter}
                 onFilter={setFilter}
                 onShowAll={() => {
+                  remember();
                   setFocus(null);
                   setRoute(null);
                 }}
@@ -420,7 +487,10 @@ function WorkspacePage() {
                     onSelect={(n) =>
                       traceFrom && n.kind !== 'project' ? void traceTo(n) : select(n)
                     }
-                    onSelectLink={(from, to) => setPanel({ type: 'links', from, to })}
+                    onSelectLink={(from, to) => {
+                      remember();
+                      setPanel({ type: 'links', from, to });
+                    }}
                   />
                 </ReactFlowProvider>
               )}
@@ -622,4 +692,11 @@ function Unavailable({ error }: { error: Error }) {
       </div>
     </Frame>
   );
+}
+
+function describePlace(p: Place): string {
+  if (p.route) return 'the route';
+  if (p.view !== 'map') return VIEW_NAME[p.view];
+  if (p.focus) return title(p.focus);
+  return 'all repositories';
 }

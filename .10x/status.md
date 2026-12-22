@@ -33,3 +33,4 @@ Graph layout drags through a live d3 simulation (LiveGraph): neighbours follow, 
 MCP replies carry text diagrams (trace, get_node, impact, links_between) and open-in-LinkMap links (daemon.json, owner-only). edit_file/create_file/decide_link ask in the client via MCP elicitation; declined stops, unanswered or unsupported waits in the new Approvals view. ADR-0017. 176 tests, typecheck, smoke pass; end-to-end checked with a stdio MCP client against a demo home.
 - pick-unmatched: agents can pick endpoints for calls with no candidates (MCP). Done.
 - agent-likely: MCP uncertain_links also offers Likely (one-match, unconfirmed) links for the agent to check. Done.
+- back-nav: Back button + browser back return to the previous map/view/panel. Done.
