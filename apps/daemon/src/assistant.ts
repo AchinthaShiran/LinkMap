@@ -93,7 +93,7 @@ export function hubSource(
       if (only && id !== only) throw new Error('This chat only covers its own workspace.');
       return hub.get(id).notes;
     },
-    notesWritable: (id) => !settings.read().notesReadOnly.includes(id),
+    memoryWritable: (id) => !settings.read().memoryReadOnly.includes(id),
     webUrl: (id, query) => webUrlFor(hub.registry.home, id, query),
   };
 }
@@ -250,9 +250,10 @@ export async function registerAssistant(
     settings.write({
       ...body,
       allowEdits: body.allowEdits.filter((id) => known.has(id)),
-      notesReadOnly: (body.notesReadOnly ?? settings.read().notesReadOnly).filter((id) =>
+      memoryReadOnly: (body.memoryReadOnly ?? settings.read().memoryReadOnly).filter((id) =>
         known.has(id),
       ),
+      memoryQuiet: (body.memoryQuiet ?? settings.read().memoryQuiet).filter((id) => known.has(id)),
       linkCheck,
     });
     return info(req.headers.host);

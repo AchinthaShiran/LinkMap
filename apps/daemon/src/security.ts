@@ -11,7 +11,7 @@ export function generateToken(): string {
  * - Host must be the loopback address we listen on (blocks DNS rebinding).
  * - Origin, when sent, must be that same address (blocks other websites).
  * - API calls need one of: the owner's sign-in cookie (plus the x-linkmap header on changes),
- *   the lasting MCP key (MCP endpoint only), or the internal bearer token (tests, tools).
+ *   the lasting MCP key (the MCP endpoint and the read-only hook routes only), or the internal bearer token (tests, tools).
  * - The sign-in routes under /auth are open, and check what they need themselves.
  */
 export function createGuard(options: {
@@ -48,7 +48,11 @@ export function createGuard(options: {
       setCaller(request, { kind: 'owner', name: 'owner' });
       return;
     }
-    if (mcpKey && (path === mcpPath || path === `${mcpPath}/`) && same(given, mcpKey)) {
+    const forAgents =
+      path === mcpPath ||
+      path === `${mcpPath}/` ||
+      (request.method === 'GET' && path.startsWith(`${API_PREFIX}/hooks/`));
+    if (mcpKey && forAgents && same(given, mcpKey)) {
       setCaller(request, { kind: 'agent', name: 'agent' });
       return;
     }

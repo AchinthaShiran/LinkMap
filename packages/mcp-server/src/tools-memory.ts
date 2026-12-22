@@ -2,6 +2,7 @@ import type { GraphRepository } from '@linkmap/domain';
 import { traverse } from '@linkmap/graph-engine';
 import {
   anchorStates,
+  memoryBrief,
   NOTE_KINDS,
   type Note,
   type NoteAnchor,
@@ -10,12 +11,13 @@ import {
   type SearchHit,
   staleness,
 } from '@linkmap/memory';
+import { ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { ToolContext } from './context.js';
 import { findNode, label } from './describe.js';
 import { FileAccessError } from './files.js';
 
-/** Keeps note results small: agents get pointers and the gist, and ask for more by id. */
+/** Keeps results small: agents get pointers and the gist, and ask for more by id. */
 const RESULT_CHARS = 6000;
 const BODY_CHARS = 700;
 
@@ -25,14 +27,14 @@ const aboutArg = z
   .max(20)
   .optional()
   .describe(
-    'Nodes the note is about: ids from search/get_node, or names. Notes linked to code are found again when that code comes up, and flagged when it changes.',
+    'Nodes it is about: ids from search/get_node, or names. Memory linked to code comes up again when that code does, and is flagged when the code changes.',
   );
 
 /**
- * Notes: what agents and people learned about a workspace, kept for the next session and for
- * other agents. Offered only when the source provides a note store.
+ * Memory: what agents and people learned about a workspace, kept for the next session and for
+ * other agents. Offered only when the source provides a memory store.
  */
-export function registerNoteTools(ctx: ToolContext): void {
+export function registerMemoryTools(ctx: ToolContext): void {
   const { source, tool, pick, workspaceArg, openLink, server } = ctx;
   const notesOf = source.notes;
   if (!notesOf) return;
@@ -42,19 +44,87 @@ export function registerNoteTools(ctx: ToolContext): void {
     return { info, repo, notes: notesOf(info.id) };
   };
   const writable = (id: string) => {
-    if (source.notesWritable?.(id) === false) {
+    if (source.memoryWritable?.(id) === false) {
       throw new FileAccessError(
-        "Notes are read-only for agents in this workspace. Tell the user what you would save; they can allow agent notes on LinkMap's Notes page.",
+        "Memory is read-only for agents in this workspace. Tell the user what you would save; they can allow it on LinkMap's Memory page.",
       );
     }
   };
   const author = () => server.server.getClientVersion()?.name ?? 'agent';
 
+  const brief = (workspace?: string) => {
+    const { info, repo, notes } = open(workspace);
+    const text = memoryBrief(notes, { repo });
+    return text
+      ? `# Memory for "${info.name}"\n${text}\n\nUse recall for more, context_for before changing code, and remember to save what you learn.`
+      : `Nothing in memory for "${info.name}" yet. Save durable findings with remember as you work.`;
+  };
+
+  tool(
+    'memory_brief',
+    {
+      title: 'Load memory',
+      description:
+        'Start here. The workspace memory in brief: pinned items, conventions, gotchas and decisions earlier sessions saved. Call once at the start of a task.',
+      inputSchema: { workspace: workspaceArg },
+    },
+    ({ workspace }) => brief(workspace),
+  );
+
+  server.registerResource(
+    'memory',
+    new ResourceTemplate('linkmap://memory/{workspace}', {
+      list: () => ({
+        resources: source.list().map((w) => ({
+          uri: `linkmap://memory/${encodeURIComponent(w.name)}`,
+          name: `Memory: ${w.name}`,
+          mimeType: 'text/markdown',
+        })),
+      }),
+    }),
+    {
+      title: 'Workspace memory',
+      description: 'What earlier sessions learned about this workspace, in brief.',
+      mimeType: 'text/markdown',
+    },
+    (uri, { workspace }) => ({
+      contents: [
+        {
+          uri: uri.href,
+          mimeType: 'text/markdown',
+          text: brief(decodeURIComponent(String(workspace))),
+        },
+      ],
+    }),
+  );
+
+  server.registerPrompt(
+    'load_memory',
+    {
+      title: 'Load workspace memory',
+      description: 'Puts the workspace memory into the conversation before you start.',
+      argsSchema: {
+        workspace: z.string().optional().describe('Workspace name or id. Empty when there is one.'),
+      },
+    },
+    ({ workspace }) => ({
+      messages: [
+        {
+          role: 'user',
+          content: {
+            type: 'text',
+            text: `${brief(workspace || undefined)}\n\nKeep this in mind for the task. Save anything durable you learn with remember.`,
+          },
+        },
+      ],
+    }),
+  );
+
   tool(
     'remember',
     {
-      title: 'Save a note',
-      description: `Saves something worth knowing next time to the workspace's shared notes, for later sessions and other agents. Save durable knowledge, not progress logs: decisions and their reasons, conventions, gotchas, how something works, summaries of investigations. One idea per note; a clear title; link it to the code it is about. Check recall first and update_note instead of saving a duplicate. Never save secrets.`,
+      title: 'Remember',
+      description: `Saves something worth knowing next time to the workspace's memory, for later sessions and other agents. Save durable knowledge, not progress logs: decisions and their reasons, conventions, gotchas, how something works, summaries of investigations. One idea per item, a clear title, linked to the code it is about. Check recall first and update_memory instead of saving a duplicate. Never save secrets.`,
       readOnly: false,
       inputSchema: {
         workspace: workspaceArg,
@@ -76,16 +146,16 @@ export function registerNoteTools(ctx: ToolContext): void {
         anchors: anchorsFor(repo, about),
         author: author(),
       });
-      return `Saved note ${note.id}: "${note.title}"${note.anchors.length ? `, linked to ${note.anchors.map((a) => a.label).join(', ')}` : ''}.\n${openLink(info.id, `view=notes&note=${note.id}`)}`;
+      return `Remembered ${note.id}: "${note.title}"${note.anchors.length ? `, linked to ${note.anchors.map((a) => a.label).join(', ')}` : ''}.\n${openLink(info.id, `view=memory&note=${note.id}`)}`;
     },
   );
 
   tool(
     'recall',
     {
-      title: 'Search notes',
+      title: 'Search memory',
       description:
-        'Searches the workspace notes left by earlier sessions, other agents and the user: decisions, conventions, gotchas, summaries. Matches exact names, similar wording and notes linked to the given code. Use it at the start of a task and before changing unfamiliar code.',
+        'Searches the workspace memory left by earlier sessions, other agents and the user: decisions, conventions, gotchas, summaries. Matches exact names, similar wording and items linked to the given code. Use it when starting on something and before changing unfamiliar code.',
       inputSchema: {
         workspace: workspaceArg,
         query: z.string().max(500).describe('What you are looking for. May be empty with about.'),
@@ -104,9 +174,9 @@ export function registerNoteTools(ctx: ToolContext): void {
         ...(near.size ? { near } : {}),
       });
       if (hits.length === 0) {
-        return `No notes match${query ? ` "${query}"` : ''} in "${info.name}". Save what you learn with remember.`;
+        return `Nothing in memory matches${query ? ` "${query}"` : ''} in "${info.name}". Save what you learn with remember.`;
       }
-      return `${render(hits, repo)}\n\n${openLink(info.id, 'view=notes')}`;
+      return `${render(hits, repo)}\n\n${openLink(info.id, 'view=memory')}`;
     },
   );
 
@@ -115,7 +185,7 @@ export function registerNoteTools(ctx: ToolContext): void {
     {
       title: 'Context before a change',
       description:
-        'Before changing something: the notes about it and the code around it, plus what depends on it. Pass a node id or name (an endpoint, function, component, file).',
+        'Before changing something: what memory says about it and the code around it, plus what depends on it. Pass a node id or name (an endpoint, function, component, file).',
       inputSchema: {
         workspace: workspaceArg,
         node: z.string().min(1).max(300),
@@ -139,7 +209,7 @@ export function registerNoteTools(ctx: ToolContext): void {
             : ''
         }. Use impact for the full list.`,
         '',
-        hits.length ? `## Notes\n${render(hits, repo)}` : 'No notes about this yet.',
+        hits.length ? `## Memory\n${render(hits, repo)}` : 'Nothing in memory about this yet.',
         '',
         openLink(info.id, `focus=${encodeURIComponent(n.id)}`),
       ]
@@ -149,11 +219,11 @@ export function registerNoteTools(ctx: ToolContext): void {
   );
 
   tool(
-    'update_note',
+    'update_memory',
     {
-      title: 'Update a note',
+      title: 'Update memory',
       description:
-        'Corrects or extends a note (from recall), e.g. when it is out of date. Only the fields given change.',
+        'Corrects or extends a memory item (id from recall or memory_brief), e.g. when it is out of date. Only the fields given change.',
       readOnly: false,
       inputSchema: {
         workspace: workspaceArg,
@@ -180,9 +250,9 @@ export function registerNoteTools(ctx: ToolContext): void {
   tool(
     'forget',
     {
-      title: 'Forget a note',
+      title: 'Forget',
       description:
-        'Hides a note that is wrong or no longer useful. The user can restore it in LinkMap.',
+        'Hides a memory item that is wrong or no longer useful. The user can restore it in LinkMap.',
       readOnly: false,
       inputSchema: { workspace: workspaceArg, id: z.string().min(1).max(64) },
     },
@@ -191,14 +261,15 @@ export function registerNoteTools(ctx: ToolContext): void {
       writable(info.id);
       const note = existing(notes, id);
       notes.update(id, { archived: true });
-      return `Forgot "${note.title}". It can be restored from LinkMap's Notes page.`;
+      return `Forgot "${note.title}". It can be restored from LinkMap's Memory page.`;
     },
   );
 }
 
 function existing(notes: NoteStore, id: string): Note {
   const note = notes.get(id);
-  if (!note || note.archived) throw new FileAccessError(`No note ${id}. Use recall to find it.`);
+  if (!note || note.archived)
+    throw new FileAccessError(`Nothing in memory with id ${id}. Use recall to find it.`);
   return note;
 }
 
@@ -247,7 +318,7 @@ function render(hits: SearchHit[], repo: GraphRepository): string {
     out.push(block);
     used += block.length;
   }
-  return `${out.join('\n\n')}\n\nNotes are what earlier sessions recorded; check them against the code before relying on them.`;
+  return `${out.join('\n\n')}\n\nMemory is what earlier sessions recorded; check it against the code before relying on it.`;
 }
 
 function indent(text: string): string {

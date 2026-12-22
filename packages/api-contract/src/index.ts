@@ -253,8 +253,10 @@ export interface AssistantSettings {
   models: Partial<Record<AssistantProviderId, string>>;
   /** Workspace ids where the assistant may change files. */
   allowEdits: string[];
-  /** Workspace ids where agents may read notes but not write them. */
-  notesReadOnly: string[];
+  /** Workspace ids where agents may read memory but not write it. */
+  memoryReadOnly: string[];
+  /** Workspace ids where agents are not reminded to save memory. */
+  memoryQuiet: string[];
   linkCheck: LinkCheckSettings;
 }
 
@@ -337,7 +339,8 @@ export const AssistantSettingsBody = z.object({
   models: z.record(z.string(), z.string().max(200)).default({}),
   allowEdits: z.array(z.string().max(64)).max(500).default([]),
   /** Omitted: kept as saved. */
-  notesReadOnly: z.array(z.string().max(64)).max(500).optional(),
+  memoryReadOnly: z.array(z.string().max(64)).max(500).optional(),
+  memoryQuiet: z.array(z.string().max(64)).max(500).optional(),
   /** Omitted: the saved link-check settings are kept. */
   linkCheck: z
     .object({
@@ -444,7 +447,7 @@ export interface AuditEntry {
   detail: Record<string, unknown> | null;
 }
 
-// ---- notes (shared memory for agents) ----
+// ---- memory: what agents and people learned, kept per workspace ----
 
 export const NOTE_KIND_VALUES = [
   'decision',
@@ -474,10 +477,12 @@ export interface NoteDto {
   why?: string[];
 }
 
-export interface NotesResponse {
+export interface MemoryResponse {
   notes: NoteDto[];
-  /** Whether agents may write notes in this workspace. */
+  /** Whether agents may write memory in this workspace. */
   agentsMayWrite: boolean;
+  /** Whether agents are reminded to save memory before a session that changed code ends. */
+  remindAgents: boolean;
 }
 
 export const NoteBody = z.object({
@@ -494,10 +499,24 @@ export const NoteBody = z.object({
 
 export const NotePatchBody = NoteBody.partial().extend({ archived: z.boolean().optional() });
 
-export const NotesQuery = z.object({
+export const MemoryQuery = z.object({
   q: z.string().max(500).optional(),
   kind: z.enum(NOTE_KIND_VALUES).optional(),
   archived: z.enum(['0', '1']).optional(),
 });
 
-export const NotesSettingsBody = z.object({ agentsMayWrite: z.boolean() });
+export const MemorySettingsBody = z.object({
+  agentsMayWrite: z.boolean().optional(),
+  remindAgents: z.boolean().optional(),
+});
+
+export const HookSessionQuery = z.object({ cwd: z.string().min(1).max(4096) });
+
+/** What the Claude Code plugin's hooks get for the folder an agent works in. */
+export interface HookSessionResponse {
+  workspace: { id: string; name: string } | null;
+  /** Pinned and recent memory, ready to put in the agent's context. Empty when none. */
+  brief: string;
+  /** Whether to remind the agent to save memory before it stops. */
+  remind: boolean;
+}

@@ -94,7 +94,7 @@ function WorkspaceSection({ nav }: { nav: WorkspaceNav }) {
     { view: 'review', icon: 'review', label: 'Review links' },
     { view: 'approvals', icon: 'shield', label: 'Approvals' },
     { view: 'services', icon: 'globe', label: 'Outside services' },
-    { view: 'notes', icon: 'notes', label: 'Notes' },
+    { view: 'memory', icon: 'memory', label: 'Memory' },
     { view: 'trace', icon: 'trace', label: 'Trace a change' },
     { view: 'ask', icon: 'ask', label: 'Ask' },
   ];

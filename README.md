@@ -183,7 +183,7 @@ LinkMap serves the map to coding agents through the [Model Context Protocol](htt
 | Explore                   | `list_workspaces`, `list_repositories`, `search`, `get_node`, `impact`, `trace`, `links_between`, `unresolved_calls` |
 | Code                      | `read_file`, `find_in_files`                                                                                         |
 | Review                    | `uncertain_links`, `suggest_link`, `decide_link`                                                                     |
-| Notes                     | `recall`, `context_for`, `remember`, `update_note`, `forget`                                                         |
+| Notes                     | `recall`, `context_for`, `remember`, `update_memory`, `forget`                                                       |
 | Edit (only where allowed) | `edit_file`, `create_file`                                                                                           |
 
 Replies include small text diagrams and an **Open in LinkMap** link to the same view in the browser. Before an agent edits a file or settles a link, LinkMap asks you in the agent's chat if the client supports it. Otherwise the request waits on the **Approvals** page.
@@ -201,7 +201,7 @@ From a local clone, use `/plugin marketplace add /path/to/linkmap` instead.
 
 - **How it connects:** the plugin runs a small bridge with no dependencies (`plugin/bridge/linkmap-bridge.mjs`). It finds your running LinkMap through `~/.linkmap` and passes Claude Code's calls to it. Claude Code always talks to the current LinkMap, under your settings, and its calls appear in the audit trail under its own name.
 - **If LinkMap is not running:** the bridge starts `linkmap mcp` itself when the command is installed. Otherwise it tells you how to start LinkMap.
-- **What else it adds:** a `linkmap` skill, so Claude reaches for trace and impact before changing code across repositories, a `workspace-notes` skill, so Claude recalls notes at the start of a task and saves what it learns, and `/linkmap:review-links` to work through the review list.
+- **What else it adds:** a `linkmap` skill, so Claude reaches for trace and impact before changing code across repositories, a `workspace-memory` skill, so Claude recalls notes at the start of a task and saves what it learns, and `/linkmap:review-links` to work through the review list.
 
 ### Connect any agent to the running server (HTTP)
 

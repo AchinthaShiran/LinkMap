@@ -4,4 +4,4 @@
 - `packages/mcp-server/test/notes.test.ts`: tools offered only with a store; remember → recall (words and code) → context_for → update → forget; refusal when read-only.
 - `apps/daemon/test/server.test.ts`: REST write, search, archive, restore, 404 and 400, agent write switch.
 - `apps/daemon/test/audit.test.ts`: redaction inside free text.
-- Not covered: NotesView has no component test, and the page was not checked visually in a browser.
+- Not covered: MemoryView has no component test, and the page was not checked visually in a browser.

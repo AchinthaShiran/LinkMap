@@ -1,4 +1,5 @@
-import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { SettingsStore } from '@linkmap/assistant';
@@ -11,18 +12,20 @@ import { WorkspaceHub } from '../src/hub.js';
 import { type RunningDaemon, startDaemon } from '../src/start.js';
 
 const BRIDGE = resolve(import.meta.dirname, '../../../plugin/bridge/linkmap-bridge.mjs');
+const HOOK = resolve(import.meta.dirname, '../../../plugin/hooks/memory-hook.mjs');
 
 describe('Claude Code plugin bridge', () => {
   let home: string;
   let daemon: RunningDaemon;
   let wsId: string;
   let hub: WorkspaceHub;
+  let code: string;
 
   beforeAll(async () => {
     const root = mkdtempSync(join(tmpdir(), 'linkmap-bridge-'));
     home = join(root, 'home');
     process.env.LINKMAP_HOME = home;
-    const code = join(root, 'shop');
+    code = join(root, 'shop');
     cpSync(resolve(import.meta.dirname, '../../../fixtures/shop'), code, { recursive: true });
     hub = new WorkspaceHub();
     daemon = await startDaemon({ hub, port: 0 });
@@ -47,6 +50,7 @@ describe('Claude Code plugin bridge', () => {
   });
   afterAll(async () => {
     await daemon.close();
+    hub.close(); // Releases the open databases, so the folder can be deleted on Windows.
     rmSync(home, { recursive: true, force: true });
   });
 
@@ -102,6 +106,58 @@ describe('Claude Code plugin bridge', () => {
         .get(reference?.id ?? '')?.targetNodeId,
     ).toBeNull();
     await client.close();
+  });
+
+  /**
+   * Runs a plugin hook the way Claude Code does: event name as argument, JSON on stdin. Async,
+   * because the LinkMap it asks runs in this process.
+   */
+  const hook = (event: string, input: Record<string, unknown>) =>
+    // biome-ignore lint/suspicious/noExplicitAny: hook output is checked field by field
+    new Promise<Record<string, any> | null>((done, failed) => {
+      const child = spawn(process.execPath, [HOOK, event], {
+        env: { ...process.env, LINKMAP_HOME: home },
+      });
+      let out = '';
+      child.stdout.on('data', (d) => {
+        out += d;
+      });
+      child.on('error', failed);
+      child.on('close', () => done(out ? JSON.parse(out) : null));
+      child.stdin.end(JSON.stringify(input));
+    });
+
+  it('loads memory into a new Claude Code session, and asks once to save after code changes', async () => {
+    hub.get(wsId).notes.add({
+      kind: 'convention',
+      title: 'Prices are integer cents',
+      body: 'Never floats.',
+      author: 'you',
+    });
+    const start = await hook('session-start', { cwd: join(code, 'api') });
+    expect(start?.hookSpecificOutput.hookEventName).toBe('SessionStart');
+    expect(start?.hookSpecificOutput.additionalContext).toContain('Prices are integer cents');
+    expect(await hook('session-start', { cwd: tmpdir() })).toBeNull();
+
+    const transcript = join(home, 'transcript.jsonl');
+    const turn = (name: string) =>
+      JSON.stringify({ message: { content: [{ type: 'tool_use', name, input: {} }] } });
+    writeFileSync(transcript, [turn('Read'), turn('Edit')].join('\n'));
+    const sessionId = `s-${Date.now()}`;
+    const stop = { cwd: join(code, 'api'), session_id: sessionId, transcript_path: transcript };
+    expect(await hook('stop', stop)).toMatchObject({ decision: 'block' });
+    expect(await hook('stop', stop)).toBeNull(); // Only once per session.
+    expect(
+      await hook('stop', { ...stop, session_id: `${sessionId}-b`, stop_hook_active: true }),
+    ).toBeNull();
+
+    writeFileSync(
+      transcript,
+      [turn('Edit'), turn('mcp__plugin_linkmap_linkmap__remember')].join('\n'),
+    );
+    expect(await hook('stop', { ...stop, session_id: `${sessionId}-c` })).toBeNull(); // Already saved.
+    writeFileSync(transcript, turn('Read'));
+    expect(await hook('stop', { ...stop, session_id: `${sessionId}-d` })).toBeNull(); // Nothing changed.
   });
 
   it('says how to start LinkMap when it is not running', async () => {

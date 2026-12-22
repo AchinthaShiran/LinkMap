@@ -24,7 +24,7 @@ export interface WorkspaceSource {
   /** The workspace's notes; tools for notes are offered only when this is set. */
   notes?(id: string): NoteStore;
   /** Whether agents may write notes here (reading is always allowed). Default: yes. */
-  notesWritable?(id: string): boolean;
+  memoryWritable?(id: string): boolean;
   /**
    * A link to this workspace in the running LinkMap web app, with the query (e.g.
    * "focus=<id>"); undefined when no LinkMap server is running.

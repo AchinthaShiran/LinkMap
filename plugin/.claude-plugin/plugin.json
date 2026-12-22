@@ -1,8 +1,8 @@
 {
   "name": "linkmap",
   "displayName": "LinkMap",
-  "version": "0.2.0",
-  "description": "See how your repositories connect and keep shared notes agents reuse across sessions: search, trace and impact across frontends and backends, review uncertain links, and recall what earlier sessions learned, from the LinkMap running on your machine.",
+  "version": "0.3.0",
+  "description": "See how your repositories connect and keep a workspace memory agents reuse across sessions: search, trace and impact across frontends, backends, databases and outside services; review uncertain links; and load what earlier sessions learned, from the LinkMap running on your machine.",
   "author": {
     "name": "Achintha Bandara"
   },

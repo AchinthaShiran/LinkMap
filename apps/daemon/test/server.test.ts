@@ -7,9 +7,10 @@ import type {
   FolderInspection,
   FolderListing,
   GraphView,
+  HookSessionResponse,
+  MemoryResponse,
   NodeDetail,
   NoteDto,
-  NotesResponse,
   PendingAction,
   ReviewItem,
   WorkspaceResponse,
@@ -51,7 +52,12 @@ describe('daemon', () => {
   ) => raw(method, `/w/${shopId}${url === '/workspace' ? '/' : url}`, body, headers);
 
   beforeAll(async () => {
-    app = await createServer({ hub, token: TOKEN, allowedHosts: allowHostsFor(4820) });
+    app = await createServer({
+      hub,
+      token: TOKEN,
+      mcpKey: 'test-mcp-key-0123456789',
+      allowedHosts: allowHostsFor(4820),
+    });
     const created = await raw('POST', '/workspaces', { name: 'shop' });
     expect(created.statusCode).toBe(201);
     shopId = created.json<WorkspaceSummary>().id;
@@ -269,7 +275,7 @@ describe('daemon', () => {
   });
 
   it('keeps notes per workspace: write, search, forget, restore, and agent write switch', async () => {
-    const created = await api('POST', '/notes', {
+    const created = await api('POST', '/memory', {
       kind: 'convention',
       title: 'Prices are integer cents',
       body: 'Never floats. token=abcdef123456 should not survive.',
@@ -280,22 +286,39 @@ describe('daemon', () => {
     expect(note).toMatchObject({ author: 'you', archived: false });
     expect(note.body).not.toContain('abcdef123456');
 
-    const found = (await api('GET', '/notes?q=cents')).json<NotesResponse>();
+    const found = (await api('GET', '/memory?q=cents')).json<MemoryResponse>();
     expect(found.notes.map((n) => n.id)).toEqual([note.id]);
     expect(found.notes[0]?.why).toContain('words');
     expect(found.agentsMayWrite).toBe(true);
 
-    expect((await api('PUT', `/notes/${note.id}`, { archived: true })).statusCode).toBe(200);
-    expect((await api('GET', '/notes')).json<NotesResponse>().notes).toEqual([]);
-    const archived = (await api('GET', '/notes?archived=1')).json<NotesResponse>();
+    expect((await api('PUT', `/memory/${note.id}`, { archived: true })).statusCode).toBe(200);
+    expect((await api('GET', '/memory')).json<MemoryResponse>().notes).toEqual([]);
+    const archived = (await api('GET', '/memory?archived=1')).json<MemoryResponse>();
     expect(archived.notes.map((n) => n.id)).toEqual([note.id]);
-    await api('PUT', `/notes/${note.id}`, { archived: false });
+    await api('PUT', `/memory/${note.id}`, { archived: false });
 
-    expect((await api('PUT', '/notes/nope', { pinned: true })).statusCode).toBe(404);
-    expect((await api('POST', '/notes', { kind: 'nope', title: 'x' })).statusCode).toBe(400);
+    expect((await api('PUT', '/memory/nope', { pinned: true })).statusCode).toBe(404);
+    expect((await api('POST', '/memory', { kind: 'nope', title: 'x' })).statusCode).toBe(400);
 
-    await api('PUT', '/notes-settings', { agentsMayWrite: false });
-    expect((await api('GET', '/notes')).json<NotesResponse>().agentsMayWrite).toBe(false);
-    await api('PUT', '/notes-settings', { agentsMayWrite: true });
+    // The plugin's hooks find the workspace from the agent's folder, with the MCP key only.
+    const hook = (cwd: string, key = 'test-mcp-key-0123456789') =>
+      app.inject({
+        method: 'GET',
+        url: `/api/v1/hooks/session?cwd=${encodeURIComponent(cwd)}`,
+        headers: { host: HOST, authorization: `Bearer ${key}` },
+      });
+    const inside = (await hook(join(FIXTURE, 'api', 'src'))).json<HookSessionResponse>();
+    expect(inside).toMatchObject({ workspace: { id: shopId, name: 'shop' }, remind: true });
+    expect(inside.brief).toContain('Prices are integer cents');
+    expect((await hook(tmpdir())).json<HookSessionResponse>().workspace).toBeNull();
+    expect((await hook(FIXTURE, 'wrong-key')).statusCode).toBe(401);
+
+    await api('PUT', '/memory-settings', { remindAgents: false });
+    expect((await hook(join(FIXTURE, 'api'))).json<HookSessionResponse>().remind).toBe(false);
+    await api('PUT', '/memory-settings', { remindAgents: true });
+
+    await api('PUT', '/memory-settings', { agentsMayWrite: false });
+    expect((await api('GET', '/memory')).json<MemoryResponse>().agentsMayWrite).toBe(false);
+    await api('PUT', '/memory-settings', { agentsMayWrite: true });
   });
 });

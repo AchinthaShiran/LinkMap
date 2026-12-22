@@ -18,8 +18,8 @@ const KIND_LABEL: Record<NoteKindValue, string> = {
   fact: 'Fact',
 };
 
-/** What people and agents learned about this workspace, shared between sessions. */
-export function NotesView(props: { onOpenNode(node: GraphNode): void }) {
+/** What people and agents learned about this workspace, kept between sessions. */
+export function MemoryView(props: { onOpenNode(node: GraphNode): void }) {
   const ws = useWorkspace();
   const client = useQueryClient();
   const [text, setText] = useState('');
@@ -36,12 +36,13 @@ export function NotesView(props: { onOpenNode(node: GraphNode): void }) {
   }, [text]);
 
   const notes = useQuery({
-    queryKey: ws.key('notes', query, kind, forgotten),
-    queryFn: () => ws.api.notes({ q: query, kind, archived: forgotten }),
+    queryKey: ws.key('memory', query, kind, forgotten),
+    queryFn: () => ws.api.memory({ q: query, kind, archived: forgotten }),
   });
-  const refresh = () => client.invalidateQueries({ queryKey: ws.key('notes') });
+  const refresh = () => client.invalidateQueries({ queryKey: ws.key('memory') });
   const agents = useMutation({
-    mutationFn: (agentsMayWrite: boolean) => ws.api.setNotesSettings(agentsMayWrite),
+    mutationFn: (change: { agentsMayWrite?: boolean; remindAgents?: boolean }) =>
+      ws.api.setMemorySettings(change),
     onSuccess: refresh,
   });
 
@@ -51,33 +52,45 @@ export function NotesView(props: { onOpenNode(node: GraphNode): void }) {
 
   const list = notes.data?.notes ?? [];
   return (
-    <div className="page notes">
+    <div className="page memory">
       <div className="page-inner">
         <header className="page-head">
-          <h1>Notes</h1>
+          <h1>Memory</h1>
           <p>
             What you and your agents learned about this workspace: decisions, conventions, gotchas.
-            Agents find them with <code>recall</code> and <code>context_for</code> before they
-            change code, and save new ones with <code>remember</code>.
+            Agents load it at the start of a session with <code>memory_brief</code>, look things up
+            with <code>recall</code> and <code>context_for</code>, and save what they learn with{' '}
+            <code>remember</code>.
           </p>
         </header>
 
-        <label className="notes-agents">
-          <input
-            type="checkbox"
-            checked={notes.data?.agentsMayWrite ?? true}
-            disabled={!notes.data || agents.isPending}
-            onChange={(e) => agents.mutate(e.target.checked)}
-          />
-          Agents may save and change notes here
-        </label>
+        <div className="notes-agents">
+          <label>
+            <input
+              type="checkbox"
+              checked={notes.data?.agentsMayWrite ?? true}
+              disabled={!notes.data || agents.isPending}
+              onChange={(e) => agents.mutate({ agentsMayWrite: e.target.checked })}
+            />
+            Agents may save and change memory
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={notes.data?.remindAgents ?? true}
+              disabled={!notes.data || agents.isPending}
+              onChange={(e) => agents.mutate({ remindAgents: e.target.checked })}
+            />
+            Remind agents to save what they learned before a session ends
+          </label>
+        </div>
 
         <div className="notes-bar">
           <input
             type="search"
             className="notes-search"
-            placeholder="Search notes by words, names or code"
-            aria-label="Search notes"
+            placeholder="Search memory by words, names or code"
+            aria-label="Search memory"
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
@@ -102,7 +115,7 @@ export function NotesView(props: { onOpenNode(node: GraphNode): void }) {
             Forgotten
           </label>
           <button type="button" className="button" onClick={() => setWriting(true)}>
-            New note
+            Remember something
           </button>
         </div>
 
@@ -112,7 +125,7 @@ export function NotesView(props: { onOpenNode(node: GraphNode): void }) {
           <div className="skeleton" style={{ height: '6rem' }} />
         ) : notes.isError ? (
           <div className="notice error">
-            Notes didn't load: {notes.error.message}{' '}
+            Memory didn't load: {notes.error.message}{' '}
             <button type="button" className="link-button" onClick={() => void notes.refetch()}>
               Try again
             </button>
@@ -120,10 +133,10 @@ export function NotesView(props: { onOpenNode(node: GraphNode): void }) {
         ) : list.length === 0 ? (
           <p className="muted">
             {query || kind
-              ? 'No notes match. Try fewer words or another kind.'
+              ? 'Nothing matches. Try fewer words or another kind.'
               : forgotten
                 ? 'Nothing forgotten.'
-                : 'No notes yet. Write one, or ask your agent to save what it learns with remember.'}
+                : 'Nothing saved yet. Add something here, or let your agent save what it learns with remember.'}
           </p>
         ) : (
           <ol className="note-list">
@@ -153,7 +166,7 @@ function NoteItem(props: {
   const [editing, setEditing] = useState(false);
   const change = useMutation({
     mutationFn: (patch: Partial<NoteDto>) => ws.api.updateNote(note.id, patch),
-    onSuccess: () => client.invalidateQueries({ queryKey: ws.key('notes') }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ws.key('memory') }),
   });
   const open = useMutation({
     mutationFn: (nodeId: string) => ws.api.node(nodeId),
@@ -269,7 +282,7 @@ function NoteForm(props: { note?: NoteDto; onDone(): void }) {
       return props.note ? ws.api.updateNote(props.note.id, fields) : ws.api.addNote(fields);
     },
     onSuccess: () => {
-      void client.invalidateQueries({ queryKey: ws.key('notes') });
+      void client.invalidateQueries({ queryKey: ws.key('memory') });
       props.onDone();
     },
   });
@@ -317,7 +330,7 @@ function NoteForm(props: { note?: NoteDto; onDone(): void }) {
       {save.isError && <p className="notice error">{save.error.message}</p>}
       <div className="note-form-actions">
         <button type="submit" className="button" disabled={save.isPending || !title.trim()}>
-          {props.note ? 'Save changes' : 'Save note'}
+          {props.note ? 'Save changes' : 'Save'}
         </button>
         <button type="button" className="button quiet" onClick={props.onDone}>
           Cancel

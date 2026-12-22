@@ -17,6 +17,15 @@ const GROUPS: { title: string; when: string; tools: [string, string][] }[] = [
     tools: [['read_file, find_in_files', 'Open or search the code behind a link']],
   },
   {
+    title: 'Memory',
+    when: 'Reading always; saving unless turned off on the Memory page',
+    tools: [
+      ['memory_brief', 'What earlier sessions saved, in brief; agents call it first'],
+      ['recall, context_for', 'Search memory, or get it for something before changing it'],
+      ['remember, update_memory, forget', 'Save, correct or hide what was learned'],
+    ],
+  },
+  {
     title: 'Check uncertain links',
     when: 'Only for workspaces ticked under AI link checks',
     tools: [
