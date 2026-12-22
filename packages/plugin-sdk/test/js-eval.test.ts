@@ -15,7 +15,7 @@ describe('evaluateString', () => {
     ['f(`/api/orders/${id}`)', { value: '/api/orders/{}' }],
     ["f('/api/orders/' + id + '/items')", { value: '/api/orders/{}/items' }],
     ["const BASE = '/api'; f(BASE + '/orders')", { value: '/api/orders' }],
-    ["const P = `/orders`; f(`/api${P}`)", { value: '/api/orders' }],
+    ['const P = `/orders`; f(`/api${P}`)', { value: '/api/orders' }],
   ])('%s', async (source, expected) => {
     expect(await evalExpr(source)).toEqual(expected);
   });
@@ -25,7 +25,9 @@ describe('evaluateString', () => {
       value: '/orders',
       baseHint: 'VITE_API_URL',
     });
-    expect(await evalExpr("const API_URL = process.env.API_URL; f(API_URL + '/orders/' + id)")).toEqual({
+    expect(
+      await evalExpr("const API_URL = process.env.API_URL; f(API_URL + '/orders/' + id)"),
+    ).toEqual({
       value: '/orders/{}',
       baseHint: 'API_URL',
     });

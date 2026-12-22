@@ -25,7 +25,11 @@ export class FactsBuilder {
   readonly fileNodeId: string;
   private readonly nodes = new Map<string, GraphNode>();
   private readonly edges: LocalEdge[] = [];
-  private readonly references: Reference[] = [];
+  /** References with the syntax range used to find their enclosing node at build time. */
+  private readonly references: {
+    ref: Reference;
+    range?: { startIndex: number; endIndex: number };
+  }[] = [];
   private readonly declared: Declared[] = [];
 
   constructor(
@@ -83,7 +87,7 @@ export class FactsBuilder {
   }
 
   /** Smallest declared node that contains the syntax node, or the file. */
-  enclosing(node: Parser.SyntaxNode): string {
+  enclosing(node: { startIndex: number; endIndex: number }): string {
     let best: Declared | undefined;
     for (const d of this.declared) {
       if (d.start <= node.startIndex && node.endIndex <= d.end) {
@@ -111,7 +115,7 @@ export class FactsBuilder {
     const ref: HttpCallReference = {
       type: 'http',
       id: stableId('ref', this.projectId, this.path, producer, String(syntax.startIndex)),
-      fromNodeId: this.enclosing(syntax),
+      fromNodeId: '',
       location,
       snippet: snippet(syntax.text),
       producer,
@@ -119,7 +123,7 @@ export class FactsBuilder {
     };
     if (call.method) ref.method = call.method.toUpperCase();
     if (call.baseHint) ref.baseHint = call.baseHint;
-    this.references.push(ref);
+    this.references.push({ ref, range: rangeOf(syntax) });
   }
 
   symbolRef(
@@ -130,7 +134,7 @@ export class FactsBuilder {
     const value: SymbolReference = {
       type: 'symbol',
       id: stableId('ref', this.projectId, this.path, producer, ref.kind, String(syntax.startIndex)),
-      fromNodeId: ref.fromNodeId ?? this.enclosing(syntax),
+      fromNodeId: ref.fromNodeId ?? '',
       location: this.location(syntax),
       snippet: snippet(syntax.text),
       producer,
@@ -138,7 +142,7 @@ export class FactsBuilder {
       name: ref.name,
     };
     if (ref.importedFrom) value.importedFrom = ref.importedFrom;
-    this.references.push(value);
+    this.references.push(ref.fromNodeId ? { ref: value } : { ref: value, range: rangeOf(syntax) });
   }
 
   build(): FileFacts {
@@ -148,7 +152,9 @@ export class FactsBuilder {
       contentHash: this.contentHash,
       nodes: [...this.nodes.values()],
       localEdges: this.edges,
-      references: this.references,
+      references: this.references.map(({ ref, range }) =>
+        range ? { ...ref, fromNodeId: this.enclosing(range) } : ref,
+      ),
     };
   }
 }
@@ -156,4 +162,8 @@ export class FactsBuilder {
 function snippet(text: string): string {
   const oneLine = text.replace(/\s+/g, ' ').trim();
   return oneLine.length > MAX_SNIPPET ? `${oneLine.slice(0, MAX_SNIPPET - 1)}…` : oneLine;
+}
+
+function rangeOf(node: Parser.SyntaxNode): { startIndex: number; endIndex: number } {
+  return { startIndex: node.startIndex, endIndex: node.endIndex };
 }

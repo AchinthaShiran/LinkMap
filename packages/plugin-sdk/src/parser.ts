@@ -18,7 +18,9 @@ export function loadGrammar(language: SourceLanguage): Promise<Parser.Language> 
   initialized ??= Parser.init();
   let grammar = grammars.get(language);
   if (!grammar) {
-    grammar = initialized.then(() => Parser.Language.load(require.resolve(GRAMMAR_FILES[language])));
+    grammar = initialized.then(() =>
+      Parser.Language.load(require.resolve(GRAMMAR_FILES[language])),
+    );
     grammars.set(language, grammar);
   }
   return grammar;

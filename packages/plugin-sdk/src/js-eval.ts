@@ -53,7 +53,13 @@ export function evaluateString(
           if (value === '' && !baseHint && resolved?.baseHint !== undefined) {
             baseHint = resolved.baseHint;
             value += resolved.value;
-          } else if (value === '' && !baseHint && inner && isBaseLike(inner) && !resolved?.value.startsWith('/')) {
+          } else if (
+            value === '' &&
+            !baseHint &&
+            inner &&
+            isBaseLike(inner) &&
+            !resolved?.value.startsWith('/')
+          ) {
             baseHint = baseName(inner);
           } else {
             value += resolved && !resolved.baseHint ? resolved.value : DYNAMIC;
@@ -122,7 +128,11 @@ export function collectImports(root: Parser.SyntaxNode): Map<string, string> {
     const source = stmt.childForFieldName('source')?.text.slice(1, -1);
     if (!source) continue;
     for (const id of stmt.descendantsOfType('identifier')) {
-      if (id.parent?.type === 'import_specifier' && id.parent.childForFieldName('alias') && id.parent.childForFieldName('name')?.id === id.id) {
+      if (
+        id.parent?.type === 'import_specifier' &&
+        id.parent.childForFieldName('alias') &&
+        id.parent.childForFieldName('name')?.id === id.id
+      ) {
         continue;
       }
       imports.set(id.text, source);

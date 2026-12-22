@@ -210,12 +210,6 @@ importers:
       ignore:
         specifier: ^7.0.0
         version: 7.0.18
-      tree-sitter-wasms:
-        specifier: 0.1.13
-        version: 0.1.13
-      web-tree-sitter:
-        specifier: 0.22.6
-        version: 0.22.6
 
   packages/plugin-sdk:
     dependencies:
@@ -228,6 +222,51 @@ importers:
       web-tree-sitter:
         specifier: 0.22.6
         version: 0.22.6
+
+  packages/plugins/fw-express:
+    dependencies:
+      '@linkmap/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../plugin-sdk
+      web-tree-sitter:
+        specifier: 0.22.6
+        version: 0.22.6
+    devDependencies:
+      '@linkmap/domain':
+        specifier: workspace:*
+        version: link:../../domain
+      '@linkmap/plugin-lang-typescript':
+        specifier: workspace:*
+        version: link:../lang-typescript
+
+  packages/plugins/fw-react:
+    dependencies:
+      '@linkmap/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../plugin-sdk
+      web-tree-sitter:
+        specifier: 0.22.6
+        version: 0.22.6
+    devDependencies:
+      '@linkmap/domain':
+        specifier: workspace:*
+        version: link:../../domain
+      '@linkmap/plugin-lang-typescript':
+        specifier: workspace:*
+        version: link:../lang-typescript
+
+  packages/plugins/lang-typescript:
+    dependencies:
+      '@linkmap/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../plugin-sdk
+      web-tree-sitter:
+        specifier: 0.22.6
+        version: 0.22.6
+    devDependencies:
+      '@linkmap/domain':
+        specifier: workspace:*
+        version: link:../../domain
 
 packages:
 
