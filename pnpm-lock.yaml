@@ -380,12 +380,18 @@ importers:
       '@linkmap/plugin-fw-fastapi':
         specifier: workspace:*
         version: link:../plugins/fw-fastapi
+      '@linkmap/plugin-fw-jvm-http':
+        specifier: workspace:*
+        version: link:../plugins/fw-jvm-http
       '@linkmap/plugin-fw-react':
         specifier: workspace:*
         version: link:../plugins/fw-react
       '@linkmap/plugin-fw-retrofit':
         specifier: workspace:*
         version: link:../plugins/fw-retrofit
+      '@linkmap/plugin-lang-java':
+        specifier: workspace:*
+        version: link:../plugins/lang-java
       '@linkmap/plugin-lang-kotlin':
         specifier: workspace:*
         version: link:../plugins/lang-kotlin
@@ -440,6 +446,25 @@ importers:
         specifier: workspace:*
         version: link:../lang-python
 
+  packages/plugins/fw-jvm-http:
+    dependencies:
+      '@linkmap/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../plugin-sdk
+      web-tree-sitter:
+        specifier: 0.22.6
+        version: 0.22.6
+    devDependencies:
+      '@linkmap/domain':
+        specifier: workspace:*
+        version: link:../../domain
+      '@linkmap/plugin-lang-java':
+        specifier: workspace:*
+        version: link:../lang-java
+      '@linkmap/plugin-lang-kotlin':
+        specifier: workspace:*
+        version: link:../lang-kotlin
+
   packages/plugins/fw-react:
     dependencies:
       '@linkmap/plugin-sdk':
@@ -468,9 +493,25 @@ importers:
       '@linkmap/domain':
         specifier: workspace:*
         version: link:../../domain
+      '@linkmap/plugin-lang-java':
+        specifier: workspace:*
+        version: link:../lang-java
       '@linkmap/plugin-lang-kotlin':
         specifier: workspace:*
         version: link:../lang-kotlin
+
+  packages/plugins/lang-java:
+    dependencies:
+      '@linkmap/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../plugin-sdk
+      web-tree-sitter:
+        specifier: 0.22.6
+        version: 0.22.6
+    devDependencies:
+      '@linkmap/domain':
+        specifier: workspace:*
+        version: link:../../domain
 
   packages/plugins/lang-kotlin:
     dependencies:
@@ -528,12 +569,18 @@ importers:
       '@linkmap/plugin-fw-fastapi':
         specifier: workspace:*
         version: link:../plugins/fw-fastapi
+      '@linkmap/plugin-fw-jvm-http':
+        specifier: workspace:*
+        version: link:../plugins/fw-jvm-http
       '@linkmap/plugin-fw-react':
         specifier: workspace:*
         version: link:../plugins/fw-react
       '@linkmap/plugin-fw-retrofit':
         specifier: workspace:*
         version: link:../plugins/fw-retrofit
+      '@linkmap/plugin-lang-java':
+        specifier: workspace:*
+        version: link:../plugins/lang-java
       '@linkmap/plugin-lang-kotlin':
         specifier: workspace:*
         version: link:../plugins/lang-kotlin

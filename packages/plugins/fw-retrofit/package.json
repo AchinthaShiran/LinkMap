@@ -12,6 +12,7 @@
   },
   "devDependencies": {
     "@linkmap/domain": "workspace:*",
+    "@linkmap/plugin-lang-java": "workspace:*",
     "@linkmap/plugin-lang-kotlin": "workspace:*"
   }
 }

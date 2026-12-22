@@ -1,5 +1,9 @@
 {
   "http": [
+    "app:HealthClient.isUp -> api:GET /health",
+    "app:PaymentsClient.createIntent -> api:POST /api/payments/intent",
+    "app:ProductClient.product -> api:GET /api/products/:id",
+    "app:ProductClient.removeOrder -> api:DELETE /api/orders/:orderId",
     "app:ShopApi.cancelOrder -> api:DELETE /api/orders/:orderId",
     "app:ShopApi.createOrder -> api:POST /api/orders",
     "app:ShopApi.createPaymentIntent -> api:POST /api/payments/intent",
@@ -20,5 +24,8 @@
     "app:OrdersViewModel.cancelOrder -> app:OrderRepository.cancel",
     "app:OrdersViewModel.refresh -> app:OrderRepository.loadOrders"
   ],
-  "unresolved": ["https://analytics.example.com/v1/events"]
+  "unresolved": [
+    "/api/payments/{}/refund",
+    "https://analytics.example.com/v1/events"
+  ]
 }

@@ -28,7 +28,13 @@ try {
 
   const cli = join(work, 'node_modules', 'linkmap', 'linkmap.mjs');
   const linkmap = (...args) =>
-    execFileSync(process.execPath, [cli, ...args], { cwd: work, encoding: 'utf8', stdio: 'pipe' });
+    execFileSync(process.execPath, [cli, ...args], {
+      cwd: work,
+      encoding: 'utf8',
+      stdio: 'pipe',
+      // Keep the workspace list in the temp folder, not the real ~/.linkmap.
+      env: { ...process.env, LINKMAP_HOME: join(work, 'home') },
+    });
 
   linkmap('init', '--name', 'smoke');
   linkmap('add', 'shop/web', 'shop/api');

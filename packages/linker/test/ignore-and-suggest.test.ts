@@ -42,3 +42,44 @@ describe('suggestEndpoints', () => {
     expect(suggestEndpoints({ url: '/zzz' }, endpoints)).toEqual([]);
   });
 });
+
+describe('Retrofit base path', () => {
+  const node = (id: string, projectId: string, kind: GraphNode['kind'], props = {}): GraphNode => ({
+    id,
+    projectId,
+    kind,
+    name: id,
+    qualifiedName: id,
+    location: {
+      projectId,
+      path: kind === 'file' ? 'Net.kt' : 'routes.py',
+      startLine: 1,
+      endLine: 1,
+    },
+    props,
+  });
+  const nodes = [
+    node('net', 'app', 'file', { retrofitBasePaths: ['/api/v1/'] }),
+    node('orders', 'api', 'endpoint', { method: 'GET', localPath: '/api/v1/orders' }),
+  ];
+  const ref = (baseHint?: string): HttpCallReference => ({
+    ...call('r', '/orders'),
+    method: 'GET',
+    location: { projectId: 'app', path: 'Api.kt', startLine: 1, endLine: 1 },
+    ...(baseHint ? { baseHint } : {}),
+  });
+
+  it('prefixes relative Retrofit paths with the base URL path', () => {
+    const result = computeLinks({
+      nodes,
+      references: [ref('Retrofit baseUrl')],
+      decisions: new Map(),
+    });
+    expect(result.edges.map((e) => [e.dst, e.confidence])).toEqual([['orders', 'detected']]);
+  });
+
+  it('leaves host-relative paths ("/orders") alone: at most a guess to check', () => {
+    const result = computeLinks({ nodes, references: [ref()], decisions: new Map() });
+    expect(result.edges.every((e) => e.confidence === 'inferred')).toBe(true);
+  });
+});

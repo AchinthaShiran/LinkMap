@@ -1,0 +1,18 @@
+{
+  "name": "@linkmap/plugin-fw-jvm-http",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@linkmap/plugin-sdk": "workspace:*",
+    "web-tree-sitter": "0.22.6"
+  },
+  "devDependencies": {
+    "@linkmap/domain": "workspace:*",
+    "@linkmap/plugin-lang-java": "workspace:*",
+    "@linkmap/plugin-lang-kotlin": "workspace:*"
+  }
+}

@@ -12,8 +12,10 @@
     "@linkmap/indexer": "workspace:*",
     "@linkmap/plugin-fw-express": "workspace:*",
     "@linkmap/plugin-fw-fastapi": "workspace:*",
+    "@linkmap/plugin-fw-jvm-http": "workspace:*",
     "@linkmap/plugin-fw-react": "workspace:*",
     "@linkmap/plugin-fw-retrofit": "workspace:*",
+    "@linkmap/plugin-lang-java": "workspace:*",
     "@linkmap/plugin-lang-kotlin": "workspace:*",
     "@linkmap/plugin-lang-python": "workspace:*",
     "@linkmap/plugin-lang-typescript": "workspace:*"

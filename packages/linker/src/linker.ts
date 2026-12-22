@@ -17,7 +17,7 @@ import { composeExpressPaths } from './express-routes.js';
 import { composeFastapiPaths } from './fastapi-routes.js';
 import { type EndpointTarget, matchHttpCall, THRESHOLDS } from './http-matcher.js';
 import { NodeIndex } from './node-index.js';
-import { normalizePath } from './paths.js';
+import { joinPaths, normalizePath } from './paths.js';
 
 const HTTP_PRODUCER = 'linker/http@1';
 const SYMBOL_PRODUCER = 'linker/symbol@1';
@@ -47,10 +47,16 @@ export function computeLinks(input: LinkInput): LinkResult {
     }
   }
 
+  const retrofitBases = retrofitBasePaths(index);
   for (const ref of input.references) {
     if (ref.type === 'symbol') linkSymbol(ref, index, result);
     else if (!isIgnoredHost(ref, input.ignoredHosts) && viaWrapper(ref, index))
-      linkHttp(ref, endpoints, input.decisions.get(ref.id), result);
+      linkHttp(
+        withRetrofitBase(ref, retrofitBases),
+        endpoints,
+        input.decisions.get(ref.id),
+        result,
+      );
   }
   return result.build();
 }
@@ -68,6 +74,37 @@ export function linkWorkspace(repository: GraphRepository): LinkResult {
 }
 
 const MAX_CANDIDATES = 5;
+
+/** Names shared with plugin-fw-retrofit (kept as strings so the linker does not depend on it). */
+const RETROFIT_BASE_PROP = 'retrofitBasePaths';
+const RETROFIT_RELATIVE = 'Retrofit baseUrl';
+
+/**
+ * Each project's Retrofit base path, e.g. "/api/v1/" from `.baseUrl("https://host/api/v1/")`.
+ * Only used when the project sets exactly one, so a second client cannot skew every match.
+ */
+function retrofitBasePaths(index: NodeIndex): Map<string, string> {
+  const found = new Map<string, Set<string>>();
+  for (const file of index.allFileNodes()) {
+    const paths = file.props[RETROFIT_BASE_PROP];
+    if (!Array.isArray(paths)) continue;
+    const set = found.get(file.projectId) ?? new Set<string>();
+    for (const p of paths) set.add(String(p));
+    found.set(file.projectId, set);
+  }
+  const bases = new Map<string, string>();
+  for (const [projectId, set] of found) if (set.size === 1) bases.set(projectId, [...set][0]!);
+  return bases;
+}
+
+function withRetrofitBase(
+  ref: HttpCallReference,
+  bases: ReadonlyMap<string, string>,
+): HttpCallReference {
+  if (ref.baseHint !== RETROFIT_RELATIVE) return ref;
+  const base = bases.get(ref.location.projectId);
+  return base ? { ...ref, url: joinPaths(base, ref.url) } : ref;
+}
 
 /**
  * Calls such as `apiFetch('/api/x')` only count when `apiFetch` resolves to a function marked
