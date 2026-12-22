@@ -199,6 +199,75 @@ importers:
         specifier: workspace:*
         version: link:../domain
 
+  packages/indexer:
+    dependencies:
+      '@linkmap/domain':
+        specifier: workspace:*
+        version: link:../domain
+      '@linkmap/plugin-sdk':
+        specifier: workspace:*
+        version: link:../plugin-sdk
+      ignore:
+        specifier: ^7.0.0
+        version: 7.0.18
+
+  packages/plugin-sdk:
+    dependencies:
+      '@linkmap/domain':
+        specifier: workspace:*
+        version: link:../domain
+      tree-sitter-wasms:
+        specifier: 0.1.13
+        version: 0.1.13
+      web-tree-sitter:
+        specifier: 0.22.6
+        version: 0.22.6
+
+  packages/plugins/fw-express:
+    dependencies:
+      '@linkmap/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../plugin-sdk
+      web-tree-sitter:
+        specifier: 0.22.6
+        version: 0.22.6
+    devDependencies:
+      '@linkmap/domain':
+        specifier: workspace:*
+        version: link:../../domain
+      '@linkmap/plugin-lang-typescript':
+        specifier: workspace:*
+        version: link:../lang-typescript
+
+  packages/plugins/fw-react:
+    dependencies:
+      '@linkmap/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../plugin-sdk
+      web-tree-sitter:
+        specifier: 0.22.6
+        version: 0.22.6
+    devDependencies:
+      '@linkmap/domain':
+        specifier: workspace:*
+        version: link:../../domain
+      '@linkmap/plugin-lang-typescript':
+        specifier: workspace:*
+        version: link:../lang-typescript
+
+  packages/plugins/lang-typescript:
+    dependencies:
+      '@linkmap/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../plugin-sdk
+      web-tree-sitter:
+        specifier: 0.22.6
+        version: 0.22.6
+    devDependencies:
+      '@linkmap/domain':
+        specifier: workspace:*
+        version: link:../../domain
+
 packages:
 
   '@biomejs/biome@2.6.11':
@@ -671,6 +740,10 @@ packages:
     engines: {node: ^8.16.0 || ^10.6.0 || >=11.0.0}
     os: [darwin]
 
+  ignore@7.0.18:
+    resolution: {integrity: sha512-bI/oTzsM5+A0ZoAToYlhqkGAsbmxf8P2umUxhZXW12h2OzBYmy5BqRITFzd7FIzbS7fK15X4t6JmyzXgzdel+g==}
+    engines: {node: '>= 4'}
+
   js-tokens@9.0.1:
     resolution: {integrity: sha512-mxa9E9ITFOt0ban3j6L5MpjwegGz6lBQmM1IJkWeBZGcMxto50+eWdjC/52xDbS2vy0k7vIMK0Fe2wfL9OQSpQ==}
 
@@ -748,6 +821,9 @@ packages:
   tinyspy@4.0.6:
     resolution: {integrity: sha512-u8KszXvGfU68hVcZpRHKG28T0krMuv2G5nDhiHaMLen/gIuFEgIJhaJuO69qjnXg5paSrbPMFfx3brNuN8eVSg==}
     engines: {node: '>=14.0.0'}
+
+  tree-sitter-wasms@0.1.13:
+    resolution: {integrity: sha512-wT+cR6DwaIz80/vho3AvSF0N4txuNx/5bcRKoXouOfClpxh/qqrF4URNLQXbbt8MaAxeksZcZd1j8gcGjc+QxQ==}
 
   tsx@4.23.16:
     resolution: {integrity: sha512-AdAQF29QXfohymtFo7DAJVTfkiWrfPNVxlfs0vrS9Sly/FZfPBJRG308k51LNHY6lxPCdjIlxKwCGVY2kyqmKA==}
@@ -834,6 +910,9 @@ packages:
         optional: true
       jsdom:
         optional: true
+
+  web-tree-sitter@0.22.6:
+    resolution: {integrity: sha512-hS87TH71Zd6mGAmYCvlgxeGDjqd9GTeqXNqTT+u0Gs51uIozNIaaq/kUAbV/Zf56jb2ZOyG8BxZs2GG9wbLi6Q==}
 
   why-is-node-running@2.3.0:
     resolution: {integrity: sha512-hUrmaWBdVDcxvYqnyh09zunKzROWjbZTiNy8dBEjkS7ehEDQibXJ7XvlmtbwuTclUiIyN+CyXQD4Vmko8fNm8w==}
@@ -1162,6 +1241,8 @@ snapshots:
   fsevents@2.3.3:
     optional: true
 
+  ignore@7.0.18: {}
+
   js-tokens@9.0.1: {}
 
   loupe@3.2.1: {}
@@ -1247,6 +1328,8 @@ snapshots:
 
   tinyspy@4.0.6: {}
 
+  tree-sitter-wasms@0.1.13: {}
+
   tsx@4.23.16:
     dependencies:
       esbuild: 0.28.2
@@ -1331,6 +1414,8 @@ snapshots:
       - terser
       - tsx
       - yaml
+
+  web-tree-sitter@0.22.6: {}
 
   why-is-node-running@2.3.0:
     dependencies:

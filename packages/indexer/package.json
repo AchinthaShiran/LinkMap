@@ -1,0 +1,14 @@
+{
+  "name": "@linkmap/indexer",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@linkmap/domain": "workspace:*",
+    "@linkmap/plugin-sdk": "workspace:*",
+    "ignore": "^7.0.0"
+  }
+}
