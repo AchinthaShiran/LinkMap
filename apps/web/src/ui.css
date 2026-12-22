@@ -3163,3 +3163,122 @@ kbd {
     transition: none;
   }
 }
+
+/*
+ * Compact sidebar: it always fits the window. Only the repository list scrolls, and only
+ * when there are more repositories than room.
+ */
+.sidebar {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  gap: 0.9rem;
+}
+
+.sidebar > .brand,
+.sidebar > .ws-row,
+.sidebar > .nav,
+.sidebar > .sidebar-foot {
+  flex-shrink: 0;
+}
+
+.ws-row {
+  display: flex;
+  gap: 0.35rem;
+  align-items: stretch;
+}
+
+.ws-row .ws-switch {
+  flex: 1;
+  min-width: 0;
+}
+
+.ws-row .icon-nav {
+  width: auto;
+  height: auto;
+  padding: 0 0.6rem;
+  border: 1px solid var(--border);
+}
+
+.sidebar .nav {
+  gap: 1px;
+}
+
+.sidebar .nav-item {
+  padding: 0.38rem 0.6rem;
+}
+
+.sidebar .nav-inbox {
+  margin-top: -0.45rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--border);
+}
+
+.sidebar .sidebar-section {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 3.5rem;
+}
+
+.sidebar-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-right: 0.15rem;
+}
+
+.sidebar-section-head h2 {
+  margin-bottom: 0;
+}
+
+.sidebar-section-head .icon-nav {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.sidebar .sidebar-section .lines {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-top: 0.3rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.sidebar .line-button {
+  padding: 0.3rem 0.5rem;
+}
+
+.sidebar-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.25rem;
+  padding-top: 0.6rem;
+}
+
+.icon-nav {
+  display: inline-grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.icon-nav:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.icon-nav[aria-current="page"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.icon-nav:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
