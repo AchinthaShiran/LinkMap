@@ -21,3 +21,15 @@ pnpm lint
 ## License
 
 Apache-2.0
+
+## Try it
+
+```sh
+pnpm install
+cd fixtures/shop
+npx tsx ../../apps/cli/src/main.ts init --name shop
+npx tsx ../../apps/cli/src/main.ts add web api
+npx tsx ../../apps/cli/src/main.ts scan
+npx tsx ../../apps/cli/src/main.ts trace Checkout "src/controllers/orders.js#createOrder"
+npx tsx ../../apps/cli/src/main.ts impact "GET /api/orders/:id"
+```
