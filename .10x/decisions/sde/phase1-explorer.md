@@ -1,7 +1,14 @@
 # SDE — phase1-explorer
 
-Built so far (22 tests passing, typecheck + lint clean):
+Built: 51 tests passing, typecheck and lint clean.
 
-- packages/domain, packages/graph-store, packages/plugin-sdk, packages/plugins/{lang-typescript,fw-react,fw-express}
+Phase 1 success criterion met on fixtures/shop: `linkmap trace Checkout src/controllers/orders.js#createOrder` goes component -> handler -> API client -> POST /api/orders -> controller.
 
-Deviations from plan: node:sqlite and web-tree-sitter instead of native modules (ADR-0002). Extraction is single-threaded for now (plan says worker pool) — tech debt, revisit when benchmarks exist.
+Tech debt:
+- Extraction single-threaded (plan: worker pool).
+- Linking is a full pass each scan (plan: incremental by key).
+- Fixture is easy; need a harder one (generic paths, nested routers, collisions).
+- Secret redaction in snippets missing; required before the daemon.
+- No file watcher; `scan` is manual.
+
+Bugs found and fixed: cross-project express mount collision; CLI `add` resolved paths against process cwd; plugin upgrades did not re-extract unchanged files.
