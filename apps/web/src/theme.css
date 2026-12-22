@@ -743,11 +743,6 @@ input {
   font-size: var(--t-h2);
 }
 
-.network-link:hover h2 {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-
 .network.missing .network-link {
   cursor: default;
   opacity: 0.6;
@@ -1187,11 +1182,6 @@ a.wordmark {
   margin-left: 0.45rem;
 }
 
-.link-groups > li:last-child {
-  border-left-color: transparent;
-  padding-bottom: 0;
-}
-
 .link-groups > li::before {
   content: "";
   position: absolute;
@@ -1234,12 +1224,6 @@ a.wordmark {
   background: repeating-linear-gradient(var(--ink) 0 4px, transparent 4px 7px);
 }
 
-.link-groups ul .code {
-  color: var(--pencil);
-  font-family: var(--font-code);
-  overflow-wrap: anywhere;
-}
-
 .link-groups ul .confidence {
   grid-column: 2 / -1;
 }
@@ -1263,10 +1247,6 @@ a.wordmark {
 
 .link-button:hover .station-name {
   text-decoration: underline;
-}
-
-.search input:focus {
-  background: var(--surface);
 }
 
 /* ---- assistant: Ask ---- */
@@ -1489,13 +1469,6 @@ a.wordmark {
   border: 1px solid var(--rule);
   border-radius: var(--radius-control);
   font: var(--t-small) / 1.55 var(--font-code);
-}
-
-.md pre code {
-  background: none;
-  border: 0;
-  padding: 0;
-  font-size: inherit;
 }
 
 .proposal {
@@ -1822,4 +1795,35 @@ a.wordmark {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* ---- refinements ----
+   States and nested variants of rules above. They sit last because they are more specific
+   than unrelated rules further up the file that share their final selector. */
+
+.network-link:hover h2 {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.link-groups > li:last-child {
+  border-left-color: transparent;
+  padding-bottom: 0;
+}
+
+.link-groups ul .code {
+  color: var(--pencil);
+  font-family: var(--font-code);
+  overflow-wrap: anywhere;
+}
+
+.search input:focus {
+  background: var(--surface);
+}
+
+.md pre code {
+  background: none;
+  border: 0;
+  padding: 0;
+  font-size: inherit;
 }
