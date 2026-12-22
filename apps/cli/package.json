@@ -14,6 +14,7 @@
     "@linkmap/linker": "workspace:*",
     "@linkmap/plugin-fw-express": "workspace:*",
     "@linkmap/plugin-fw-react": "workspace:*",
-    "@linkmap/plugin-lang-typescript": "workspace:*"
+    "@linkmap/plugin-lang-typescript": "workspace:*",
+    "@linkmap/daemon": "workspace:*"
   }
 }
