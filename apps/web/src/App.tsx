@@ -18,6 +18,7 @@ import {
 } from './api';
 import { Home } from './components/Home';
 import { ImpactPanel } from './components/ImpactPanel';
+import { LinksPanel } from './components/LinksPanel';
 import { MapCanvas } from './components/MapCanvas';
 import { Rail, type View } from './components/Rail';
 import { ReviewPanel } from './components/ReviewPanel';
@@ -30,6 +31,7 @@ type Panel =
   | { type: 'detail'; nodeId: string }
   | { type: 'impact'; nodeId: string }
   | { type: 'project'; projectId: string }
+  | { type: 'links'; from: string; to: string }
   | null;
 
 interface Route {
@@ -183,6 +185,9 @@ function WorkspacePage() {
           <>
             <div className="map-caption">
               <h1>{caption}</h1>
+              {!focus && !route && !traceFrom && data.stats.crossProject > 0 && (
+                <span className="muted">Select a line to list the calls behind it.</span>
+              )}
               {(focus || route) && (
                 <button
                   type="button"
@@ -216,6 +221,7 @@ function WorkspacePage() {
                   onSelect={(n) =>
                     traceFrom && n.kind !== 'project' ? void traceTo(n) : select(n)
                   }
+                  onSelectLink={(from, to) => setPanel({ type: 'links', from, to })}
                 />
               </ReactFlowProvider>
             )}
@@ -245,6 +251,8 @@ function WorkspacePage() {
               onSelect={select}
               onClose={() => setPanel({ type: 'detail', nodeId: panel.nodeId })}
             />
+          ) : panel?.type === 'links' ? (
+            <LinksPanel from={panel.from} to={panel.to} projects={projects} onSelect={select} />
           ) : panel?.type === 'project' ? (
             <ProjectPanel projectId={panel.projectId} projects={projects} onSelect={select} />
           ) : null}

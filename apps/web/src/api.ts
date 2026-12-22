@@ -1,5 +1,6 @@
 import type {
   ApiError,
+  CrossLink,
   FolderInspection,
   FolderListing,
   GraphNode,
@@ -94,6 +95,8 @@ export function workspaceApi(id: string) {
     graph: (focus?: string) =>
       call<GraphView>('GET', focus ? `${w}/graph?focus=${q(focus)}&depth=3` : `${w}/graph`),
     review: () => call<ReviewItem[]>('GET', `${w}/review`),
+    links: (from: string, to: string) =>
+      call<CrossLink[]>('GET', `${w}/links?from=${q(from)}&to=${q(to)}`),
     decide: (referenceId: string, targetNodeId: string | null) =>
       call<void>('POST', `${w}/decisions`, { referenceId, targetNodeId }),
     setHostIgnored: (host: string, ignored: boolean) =>

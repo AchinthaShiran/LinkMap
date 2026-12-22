@@ -42,6 +42,13 @@ export const CONFIDENCE_HELP: Record<Confidence, string> = {
   unresolved: 'No matching endpoint found',
 };
 
+/** The last folder and file name, e.g. "data/ShopApi.kt:23"; deep Kotlin and Java paths stay readable. */
+export function shortWhere(node: GraphNode): string {
+  if (!node.location) return node.qualifiedName;
+  const parts = node.location.path.split('/');
+  return `${parts.slice(-2).join('/')}:${node.location.startLine}`;
+}
+
 export function where(node: GraphNode): string {
   return node.location ? `${node.location.path}:${node.location.startLine}` : node.qualifiedName;
 }

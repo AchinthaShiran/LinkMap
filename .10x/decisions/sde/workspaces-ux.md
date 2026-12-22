@@ -1,6 +1,7 @@
 # SDE — workspaces-ux
 
 Built (branch feat/workspaces):
+
 - packages/workspaces: registry at ~/.linkmap/workspaces.json (LINKMAP_HOME overrides), managed workspaces under ~/.linkmap/workspaces/<slug>, one SQLite DB per workspace (ADR-0006).
 - Daemon: WorkspaceHub opens workspaces lazily; global routes /api/v1/workspaces and /folders; per-workspace routes under /api/v1/w/:ws; per-workspace scan lock.
 - CLI: `linkmap serve` serves every registered workspace; `linkmap workspaces` lists them; init/open register automatically.

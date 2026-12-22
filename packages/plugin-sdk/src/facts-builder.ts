@@ -142,7 +142,14 @@ export class FactsBuilder {
   symbolRef(
     syntax: Parser.SyntaxNode,
     producer: string,
-    ref: { kind: 'calls' | 'renders'; name: string; importedFrom?: string; fromNodeId?: string },
+    ref: {
+      kind: 'calls' | 'renders';
+      name: string;
+      importedFrom?: string;
+      fromNodeId?: string;
+      scope?: 'project';
+      receiverType?: string;
+    },
   ): void {
     const value: SymbolReference = {
       type: 'symbol',
@@ -155,6 +162,8 @@ export class FactsBuilder {
       name: ref.name,
     };
     if (ref.importedFrom) value.importedFrom = ref.importedFrom;
+    if (ref.scope) value.scope = ref.scope;
+    if (ref.receiverType) value.receiverType = ref.receiverType;
     this.references.push(ref.fromNodeId ? { ref: value } : { ref: value, range: rangeOf(syntax) });
   }
 

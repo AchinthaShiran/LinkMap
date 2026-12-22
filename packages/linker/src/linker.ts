@@ -103,6 +103,10 @@ function linkSymbol(ref: SymbolReference, index: NodeIndex, out: LinkBuilder): v
   } else {
     target = index.callableIn(projectId, path, ref.name);
     how = 'declared in the same file';
+    if (!target && ref.scope === 'project') {
+      target = index.uniqueCallable(projectId, ref.name, ref.receiverType);
+      if (target) how = `the only ${ref.name} in the project (${target.location?.path})`;
+    }
   }
   // Unknown names are library or global calls: not worth reporting as unresolved.
   if (!target || target.id === ref.fromNodeId) return;

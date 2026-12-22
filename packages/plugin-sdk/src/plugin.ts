@@ -1,7 +1,7 @@
 import type Parser from 'web-tree-sitter';
 import type { FactsBuilder } from './facts-builder.js';
 
-export type SourceLanguage = 'typescript' | 'tsx' | 'javascript' | 'python';
+export type SourceLanguage = 'typescript' | 'tsx' | 'javascript' | 'python' | 'kotlin';
 
 export interface ProjectInfo {
   id: string;
@@ -62,7 +62,7 @@ export function hasDependency(pkg: PackageJson | undefined, name: string): boole
 
 /** Test code declares throwaway apps and routes that are not part of the real system. */
 export function isTestPath(path: string): boolean {
-  return /(^|\/)(tests?|__tests__|spec)\/|(^|\/)test_[^/]*\.py$|_test\.py$|\.(test|spec)\.[cm]?[jt]sx?$/.test(
+  return /(^|\/)(tests?|__tests__|spec|androidTest)\/|(^|\/)test_[^/]*\.py$|_test\.py$|\.(test|spec)\.[cm]?[jt]sx?$/.test(
     path,
   );
 }

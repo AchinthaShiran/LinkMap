@@ -61,6 +61,7 @@ for (const file of [
   'tree-sitter-wasms/out/tree-sitter-typescript.wasm',
   'tree-sitter-wasms/out/tree-sitter-tsx.wasm',
   'tree-sitter-wasms/out/tree-sitter-python.wasm',
+  'tree-sitter-wasms/out/tree-sitter-kotlin.wasm',
 ]) {
   cpSync(sdkRequire.resolve(file), join(out, 'wasm', file.split('/').pop()));
 }

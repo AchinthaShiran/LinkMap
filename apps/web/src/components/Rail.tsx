@@ -97,6 +97,7 @@ export function describeTypes(types: readonly string[]): string {
     (f) => `${f.label.replace(/ \(.*\)$/, '')} ${f.role}`,
   );
   if (known.length > 0) return known.join(', ');
+  if (types.includes('android-app')) return 'Android app, no Retrofit found';
   if (types.includes('python')) return 'Python, no web framework found';
   if (types.includes('node')) return 'Node.js, no web framework found';
   return 'No supported framework found';

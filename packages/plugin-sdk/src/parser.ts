@@ -12,6 +12,7 @@ const GRAMMAR_FILES: Record<SourceLanguage, string> = {
   tsx: 'tree-sitter-wasms/out/tree-sitter-tsx.wasm',
   javascript: 'tree-sitter-wasms/out/tree-sitter-tsx.wasm',
   python: 'tree-sitter-wasms/out/tree-sitter-python.wasm',
+  kotlin: 'tree-sitter-wasms/out/tree-sitter-kotlin.wasm',
 };
 
 /** In the distributed bundle the WASM files sit in ./wasm next to it (ADR-0005). */

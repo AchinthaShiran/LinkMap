@@ -11,6 +11,8 @@ const ALWAYS_SKIPPED = [
   'build',
   'out',
   'coverage',
+  '.gradle',
+  '.idea',
   '.next',
   '.linkmap',
   // Python environments and caches

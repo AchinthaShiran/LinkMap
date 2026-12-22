@@ -14,7 +14,7 @@ import {
   useStore,
 } from '@xyflow/react';
 import { memo, useEffect, useMemo, useState } from 'react';
-import { KIND_LABEL, lineColour, title } from '../format';
+import { KIND_LABEL, lineColour, shortWhere, title } from '../format';
 import { describeTypes } from './Rail';
 import '@xyflow/react/dist/base.css';
 
@@ -86,9 +86,18 @@ interface MapCanvasProps {
   /** When set, only these nodes and edges are drawn at full strength (a traced route). */
   highlight: { nodes: Set<string>; edges: Set<string> } | null;
   onSelect(node: GraphNode): void;
+  /** Clicking the line between two repositories on the overview. */
+  onSelectLink?(from: string, to: string): void;
 }
 
-export function MapCanvas({ view, projects, selectedId, highlight, onSelect }: MapCanvasProps) {
+export function MapCanvas({
+  view,
+  projects,
+  selectedId,
+  highlight,
+  onSelect,
+  onSelectLink,
+}: MapCanvasProps) {
   const [positions, setPositions] = useState<Map<string, { x: number; y: number }> | null>(null);
   const flow = useReactFlow();
 
@@ -118,7 +127,7 @@ export function MapCanvas({ view, projects, selectedId, highlight, onSelect }: M
         setPositions(
           new Map((laid.children ?? []).map((c) => [c.id, { x: c.x ?? 0, y: c.y ?? 0 }])),
         );
-        requestAnimationFrame(() => flow.fitView({ padding: 0.12, maxZoom: 1.4, minZoom: 0.5 }));
+        requestAnimationFrame(() => flow.fitView(fitOptions(view)));
       });
     return () => {
       cancelled = true;
@@ -129,12 +138,10 @@ export function MapCanvas({ view, projects, selectedId, highlight, onSelect }: M
   const width = useStore((s) => s.width);
   useEffect(() => {
     if (width > 0 && positions) {
-      const frame = requestAnimationFrame(() =>
-        flow.fitView({ padding: 0.12, maxZoom: 1.4, minZoom: 0.5 }),
-      );
+      const frame = requestAnimationFrame(() => flow.fitView(fitOptions(view)));
       return () => cancelAnimationFrame(frame);
     }
-  }, [width, positions, flow]);
+  }, [width, positions, flow, view]);
 
   const connected = useMemo(() => new Set(view.edges.flatMap((e) => [e.src, e.dst])), [view.edges]);
   const nodes = useMemo<StationNode[]>(
@@ -154,7 +161,7 @@ export function MapCanvas({ view, projects, selectedId, highlight, onSelect }: M
               ? connected.has(n.id)
                 ? describeTypes((n.props.types as string[] | undefined) ?? [])
                 : 'No links to other repositories'
-              : n.location?.path,
+              : n.location && shortWhere(n).replace(/:\d+$/, ''),
         },
         draggable: false,
         connectable: false,
@@ -171,6 +178,7 @@ export function MapCanvas({ view, projects, selectedId, highlight, onSelect }: M
         : lineColour(byId.get(e.src)?.projectId ?? '', projects);
       const dimmed = highlight !== null && !highlight.edges.has(e.id);
       const count = 'count' in e ? e.count : undefined;
+      const between = byId.get(e.src)?.kind === 'project' && byId.get(e.dst)?.kind === 'project';
       return {
         id: e.id,
         source: e.src,
@@ -186,7 +194,15 @@ export function MapCanvas({ view, projects, selectedId, highlight, onSelect }: M
         },
         labelStyle: { fontFamily: 'var(--font-ui)', fontSize: 12, fill: '#1d2a33' },
         labelBgStyle: { fill: '#eef2ef' },
-        focusable: false,
+        focusable: between,
+        interactionWidth: between ? 28 : 10,
+        data: { between },
+        ...(between
+          ? {
+              className: 'between',
+              ariaLabel: `Show the links behind ${edgeLabel(count ?? 0, e.kind)}`,
+            }
+          : {}),
       };
     });
   }, [view, projects, highlight]);
@@ -197,6 +213,9 @@ export function MapCanvas({ view, projects, selectedId, highlight, onSelect }: M
       edges={edges}
       nodeTypes={nodeTypes}
       onNodeClick={(_e, n) => onSelect((n as StationNode).data.node)}
+      onEdgeClick={(_e, edge) => {
+        if (edge.data?.between) onSelectLink?.(edge.source, edge.target);
+      }}
       nodesDraggable={false}
       nodesConnectable={false}
       minZoom={0.2}
@@ -207,6 +226,21 @@ export function MapCanvas({ view, projects, selectedId, highlight, onSelect }: M
       <Controls showInteractive={false} position="bottom-left" />
     </ReactFlow>
   );
+}
+
+/**
+ * The overview fits everything. A focus view fits the centre and its direct neighbours, so
+ * labels stay readable on long chains; the rest is a pan away.
+ */
+function fitOptions(view: GraphView) {
+  const base = { padding: 0.12, maxZoom: 1.4, minZoom: 0.5 };
+  if (!view.focus) return base;
+  const near = new Set([view.focus]);
+  for (const e of view.edges) {
+    if (e.src === view.focus) near.add(e.dst);
+    if (e.dst === view.focus) near.add(e.src);
+  }
+  return { ...base, nodes: [...near].map((id) => ({ id })) };
 }
 
 const EDGE_NOUN: Record<string, [string, string]> = {

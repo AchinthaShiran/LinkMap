@@ -2,6 +2,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type {
+  CrossLink,
   FolderInspection,
   FolderListing,
   GraphView,
@@ -101,6 +102,16 @@ describe('daemon', () => {
     const view = (await api('GET', '/graph')).json<GraphView>();
     expect(view.nodes.map((n) => n.kind)).toEqual(['project', 'project']);
     expect(view.edges).toMatchObject([{ kind: 'http_calls', count: 6 }]);
+
+    const [line] = view.edges;
+    const links = (await api('GET', `/links?from=${line!.src}&to=${line!.dst}`)).json<
+      CrossLink[]
+    >();
+    expect(links).toHaveLength(6);
+    expect(links.every((l) => l.from.projectId === line!.src && l.to.kind === 'endpoint')).toBe(
+      true,
+    );
+    expect((await api('GET', `/links?from=${line!.dst}&to=${line!.src}`)).json()).toEqual([]);
   });
 
   it('returns node detail, focus view, impact and trace', async () => {

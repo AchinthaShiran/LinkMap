@@ -7,6 +7,7 @@ import {
   AddProjectBody,
   API_PREFIX,
   CreateWorkspaceBody,
+  type CrossLink,
   DecisionBody,
   type FolderInspection,
   type FolderListing,
@@ -15,6 +16,7 @@ import {
   type GraphView,
   IgnoreHostBody,
   type ImpactResponse,
+  LinksQuery,
   type NodeDetail,
   type RelatedNode,
   type ReviewItem,
@@ -246,6 +248,12 @@ export async function createServer(options: DaemonOptions): Promise<FastifyInsta
         return q.focus ? focusView(repo, nodeIn(repo, q.focus), q.depth) : systemView(repo);
       });
 
+      scoped.get('/links', async (req): Promise<CrossLink[]> => {
+        const { repo } = ws(req);
+        const q = parse(LinksQuery, req.query);
+        return crossLinks(repo, q.from, q.to);
+      });
+
       scoped.get('/review', async (req): Promise<ReviewItem[]> => reviewItems(ws(req).repo));
 
       scoped.post('/decisions', async (req, reply) => {
@@ -364,6 +372,19 @@ function systemView(repo: GraphRepository): GraphView {
     }
   }
   return { nodes, edges: [...counts.values()] };
+}
+
+/** Every dependency edge from a node in one repository to a node in another. */
+function crossLinks(repo: GraphRepository, from: string, to: string): CrossLink[] {
+  const links: CrossLink[] = [];
+  for (const node of repo.findNodes({})) {
+    if (node.projectId !== from) continue;
+    for (const edge of repo.edgesOf(node.id, 'out', DEPENDENCY_EDGES)) {
+      const target = repo.getNode(edge.dst);
+      if (target?.projectId === to) links.push({ edge, from: node, to: target });
+    }
+  }
+  return links.sort((a, b) => a.to.name.localeCompare(b.to.name));
 }
 
 /** Neighbourhood of a node, both directions, without structural edges. */
