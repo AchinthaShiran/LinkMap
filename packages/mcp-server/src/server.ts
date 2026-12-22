@@ -1,10 +1,16 @@
 import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import type { GraphEdge, GraphNode, GraphRepository, Project } from '@linkmap/domain';
+import type {
+  GraphEdge,
+  GraphNode,
+  GraphRepository,
+  HttpCallReference,
+  Project,
+} from '@linkmap/domain';
 import { DEPENDENCY_EDGES, findPath, traverse } from '@linkmap/graph-engine';
 import { walkProject } from '@linkmap/indexer';
 import { type UncertainCall, uncertainCalls } from '@linkmap/link-check';
-import { linkWorkspace } from '@linkmap/linker';
+import { linkWorkspace, normalizePath } from '@linkmap/linker';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
@@ -489,10 +495,20 @@ export function createLinkMapMcpServer(options: ServerOptions): McpServer {
       },
     },
     ({ workspace, include_answered, limit }) => {
-      const { repo } = pick(workspace);
+      const { info, repo } = pick(workspace);
       const calls = uncertainCalls(repo, { includeAnswered: include_answered === true });
-      if (calls.length === 0) return 'No uncertain links left to check.';
-      return renderCalls(calls, limit ?? 10);
+      const rest = reviewBreakdown(repo, new Set(calls.map((c) => c.referenceId)));
+      const footer = [rest, openLink(info.id, 'view=review')].filter(Boolean).join('\n');
+      if (calls.length === 0) {
+        return [
+          'No calls need a pick from you right now.',
+          rest
+            ? 'The review list in LinkMap is not empty, though. Tell the user exactly this:'
+            : 'The review list in LinkMap is empty too.',
+          footer,
+        ].join('\n');
+      }
+      return `${renderCalls(calls, limit ?? 10)}\n\n${footer}`;
     },
   );
 
@@ -652,6 +668,48 @@ ${renderCalls(calls, 25)}`;
   };
 
   return server;
+}
+
+/**
+ * Why items in LinkMap's review list are not offered to the agent: picks waiting for a person,
+ * calls to outside services, and calls no endpoint resembles. Empty when nothing else waits.
+ */
+function reviewBreakdown(repo: GraphRepository, offered: ReadonlySet<string>): string {
+  const waiting = new Map<string, HttpCallReference>();
+  for (const ref of repo.unresolvedReferences()) if (ref.type === 'http') waiting.set(ref.id, ref);
+  const refs = new Map(repo.allReferences().map((r) => [r.id, r]));
+  for (const node of repo.findNodes({})) {
+    for (const edge of repo.edgesOf(node.id, 'out', ['http_calls'])) {
+      if (edge.confidence !== 'inferred') continue;
+      for (const ev of repo.evidenceFor(edge.id)) {
+        const ref = ev.referenceId ? refs.get(ev.referenceId) : undefined;
+        if (ref?.type === 'http') waiting.set(ref.id, ref);
+      }
+    }
+  }
+  const ai = repo.aiSuggestions();
+  const hosts = new Set<string>();
+  let picked = 0;
+  let outside = 0;
+  let unmatched = 0;
+  for (const ref of waiting.values()) {
+    if (offered.has(ref.id)) continue;
+    const host = normalizePath(ref.url).externalHost;
+    if (host) {
+      outside++;
+      hosts.add(host);
+    } else if (ai.has(ref.id)) picked++;
+    else unmatched++;
+  }
+  const lines = [
+    picked &&
+      `- ${picked} already have a pick (from an AI check or an agent) waiting for the user to confirm or change in LinkMap's review list.`,
+    outside &&
+      `- ${outside} call outside services (${[...hosts].slice(0, 5).join(', ')}${hosts.size > 5 ? ', …' : ''}). The user can ignore a service there, or leave them.`,
+    unmatched &&
+      `- ${unmatched} have no endpoint in the workspace that looks like them, so there is nothing to choose between. The user can link them by hand or ignore them.`,
+  ].filter((l): l is string => Boolean(l));
+  return lines.length ? `Still in LinkMap's review list:\n${lines.join('\n')}` : '';
 }
 
 function projectNames(repo: GraphRepository): Map<string, string> {

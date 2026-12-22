@@ -194,7 +194,10 @@ describe('LinkMap MCP server', () => {
   it('reviews uncertain links only where the user allowed it', async () => {
     const { call } = await connect('direct', 'accept');
     // The shop fixture leaves only an external call open, which is never sent for checking.
-    expect((await call('uncertain_links')).text).toBe('No uncertain links left to check.');
+    const listed = (await call('uncertain_links')).text;
+    expect(listed).toContain('No calls need a pick from you right now.');
+    // The one open call goes to an outside service, so the tool says so instead of nothing.
+    expect(listed).toContain('1 call outside services (analytics.example.com)');
     const external = repo.unresolvedReferences()[0];
     expect(external).toBeDefined();
     const suggest = await call('suggest_link', {
