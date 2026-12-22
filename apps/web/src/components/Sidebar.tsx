@@ -9,6 +9,7 @@ import { FolderPicker } from './FolderPicker';
 import { Icon, type IconName } from './Icon';
 import { describeTypes, type View } from './Rail';
 import { RepoAvatar } from './RepoAvatar';
+import { WorkspaceSwitcher } from './WorkspaceSwitcher';
 
 interface WorkspaceNav {
   workspace: WorkspaceResponse;
@@ -100,29 +101,7 @@ function WorkspaceSection({ nav }: { nav: WorkspaceNav }) {
   ];
   return (
     <>
-      <label className="switcher">
-        <span className="visually-hidden">Workspace</span>
-        <select
-          value={workspace.id}
-          onChange={(e) =>
-            navigate(
-              e.target.value === '' ? { page: 'home' } : { page: 'workspace', id: e.target.value },
-            )
-          }
-        >
-          {(workspaces.data ?? [])
-            .filter((w) => !w.missing)
-            .map((w) => (
-              <option key={w.id} value={w.id}>
-                {w.name}
-              </option>
-            ))}
-          {!workspaces.data?.some((w) => w.id === workspace.id) && (
-            <option value={workspace.id}>{workspace.name}</option>
-          )}
-          <option value="">All workspaces</option>
-        </select>
-      </label>
+      <WorkspaceSwitcher workspace={workspace} workspaces={workspaces.data ?? []} />
 
       <div className="nav">
         {views.map((v) => (

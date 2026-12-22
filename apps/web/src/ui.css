@@ -286,11 +286,135 @@ kbd {
   display: block;
 }
 
-.switcher select {
+.ws-switch {
+  position: relative;
+}
+
+.ws-current,
+.ws-option {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
   width: 100%;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ws-current {
   background: var(--surface-2);
   border-color: var(--border);
+}
+
+.ws-current:hover,
+.ws-current[aria-expanded="true"] {
+  border-color: var(--accent);
+}
+
+.ws-mono {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--accent);
   font-weight: 700;
+  font-size: 0.85rem;
+}
+
+.ws-text {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  line-height: 1.25;
+}
+
+.ws-name {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ws-sub {
+  color: var(--muted);
+  font-size: var(--t-small);
+}
+
+.ws-caret {
+  flex-shrink: 0;
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+
+.ws-current[aria-expanded="true"] .ws-caret {
+  transform: rotate(180deg);
+}
+
+.ws-menu {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  padding: 0.35rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+}
+
+.ws-menu ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 16rem;
+  overflow-y: auto;
+}
+
+.ws-menu-label {
+  margin: 0.2rem 0.55rem 0.35rem;
+  color: var(--muted);
+  font-size: var(--t-small);
+}
+
+.ws-option:hover,
+.ws-option:focus-visible {
+  background: var(--surface-2);
+  outline: none;
+}
+
+.ws-option[aria-current="true"] {
+  background: var(--accent-soft);
+}
+
+.ws-option svg {
+  color: var(--accent);
+}
+
+.ws-all {
+  margin-top: 0.3rem;
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 8px 8px;
+  padding-top: 0.6rem;
+  color: var(--muted);
+}
+
+.ws-all svg {
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ws-caret {
+    transition: none;
+  }
 }
 
 .nav {
@@ -2578,14 +2702,99 @@ kbd {
   border-top: 1px solid var(--border);
 }
 
-/* A ledger: the kind in a narrow margin column, tinted, so the list scans by kind. */
+/*
+ * A ledger: the kind in a narrow margin column, tinted, so the list scans by kind. Collapsed
+ * rows share one height (title and a two-line excerpt); the open row shows everything.
+ */
 .note {
   --kind: var(--muted);
-  display: grid;
-  grid-template-columns: 7rem minmax(0, 1fr);
-  gap: 1.25rem;
-  padding: 1.1rem 0;
   border-bottom: 1px solid var(--border);
+}
+
+.note-row {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr) auto;
+  gap: 1.25rem;
+  width: 100%;
+  min-height: 5.25rem;
+  padding: 0.9rem 0.5rem 0.9rem 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.note-row:hover {
+  background: var(--surface-2);
+}
+
+.note-row:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.note-summary {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.note-title {
+  font-weight: 700;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note.open .note-title {
+  white-space: normal;
+  font-size: var(--t-h3);
+}
+
+.note-excerpt {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--t-small);
+  line-height: 1.45;
+}
+
+.note-when {
+  display: grid;
+  justify-items: end;
+  align-content: start;
+  gap: 0.25rem;
+  color: var(--muted);
+  font-size: var(--t-small);
+  white-space: nowrap;
+}
+
+.note-stale-dot {
+  color: var(--warn);
+}
+
+.note.open .note-main {
+  padding: 0 0.5rem 1.1rem calc(7rem + 1.25rem);
+}
+
+@media (max-width: 40rem) {
+  .note-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .note-row .note-kind {
+    grid-column: 1 / -1;
+  }
+
+  .note.open .note-main {
+    padding-left: 0.6rem;
+  }
 }
 
 .note.kind-decision {
@@ -2611,6 +2820,7 @@ kbd {
 .note-kind {
   display: flex;
   flex-direction: column;
+  align-self: start;
   gap: 0.3rem;
   padding-left: 0.6rem;
   border-left: 3px solid var(--kind);
@@ -2622,12 +2832,6 @@ kbd {
 .note-pin {
   color: var(--muted);
   font-weight: 400;
-}
-
-.note-main h2 {
-  margin: 0 0 0.4rem;
-  font-size: var(--t-h3);
-  line-height: 1.35;
 }
 
 .note-stale {

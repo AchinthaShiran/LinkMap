@@ -483,6 +483,9 @@ importers:
 
   packages/mcp-server:
     dependencies:
+      '@linkmap/api-contract':
+        specifier: workspace:*
+        version: link:../api-contract
       '@linkmap/domain':
         specifier: workspace:*
         version: link:../domain
