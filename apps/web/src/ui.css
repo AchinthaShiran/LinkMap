@@ -4031,18 +4031,35 @@ h3,
   border-color: var(--accent);
 }
 
-/* Ask sits on the left, just past the zoom buttons; the map key takes the right corner. */
-.ask-fab {
-  right: auto;
-  left: calc(var(--rail) + 4rem);
-}
-
+/* The map key sits on the left, past the zoom buttons; Ask keeps the right corner. */
 .legend {
-  right: 1rem;
+  right: auto;
+  left: 3.5rem;
 }
 
-@media (max-width: 760px) {
-  .ask-fab {
-    left: 4rem;
-  }
+/* Remove a repository: the bin shows on hover or focus, then asks to confirm. */
+.sidebar .line {
+  display: flex;
+  align-items: center;
+}
+
+.sidebar .line .line-button {
+  flex: 1;
+  min-width: 0;
+}
+
+.sidebar .line-remove {
+  flex-shrink: 0;
+  opacity: 0;
+}
+
+.sidebar .line:hover .line-remove,
+.sidebar .line-remove:focus-visible {
+  opacity: 1;
+}
+
+.sidebar .line-confirm {
+  display: flex;
+  flex-shrink: 0;
+  gap: 0.25rem;
 }
