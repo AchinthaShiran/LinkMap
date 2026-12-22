@@ -88,6 +88,8 @@ export interface GraphStats {
   nodes: number;
   edges: number;
   byConfidence: Partial<Record<Confidence, number>>;
+  /** Links whose two ends sit in different repositories. */
+  crossProject: number;
   unresolved: number;
   /** When any file was last indexed; undefined before the first scan. */
   lastIndexedAt?: string;

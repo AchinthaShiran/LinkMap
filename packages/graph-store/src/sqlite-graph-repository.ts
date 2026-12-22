@@ -370,6 +370,9 @@ export class SqliteGraphRepository implements GraphRepository {
       nodes: count('SELECT COUNT(*) AS n FROM node'),
       edges: count('SELECT COUNT(*) AS n FROM edge'),
       byConfidence,
+      crossProject: count(
+        "SELECT COUNT(*) AS n FROM edge e JOIN node a ON a.id = e.src JOIN node b ON b.id = e.dst WHERE e.origin = 'link' AND a.project_id <> b.project_id",
+      ),
       unresolved: count('SELECT COUNT(*) AS n FROM unresolved'),
       ...lastIndexed(this.db),
     };

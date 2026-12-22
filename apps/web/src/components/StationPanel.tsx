@@ -1,6 +1,6 @@
 import type { GraphNode, Project, RelatedNode } from '@linkmap/api-contract';
 import { useQuery } from '@tanstack/react-query';
-import { api } from '../api';
+import { useWorkspace } from '../api';
 import { CONFIDENCE_HELP, EDGE_LABEL, KIND_LABEL, lineColour, title, where } from '../format';
 
 interface StationPanelProps {
@@ -15,7 +15,8 @@ interface StationPanelProps {
 
 export function StationPanel(props: StationPanelProps) {
   const { nodeId, projects, traceFrom } = props;
-  const detail = useQuery({ queryKey: ['node', nodeId], queryFn: () => api.node(nodeId) });
+  const ws = useWorkspace();
+  const detail = useQuery({ queryKey: ws.key('node', nodeId), queryFn: () => ws.api.node(nodeId) });
 
   if (detail.isPending) return <p className="muted">Loading…</p>;
   if (detail.isError) return <p className="notice error">{detail.error.message}</p>;

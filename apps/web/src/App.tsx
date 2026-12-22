@@ -1,15 +1,30 @@
-import type { GraphNode, GraphView, Project, TraceResponse } from '@linkmap/api-contract';
+import type {
+  GraphNode,
+  GraphView,
+  Project,
+  ScanResponse,
+  TraceResponse,
+} from '@linkmap/api-contract';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ReactFlowProvider } from '@xyflow/react';
 import { useMemo, useState } from 'react';
-import { ApiFailure, api } from './api';
+import {
+  ApiFailure,
+  api,
+  useWorkspace,
+  WorkspaceContext,
+  type WorkspaceContextValue,
+  workspaceApi,
+} from './api';
+import { Home } from './components/Home';
 import { ImpactPanel } from './components/ImpactPanel';
 import { MapCanvas } from './components/MapCanvas';
 import { Rail, type View } from './components/Rail';
 import { ReviewPanel } from './components/ReviewPanel';
 import { SearchBox } from './components/SearchBox';
 import { StationPanel } from './components/StationPanel';
-import { KIND_LABEL, lineColour, title } from './format';
+import { KIND_LABEL, lineColour, plural, timeAgo, title } from './format';
+import { navigate, useLocation } from './router';
 
 type Panel =
   | { type: 'detail'; nodeId: string }
@@ -24,20 +39,57 @@ interface Route {
 }
 
 export function App() {
+  const location = useLocation();
+  return location.page === 'home' ? (
+    <div className="shell home-shell">
+      <Topbar />
+      <Home />
+    </div>
+  ) : (
+    <WorkspaceView key={location.id} id={location.id} />
+  );
+}
+
+function WorkspaceView({ id }: { id: string }) {
+  const context = useMemo<WorkspaceContextValue>(
+    () => ({ id, api: workspaceApi(id), key: (...parts) => ['ws', id, ...parts] }),
+    [id],
+  );
+  return (
+    <WorkspaceContext.Provider value={context}>
+      <WorkspacePage />
+    </WorkspaceContext.Provider>
+  );
+}
+
+function WorkspacePage() {
+  const ws = useWorkspace();
   const client = useQueryClient();
   const [view, setView] = useState<View>('map');
   const [focus, setFocus] = useState<GraphNode | null>(null);
   const [panel, setPanel] = useState<Panel>(null);
   const [traceFrom, setTraceFrom] = useState<GraphNode | null>(null);
   const [route, setRoute] = useState<Route | null>(null);
+  const [lastScan, setLastScan] = useState<ScanResponse | null>(null);
 
-  const workspace = useQuery({ queryKey: ['workspace'], queryFn: api.workspace });
+  const workspace = useQuery({ queryKey: ws.key('workspace'), queryFn: ws.api.workspace });
   const graph = useQuery({
-    queryKey: ['graph', focus?.id ?? 'system'],
-    queryFn: () => api.graph(focus?.id),
+    queryKey: ws.key('graph', focus?.id ?? 'system'),
+    queryFn: () => ws.api.graph(focus?.id),
     enabled: workspace.isSuccess,
   });
-  const scan = useMutation({ mutationFn: api.scan, onSuccess: () => client.invalidateQueries() });
+  const refresh = () =>
+    Promise.all([
+      client.invalidateQueries({ queryKey: ws.key() }),
+      client.invalidateQueries({ queryKey: ['workspaces'] }),
+    ]);
+  const scan = useMutation({
+    mutationFn: ws.api.scan,
+    onSuccess: (result) => {
+      setLastScan(result);
+      return refresh();
+    },
+  });
 
   const select = (node: GraphNode) => {
     setView('map');
@@ -52,7 +104,7 @@ export function App() {
 
   const traceTo = async (to: GraphNode) => {
     if (!traceFrom) return;
-    const result = await api.trace(traceFrom.id, to.id);
+    const result = await ws.api.trace(traceFrom.id, to.id);
     setRoute({ from: traceFrom, to, result });
     setTraceFrom(null);
     setPanel({ type: 'detail', nodeId: to.id });
@@ -71,9 +123,9 @@ export function App() {
   }, [route, graph.data]);
 
   if (workspace.isError) return <Unavailable error={workspace.error} />;
-  if (!workspace.data) return <p className="map-empty">Loading the workspace…</p>;
-  const ws = workspace.data;
-  const projects = ws.projects;
+  if (!workspace.data) return <p className="map-empty">Opening the workspace…</p>;
+  const data = workspace.data;
+  const projects = data.projects;
 
   const caption = route
     ? route.result.steps
@@ -85,40 +137,46 @@ export function App() {
 
   return (
     <div className="shell">
-      <header className="topbar">
-        <span className="wordmark">
-          <Wordmark />
-          LinkMap
-        </span>
-        <span className="workspace-name">{ws.name}</span>
+      <Topbar current={data.name}>
         <SearchBox onSelect={select} />
         <span className="spacer" />
-        <span className="muted" aria-live="polite">
-          {scan.isPending
-            ? 'Scanning…'
-            : scan.data
-              ? `Scanned: ${scan.data.indexed} changed file${scan.data.indexed === 1 ? '' : 's'}`
-              : `${ws.stats.nodes} items, ${ws.stats.edges} links`}
-        </span>
+        <ScanStatus
+          running={scan.isPending}
+          result={lastScan}
+          error={scan.error}
+          lastIndexedAt={data.stats.lastIndexedAt}
+          toCheck={data.stats.unresolved + (data.stats.byConfidence.inferred ?? 0)}
+          onDismiss={() => setLastScan(null)}
+        />
         <button
           type="button"
           className="button"
-          disabled={scan.isPending}
+          disabled={scan.isPending || projects.length === 0}
           onClick={() => scan.mutate()}
         >
-          Scan again
+          {scan.isPending ? 'Scanning…' : 'Scan again'}
         </button>
-      </header>
+      </Topbar>
 
-      <Rail workspace={ws} view={view} onView={setView} />
+      <Rail
+        workspace={data}
+        view={view}
+        onView={setView}
+        selectedProjectId={panel?.type === 'project' ? panel.projectId : null}
+        onSelectProject={(projectId) => {
+          setView('map');
+          setPanel({ type: 'project', projectId });
+        }}
+        onAdded={() => void refresh()}
+      />
 
       <main className="map" aria-label="Map">
         {projects.length === 0 ? (
           <div className="map-empty">
-            <h1>Add a repository to draw the map</h1>
+            <h1>Add the repositories of {data.name}</h1>
             <p>
-              Enter a folder path on the left. LinkMap reads the code on this machine, finds
-              components, functions and endpoints, and connects them across repositories.
+              Use <strong>Add a repository</strong> on the left. Add the frontend and the backend of
+              the same system, and LinkMap draws the calls between them.
             </p>
           </div>
         ) : (
@@ -196,18 +254,108 @@ export function App() {
   );
 }
 
+/** Wordmark (back to the workspace list) and, inside a workspace, the switcher. */
+function Topbar(props: { current?: string; children?: React.ReactNode }) {
+  const location = useLocation();
+  const workspaces = useQuery({ queryKey: ['workspaces'], queryFn: api.workspaces });
+  const currentId = location.page === 'workspace' ? location.id : '';
+  return (
+    <header className="topbar">
+      <a
+        className="wordmark"
+        href="/"
+        onClick={(e) => {
+          e.preventDefault();
+          navigate({ page: 'home' });
+        }}
+      >
+        <Wordmark />
+        LinkMap
+      </a>
+      {props.current !== undefined && (
+        <label className="switcher">
+          <span className="visually-hidden">Workspace</span>
+          <select
+            value={currentId}
+            onChange={(e) =>
+              navigate(
+                e.target.value === ''
+                  ? { page: 'home' }
+                  : { page: 'workspace', id: e.target.value },
+              )
+            }
+          >
+            {(workspaces.data ?? [])
+              .filter((w) => !w.missing)
+              .map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.name}
+                </option>
+              ))}
+            {!workspaces.data?.some((w) => w.id === currentId) && (
+              <option value={currentId}>{props.current}</option>
+            )}
+            <option value="">All workspaces…</option>
+          </select>
+        </label>
+      )}
+      {props.children}
+    </header>
+  );
+}
+
+/** While scanning: progress. After: what the scan found. Otherwise: how fresh the map is. */
+function ScanStatus(props: {
+  running: boolean;
+  result: ScanResponse | null;
+  error: Error | null;
+  lastIndexedAt: string | undefined;
+  toCheck: number;
+  onDismiss(): void;
+}) {
+  let text: React.ReactNode;
+  if (props.running) text = 'Reading changed files and linking…';
+  else if (props.error)
+    text = <span className="form-error">Scan failed: {props.error.message}</span>;
+  else if (props.result) {
+    const r = props.result;
+    const problems = r.errors.length + r.syntaxErrors.length;
+    text = (
+      <>
+        Scan finished: {plural(r.indexed, 'file')} read
+        {r.removed > 0 ? `, ${r.removed} removed` : ''}.{' '}
+        {props.toCheck > 0 ? `${plural(props.toCheck, 'link')} to check.` : 'Nothing to check.'}
+        {problems > 0 && (
+          <span className="form-error"> {plural(problems, 'file')} could not be read fully.</span>
+        )}{' '}
+        <button type="button" className="link-button" onClick={props.onDismiss}>
+          Dismiss
+        </button>
+      </>
+    );
+  } else {
+    text = props.lastIndexedAt ? `Scanned ${timeAgo(props.lastIndexedAt)}` : 'Not scanned yet';
+  }
+  return (
+    <span className="scan-status muted" aria-live="polite">
+      {text}
+    </span>
+  );
+}
+
 function ProjectPanel(props: {
   projectId: string;
   projects: readonly Project[];
   onSelect(node: GraphNode): void;
 }) {
   const { projects } = props;
+  const ws = useWorkspace();
   const nodes = useQuery({
-    queryKey: ['project-nodes', props.projectId],
-    queryFn: () => api.projectNodes(props.projectId),
+    queryKey: ws.key('project-nodes', props.projectId),
+    queryFn: () => ws.api.projectNodes(props.projectId),
   });
   const project = projects.find((p) => p.id === props.projectId);
-  const groups = ['component', 'endpoint', 'function', 'class'].map((kind) => ({
+  const groups = ['endpoint', 'component', 'function', 'class'].map((kind) => ({
     kind,
     nodes: (nodes.data ?? []).filter((n) => n.kind === kind),
   }));
@@ -296,15 +444,32 @@ function Wordmark() {
 }
 
 function Unavailable({ error }: { error: Error }) {
-  const noKey = error instanceof ApiFailure && error.status === 401;
+  const status = error instanceof ApiFailure ? error.status : 0;
+  const [heading, body] =
+    status === 401
+      ? [
+          'Open LinkMap from your terminal',
+          'This page needs the link printed by `linkmap serve`. It carries a key that keeps other sites and programs out of your workspaces.',
+        ]
+      : status === 404
+        ? ['This workspace no longer exists', 'It was removed from your list of workspaces.']
+        : status === 410
+          ? ['The folder of this workspace is gone', error.message]
+          : [
+              'LinkMap is not responding',
+              `Check that \`linkmap serve\` is still running, then reload. (${error.message})`,
+            ];
   return (
     <div className="map-empty">
-      <h1>{noKey ? 'Open LinkMap from your terminal' : 'LinkMap is not responding'}</h1>
-      <p>
-        {noKey
-          ? 'This page needs the link printed by `linkmap serve`. It carries a key that keeps other sites and programs out of your workspace.'
-          : `Check that \`linkmap serve\` is still running, then reload. (${error.message})`}
-      </p>
+      <h1>{heading}</h1>
+      <p>{body}</p>
+      {status !== 401 && status !== 0 && (
+        <p>
+          <button type="button" className="button" onClick={() => navigate({ page: 'home' })}>
+            Go to your workspaces
+          </button>
+        </p>
+      )}
     </div>
   );
 }

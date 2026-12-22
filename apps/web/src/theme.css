@@ -418,7 +418,7 @@ input {
   display: block;
   color: var(--pencil);
   font-family: var(--font-code);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -682,6 +682,423 @@ input {
 
   .topbar {
     flex-wrap: wrap;
+  }
+}
+
+/* ---- workspaces: home ---- */
+
+.home-shell {
+  grid-template-columns: 1fr;
+}
+
+.home {
+  overflow: auto;
+  padding: 3rem clamp(1.25rem, 6vw, 5rem) 4rem;
+}
+
+.home-head {
+  max-width: 40rem;
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 2.5rem;
+}
+
+.home-head h1 {
+  font-size: 2rem;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+}
+
+/* Workspaces read like a list of transit lines: name, the line itself, its status. */
+.networks {
+  list-style: none;
+  margin: 0 0 3rem;
+  padding: 0;
+  display: grid;
+  max-width: 64rem;
+}
+
+.network {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  gap: 1rem;
+  padding: 1.25rem 0;
+  border-top: 1px solid var(--rule);
+}
+
+.network:last-child {
+  border-bottom: 1px solid var(--rule);
+}
+
+.network-link {
+  display: grid;
+  gap: 0.6rem;
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--radius-control);
+}
+
+.network-link h2 {
+  font-size: var(--t-h2);
+}
+
+.network-link:hover h2 {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.network.missing .network-link {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.line-strip {
+  display: block;
+  max-width: 100%;
+  overflow: visible;
+}
+
+.strip-label {
+  font: 0.8125rem var(--font-ui);
+  fill: var(--pencil);
+}
+
+.strip-empty {
+  stroke: var(--rule);
+  stroke-width: 6;
+  stroke-dasharray: 8 6;
+}
+
+.network-status {
+  color: var(--pencil);
+}
+
+.remove {
+  padding: 0.25rem 0;
+}
+
+.confirm-remove {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: end;
+  max-width: 20rem;
+  text-align: right;
+}
+
+.button.danger {
+  background: var(--signal);
+  border-color: var(--signal);
+}
+
+.new-network {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 36rem;
+}
+
+.new-network label {
+  font-weight: 700;
+}
+
+.new-network-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.new-network input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  background: var(--paper-raised);
+}
+
+/* ---- topbar additions ---- */
+
+a.wordmark {
+  color: inherit;
+  text-decoration: none;
+}
+
+.switcher select {
+  padding: 0.3rem 1.8rem 0.3rem 0.6rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+  font: inherit;
+  font-weight: 700;
+  max-width: 14rem;
+}
+
+.scan-status {
+  font-size: var(--t-small);
+  text-align: right;
+  max-width: 28rem;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---- rail additions ---- */
+
+.line-button {
+  display: grid;
+  grid-template-columns: 1.6rem 1fr;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  padding: 0.3rem 0.4rem;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.line {
+  display: block;
+}
+
+.line-button:hover,
+.line-button[aria-current="true"] {
+  background: var(--paper-raised);
+}
+
+.line-button[aria-current="true"] {
+  box-shadow: inset 3px 0 0 var(--line);
+}
+
+.add-repo {
+  margin-top: 0.75rem;
+  width: 100%;
+}
+
+/* ---- review ---- */
+
+.tabs {
+  display: flex;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.tab {
+  display: flex;
+  gap: 0.4rem;
+  padding: 0.4rem 0.6rem;
+  border: 0;
+  background: none;
+  color: var(--pencil);
+  cursor: pointer;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -1px;
+}
+
+.tab[aria-selected="true"] {
+  color: var(--ink);
+  font-weight: 700;
+  border-bottom-color: var(--ink);
+}
+
+.review-group {
+  display: grid;
+  gap: 0.5rem;
+  padding-top: 0.5rem;
+}
+
+.review-group h3 {
+  display: flex;
+  gap: 0.4rem;
+  align-items: baseline;
+}
+
+.review-calls {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.call-line {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.call-line .call {
+  font-family: var(--font-code);
+  font-size: var(--t-small);
+  overflow-wrap: anywhere;
+}
+
+.call-line .method {
+  font-weight: 700;
+}
+
+.picker-toggle {
+  justify-self: start;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.picker .search {
+  width: 100%;
+}
+
+.ignored-hosts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.ignored-hosts li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* ---- folder picker ---- */
+
+.folder-picker {
+  width: min(44rem, calc(100vw - 2rem));
+  max-height: min(40rem, calc(100vh - 2rem));
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--paper-raised);
+  color: var(--ink);
+  box-shadow: 0 24px 64px rgb(29 42 51 / 0.25);
+}
+
+.folder-picker[open] {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto auto;
+}
+
+.folder-picker::backdrop {
+  background: rgb(29 42 51 / 0.35);
+}
+
+.folder-picker > header {
+  padding: 1.25rem 1.25rem 0.75rem;
+  display: grid;
+  gap: 0.25rem;
+}
+
+#picker-title {
+  font-size: var(--t-h2);
+}
+
+.picker-location {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0 1.25rem 0.75rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.current-path {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
+  color: var(--pencil);
+}
+
+.folder-list {
+  list-style: none;
+  margin: 0;
+  padding: 0.5rem;
+  overflow: auto;
+  min-height: 12rem;
+}
+
+.folder-list li {
+  display: flex;
+  align-items: center;
+}
+
+.folder {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.4rem 0.6rem;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.folder:hover {
+  background: var(--paper);
+}
+
+.folder[aria-pressed="true"] {
+  background: var(--paper);
+  box-shadow: inset 3px 0 0 var(--focus);
+}
+
+.folder-name {
+  font-weight: 700;
+}
+
+/* Plain folders are hollow; repositories are stations. */
+.folder-mark {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  border: 2px solid var(--rule);
+  flex: none;
+}
+
+.folder-mark.repo {
+  border-radius: 50%;
+  border: 3px solid var(--focus);
+  background: #fff;
+}
+
+.open-folder {
+  padding: 0.4rem 0.6rem;
+}
+
+.picker-preview {
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid var(--rule);
+  display: grid;
+  gap: 0.25rem;
+  min-height: 4.5rem;
+}
+
+.folder-picker > footer {
+  padding: 0.75rem 1.25rem 1.25rem;
+  justify-content: flex-end;
+}
+
+@media (max-width: 720px) {
+  .network {
+    grid-template-columns: 1fr;
+  }
+
+  .new-network-row {
+    flex-direction: column;
+  }
+
+  .scan-status {
+    display: none;
   }
 }
 

@@ -1,11 +1,20 @@
 import type { GraphNode } from '@linkmap/api-contract';
 import { useQuery } from '@tanstack/react-query';
 import { useDeferredValue, useEffect, useId, useRef, useState } from 'react';
-import { api } from '../api';
+import { useWorkspace } from '../api';
 import { KIND_LABEL, title } from '../format';
 
 /** Combobox: type, arrow through results, Enter to open. "/" focuses it from anywhere. */
-export function SearchBox(props: { onSelect(node: GraphNode): void }) {
+export function SearchBox(props: {
+  onSelect(node: GraphNode): void;
+  /** Only show these kinds, e.g. ['endpoint'] when choosing a link target. */
+  kinds?: string[];
+  label?: string;
+  placeholder?: string;
+  /** Pressing "/" anywhere focuses this box. Only one box per page should claim it. */
+  shortcut?: boolean;
+}) {
+  const ws = useWorkspace();
   const [text, setText] = useState('');
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -14,25 +23,28 @@ export function SearchBox(props: { onSelect(node: GraphNode): void }) {
   const listId = useId();
 
   const results = useQuery({
-    queryKey: ['search', deferred],
-    queryFn: () => api.search(deferred),
+    queryKey: ws.key('search', deferred),
+    queryFn: () => ws.api.search(deferred),
     enabled: deferred.length > 0,
     placeholderData: (prev) => prev,
   });
-  const items = deferred ? (results.data ?? []) : [];
+  const items = deferred
+    ? (results.data ?? []).filter((n) => !props.kinds || props.kinds.includes(n.kind))
+    : [];
+  const shortcut = props.shortcut ?? true;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const typing =
         e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
-      if (e.key === '/' && !typing) {
+      if (shortcut && e.key === '/' && !typing) {
         e.preventDefault();
         input.current?.focus();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [shortcut]);
 
   const choose = (node: GraphNode) => {
     props.onSelect(node);
@@ -50,8 +62,8 @@ export function SearchBox(props: { onSelect(node: GraphNode): void }) {
         aria-expanded={open && deferred.length > 0}
         aria-controls={listId}
         aria-activedescendant={items[active] ? `${listId}-${active}` : undefined}
-        aria-label="Search components, functions and endpoints"
-        placeholder="Search components, functions, endpoints  ( / )"
+        aria-label={props.label ?? 'Search components, functions and endpoints'}
+        placeholder={props.placeholder ?? 'Search components, functions, endpoints  ( / )'}
         value={text}
         onChange={(e) => {
           setText(e.target.value);

@@ -11,9 +11,11 @@ import {
   Position,
   ReactFlow,
   useReactFlow,
+  useStore,
 } from '@xyflow/react';
 import { memo, useEffect, useMemo, useState } from 'react';
 import { KIND_LABEL, lineColour, title } from '../format';
+import { describeTypes } from './Rail';
 import '@xyflow/react/dist/base.css';
 
 // The layout engine is large (~1.4 MB); load it only when the first map is drawn.
@@ -103,7 +105,7 @@ export function MapCanvas({ view, projects, selectedId, highlight, onSelect }: M
             'elk.algorithm': 'layered',
             'elk.direction': 'RIGHT',
             'elk.edgeRouting': 'ORTHOGONAL',
-            'elk.layered.spacing.nodeNodeBetweenLayers': '44',
+            'elk.layered.spacing.nodeNodeBetweenLayers': view.nodes.length <= 6 ? '140' : '44',
             'elk.spacing.nodeNode': '18',
             'elk.layered.nodePlacement.strategy': 'BRANDES_KOEPF',
           },
@@ -116,13 +118,25 @@ export function MapCanvas({ view, projects, selectedId, highlight, onSelect }: M
         setPositions(
           new Map((laid.children ?? []).map((c) => [c.id, { x: c.x ?? 0, y: c.y ?? 0 }])),
         );
-        requestAnimationFrame(() => flow.fitView({ padding: 0.08, maxZoom: 1.25, minZoom: 0.4 }));
+        requestAnimationFrame(() => flow.fitView({ padding: 0.12, maxZoom: 1.4, minZoom: 0.5 }));
       });
     return () => {
       cancelled = true;
     };
   }, [view, flow]);
 
+  // Fit again when the canvas changes width, e.g. when a side panel opens or closes.
+  const width = useStore((s) => s.width);
+  useEffect(() => {
+    if (width > 0 && positions) {
+      const frame = requestAnimationFrame(() =>
+        flow.fitView({ padding: 0.12, maxZoom: 1.4, minZoom: 0.5 }),
+      );
+      return () => cancelAnimationFrame(frame);
+    }
+  }, [width, positions, flow]);
+
+  const connected = useMemo(() => new Set(view.edges.flatMap((e) => [e.src, e.dst])), [view.edges]);
   const nodes = useMemo<StationNode[]>(
     () =>
       view.nodes.map((n) => ({
@@ -137,15 +151,15 @@ export function MapCanvas({ view, projects, selectedId, highlight, onSelect }: M
           dimmed: highlight !== null && !highlight.nodes.has(n.id),
           detail:
             n.kind === 'project'
-              ? ((n.props.types as string[] | undefined) ?? [])
-                  .filter((t) => t !== 'node')
-                  .join(', ')
+              ? connected.has(n.id)
+                ? describeTypes((n.props.types as string[] | undefined) ?? [])
+                : 'No links to other repositories'
               : n.location?.path,
         },
         draggable: false,
         connectable: false,
       })),
-    [view, positions, projects, selectedId, highlight],
+    [view, positions, projects, selectedId, highlight, connected],
   );
 
   const edges = useMemo<Edge[]>(() => {
@@ -162,7 +176,7 @@ export function MapCanvas({ view, projects, selectedId, highlight, onSelect }: M
         source: e.src,
         target: e.dst,
         type: 'smoothstep',
-        ...(count ? { label: `${count} ${e.kind === 'http_calls' ? 'requests' : e.kind}` } : {}),
+        ...(count ? { label: edgeLabel(count, e.kind) } : {}),
         markerEnd: { type: MarkerType.ArrowClosed, color: colour, width: 14, height: 14 },
         style: {
           stroke: colour,
@@ -193,4 +207,16 @@ export function MapCanvas({ view, projects, selectedId, highlight, onSelect }: M
       <Controls showInteractive={false} position="bottom-left" />
     </ReactFlow>
   );
+}
+
+const EDGE_NOUN: Record<string, [string, string]> = {
+  http_calls: ['request', 'requests'],
+  calls: ['call', 'calls'],
+  renders: ['render', 'renders'],
+  imports: ['import', 'imports'],
+};
+
+function edgeLabel(count: number, kind: string): string {
+  const [one, many] = EDGE_NOUN[kind] ?? [kind, kind];
+  return `${count} ${count === 1 ? one : many}`;
 }

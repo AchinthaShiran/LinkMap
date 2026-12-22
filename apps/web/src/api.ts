@@ -1,5 +1,7 @@
 import type {
   ApiError,
+  FolderInspection,
+  FolderListing,
   GraphNode,
   GraphView,
   ImpactResponse,
@@ -9,7 +11,9 @@ import type {
   ScanResponse,
   TraceResponse,
   WorkspaceResponse,
+  WorkspaceSummary,
 } from '@linkmap/api-contract';
+import { createContext, useContext } from 'react';
 
 const PREFIX = '/api/v1';
 const TOKEN_KEY = 'linkmap.token';
@@ -62,20 +66,54 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 
 const q = encodeURIComponent;
 
+/** Calls that are not tied to one workspace. */
 export const api = {
-  workspace: () => call<WorkspaceResponse>('GET', '/workspace'),
-  addProject: (path: string) => call<Project>('POST', '/projects', { path }),
-  removeProject: (id: string) => call<void>('DELETE', `/projects/${q(id)}`),
-  projectNodes: (id: string) => call<GraphNode[]>('GET', `/projects/${q(id)}/nodes`),
-  scan: () => call<ScanResponse>('POST', '/scan'),
-  search: (text: string) => call<GraphNode[]>('GET', `/search?q=${q(text)}&limit=12`),
-  node: (id: string) => call<NodeDetail>('GET', `/nodes/${q(id)}`),
-  impact: (id: string) => call<ImpactResponse>('GET', `/nodes/${q(id)}/impact`),
-  trace: (from: string, to: string) =>
-    call<TraceResponse>('GET', `/trace?from=${q(from)}&to=${q(to)}`),
-  graph: (focus?: string) =>
-    call<GraphView>('GET', focus ? `/graph?focus=${q(focus)}&depth=3` : '/graph'),
-  review: () => call<ReviewItem[]>('GET', '/review'),
-  decide: (referenceId: string, targetNodeId: string | null) =>
-    call<void>('POST', '/decisions', { referenceId, targetNodeId }),
+  workspaces: () => call<WorkspaceSummary[]>('GET', '/workspaces'),
+  createWorkspace: (name: string) => call<WorkspaceSummary>('POST', '/workspaces', { name }),
+  removeWorkspace: (id: string) => call<void>('DELETE', `/workspaces/${q(id)}`),
+  folders: (path?: string) =>
+    call<FolderListing>('GET', path ? `/folders?path=${q(path)}` : '/folders'),
+  inspectFolder: (path: string) =>
+    call<FolderInspection>('GET', `/folders/inspect?path=${q(path)}`),
 };
+
+/** Calls scoped to one workspace (ADR-0006). */
+export function workspaceApi(id: string) {
+  const w = `/w/${q(id)}`;
+  return {
+    workspace: () => call<WorkspaceResponse>('GET', `${w}/`),
+    addProject: (path: string) => call<Project>('POST', `${w}/projects`, { path }),
+    removeProject: (pid: string) => call<void>('DELETE', `${w}/projects/${q(pid)}`),
+    projectNodes: (pid: string) => call<GraphNode[]>('GET', `${w}/projects/${q(pid)}/nodes`),
+    scan: () => call<ScanResponse>('POST', `${w}/scan`),
+    search: (text: string) => call<GraphNode[]>('GET', `${w}/search?q=${q(text)}&limit=12`),
+    node: (nid: string) => call<NodeDetail>('GET', `${w}/nodes/${q(nid)}`),
+    impact: (nid: string) => call<ImpactResponse>('GET', `${w}/nodes/${q(nid)}/impact`),
+    trace: (from: string, to: string) =>
+      call<TraceResponse>('GET', `${w}/trace?from=${q(from)}&to=${q(to)}`),
+    graph: (focus?: string) =>
+      call<GraphView>('GET', focus ? `${w}/graph?focus=${q(focus)}&depth=3` : `${w}/graph`),
+    review: () => call<ReviewItem[]>('GET', `${w}/review`),
+    decide: (referenceId: string, targetNodeId: string | null) =>
+      call<void>('POST', `${w}/decisions`, { referenceId, targetNodeId }),
+    setHostIgnored: (host: string, ignored: boolean) =>
+      call<void>('POST', `${w}/ignored-hosts`, { host, ignored }),
+  };
+}
+
+export type WorkspaceApi = ReturnType<typeof workspaceApi>;
+
+export interface WorkspaceContextValue {
+  id: string;
+  api: WorkspaceApi;
+  /** Query key scoped to this workspace, so caches never mix between workspaces. */
+  key(...parts: unknown[]): unknown[];
+}
+
+export const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
+
+export function useWorkspace(): WorkspaceContextValue {
+  const value = useContext(WorkspaceContext);
+  if (!value) throw new Error('useWorkspace must be used inside a workspace view');
+  return value;
+}
