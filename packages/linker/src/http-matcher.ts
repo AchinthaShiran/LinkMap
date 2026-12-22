@@ -29,6 +29,8 @@ export function matchHttpCall(
   endpoints: readonly EndpointTarget[],
 ): HttpMatch[] {
   const call = normalizePath(ref.url);
+  // A URL that is entirely dynamic (e.g. `${base}${path}`) says nothing about its target.
+  if (!call.externalHost && !call.segments.some((s) => s !== WILDCARD)) return [];
   const matches: HttpMatch[] = [];
   for (const target of endpoints) {
     const match = scorePair(ref, call, target);

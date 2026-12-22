@@ -5,6 +5,7 @@ import {
   collectPyImports,
   type ExtractorPlugin,
   evaluatePyString,
+  isTestPath,
   type ProjectDetector,
   type PyImport,
 } from '@linkmap/plugin-sdk';
@@ -41,11 +42,13 @@ export interface FastapiFileInfo {
 /** Declares an endpoint for each `@router.<method>("/path")` and links it to its handler. */
 export const fastapiPlugin: ExtractorPlugin = {
   name: 'fw-fastapi',
-  version: '1',
+  version: '2',
   phase: 'declare',
   languages: ['python'],
   appliesTo: (project) => project.types.includes('fastapi-service'),
   extract(ctx) {
+    // Tests spin up throwaway apps; their routes are not part of the system.
+    if (isTestPath(ctx.file.path)) return;
     const root = ctx.file.tree.rootNode;
     const constants = collectPyConstants(root);
     const info: FastapiFileInfo = {

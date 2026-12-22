@@ -40,6 +40,11 @@ export interface HttpCallReference extends ReferenceBase {
   url: string;
   /** Set when the URL is built from a configured base such as an env variable. */
   baseHint?: string;
+  /**
+   * Set when the call goes through a function such as `apiFetch(path)`. It only counts as an
+   * HTTP call if that function turns out to be an HTTP wrapper (props.httpWrapper).
+   */
+  via?: { name: string; importedFrom?: string };
 }
 
 /** A call or render of a named symbol, resolved later within the project. */

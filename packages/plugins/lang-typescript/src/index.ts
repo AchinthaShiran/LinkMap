@@ -1,4 +1,9 @@
-import { collectImports, type ExtractionContext, type ExtractorPlugin } from '@linkmap/plugin-sdk';
+import {
+  calleeOf,
+  collectImports,
+  type ExtractionContext,
+  type ExtractorPlugin,
+} from '@linkmap/plugin-sdk';
 import type Parser from 'web-tree-sitter';
 
 const PRODUCER = 'lang-typescript@2';
@@ -12,7 +17,7 @@ const JSX_TYPES = ['jsx_element', 'jsx_self_closing_element', 'jsx_fragment'];
  */
 export const typescriptPlugin: ExtractorPlugin = {
   name: 'lang-typescript',
-  version: '2',
+  version: '3',
   phase: 'declare',
   languages: ['typescript', 'tsx', 'javascript'],
   appliesTo: () => true,
@@ -50,7 +55,7 @@ export const typescriptPlugin: ExtractorPlugin = {
     }
 
     for (const call of root.descendantsOfType('call_expression')) {
-      const callee = call.childForFieldName('function');
+      const callee = calleeOf(call);
       if (callee?.type !== 'identifier') continue;
       const importedFrom = imports.get(callee.text);
       ctx.facts.symbolRef(call, PRODUCER, {

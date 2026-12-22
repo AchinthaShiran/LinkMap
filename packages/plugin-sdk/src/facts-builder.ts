@@ -102,6 +102,12 @@ export class FactsBuilder {
     this.edges.push({ src, dst, kind });
   }
 
+  /** Adds props to a node this file declared, e.g. marking a function as an HTTP wrapper. */
+  setNodeProps(id: string, props: Record<string, unknown>): void {
+    const node = this.nodes.get(id);
+    if (node) Object.assign(node.props, props);
+  }
+
   setFileProps(props: Record<string, unknown>): void {
     const file = this.nodes.get(this.fileNodeId);
     if (file) Object.assign(file.props, props);
@@ -110,7 +116,12 @@ export class FactsBuilder {
   httpCall(
     syntax: Parser.SyntaxNode,
     producer: string,
-    call: { method?: string; url: string; baseHint?: string },
+    call: {
+      method?: string;
+      url: string;
+      baseHint?: string;
+      via?: { name: string; importedFrom?: string };
+    },
   ): void {
     const location = this.location(syntax);
     const ref: HttpCallReference = {
@@ -124,6 +135,7 @@ export class FactsBuilder {
     };
     if (call.method) ref.method = call.method.toUpperCase();
     if (call.baseHint) ref.baseHint = call.baseHint;
+    if (call.via) ref.via = call.via;
     this.references.push({ ref, range: rangeOf(syntax) });
   }
 

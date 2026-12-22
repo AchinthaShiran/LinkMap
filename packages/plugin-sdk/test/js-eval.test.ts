@@ -16,6 +16,8 @@ describe('evaluateString', () => {
     ["f('/api/orders/' + id + '/items')", { value: '/api/orders/{}/items' }],
     ["const BASE = '/api'; f(BASE + '/orders')", { value: '/api/orders' }],
     ['const P = `/orders`; f(`/api${P}`)', { value: '/api/orders' }],
+    ["f(`/api/v1/usage${fresh ? '?fresh=true' : ''}`)", { value: '/api/v1/usage' }],
+    ["f(`/api/${admin ? 'admin' : 'users'}`)", { value: '/api/{}' }],
   ])('%s', async (source, expected) => {
     expect(await evalExpr(source)).toEqual(expected);
   });

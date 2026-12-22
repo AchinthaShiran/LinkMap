@@ -49,7 +49,7 @@ export function computeLinks(input: LinkInput): LinkResult {
 
   for (const ref of input.references) {
     if (ref.type === 'symbol') linkSymbol(ref, index, result);
-    else if (!isIgnoredHost(ref, input.ignoredHosts))
+    else if (!isIgnoredHost(ref, input.ignoredHosts) && viaWrapper(ref, index))
       linkHttp(ref, endpoints, input.decisions.get(ref.id), result);
   }
   return result.build();
@@ -65,6 +65,22 @@ export function linkWorkspace(repository: GraphRepository): LinkResult {
   });
   repository.replaceLinks(links);
   return links;
+}
+
+const MAX_CANDIDATES = 5;
+
+/**
+ * Calls such as `apiFetch('/api/x')` only count when `apiFetch` resolves to a function marked
+ * as an HTTP wrapper. Anything else (a helper that happens to take a path) is dropped quietly.
+ */
+function viaWrapper(ref: HttpCallReference, index: NodeIndex): boolean {
+  if (!ref.via) return true;
+  const { projectId, path } = ref.location;
+  const file = ref.via.importedFrom
+    ? index.resolveModule(projectId, path, ref.via.importedFrom)
+    : path;
+  if (!file) return false;
+  return index.callableIn(projectId, file, ref.via.name)?.props.httpWrapper === true;
 }
 
 function isIgnoredHost(ref: HttpCallReference, hosts: ReadonlySet<string> | undefined): boolean {
@@ -154,7 +170,8 @@ function linkHttp(
     props: { method: ref.method, url: ref.url, path: best.target.path },
   });
   if (confidence === 'inferred') {
-    for (const m of matches) {
+    // A handful is enough to choose from; long lists hide the right answer.
+    for (const m of matches.slice(0, MAX_CANDIDATES)) {
       out.candidates.push({
         referenceId: ref.id,
         targetNodeId: m.target.nodeId,

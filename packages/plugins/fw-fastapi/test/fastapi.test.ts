@@ -74,4 +74,16 @@ def settings(): ...
 `);
     expect(facts.nodes.filter((n) => n.kind === 'endpoint')).toEqual([]);
   });
+
+  it('skips routes declared in test files', async () => {
+    for (const path of ['app/tests/test_api.py', 'tests/conftest.py', 'app/x_test.py']) {
+      const facts = await extractSource({
+        source: '@app.get("/boom")\ndef boom(): ...\n',
+        path,
+        types: ['fastapi-service'],
+        plugins: [pythonPlugin, fastapiPlugin],
+      });
+      expect(facts.nodes.filter((n) => n.kind === 'endpoint')).toEqual([]);
+    }
+  });
 });

@@ -59,3 +59,10 @@ export interface PackageJson {
 export function hasDependency(pkg: PackageJson | undefined, name: string): boolean {
   return Boolean(pkg?.dependencies?.[name] ?? pkg?.devDependencies?.[name]);
 }
+
+/** Test code declares throwaway apps and routes that are not part of the real system. */
+export function isTestPath(path: string): boolean {
+  return /(^|\/)(tests?|__tests__|spec)\/|(^|\/)test_[^/]*\.py$|_test\.py$|\.(test|spec)\.[cm]?[jt]sx?$/.test(
+    path,
+  );
+}
