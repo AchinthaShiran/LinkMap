@@ -112,15 +112,20 @@ describe('Claude Code plugin bridge', () => {
    * Runs a plugin hook the way Claude Code does: event name as argument, JSON on stdin. Async,
    * because the LinkMap it asks runs in this process.
    */
+  /** Why the last hook stayed silent, when it did (LINKMAP_HOOK_DEBUG). */
+  let hookLog = '';
   const hook = (event: string, input: Record<string, unknown>) =>
     // biome-ignore lint/suspicious/noExplicitAny: hook output is checked field by field
     new Promise<Record<string, any> | null>((done, failed) => {
       const child = spawn(process.execPath, [HOOK, event], {
-        env: { ...process.env, LINKMAP_HOME: home },
+        env: { ...process.env, LINKMAP_HOME: home, LINKMAP_HOOK_DEBUG: '1' },
       });
       let out = '';
       child.stdout.on('data', (d) => {
         out += d;
+      });
+      child.stderr.on('data', (d) => {
+        hookLog += d;
       });
       child.on('error', failed);
       child.on('close', () => done(out ? JSON.parse(out) : null));
@@ -134,7 +139,9 @@ describe('Claude Code plugin bridge', () => {
       body: 'Never floats.',
       author: 'you',
     });
+    hookLog = '';
     const start = await hook('session-start', { cwd: join(code, 'api') });
+    expect(start, `the hook stayed silent: ${hookLog}`).not.toBeNull();
     expect(start?.hookSpecificOutput.hookEventName).toBe('SessionStart');
     expect(start?.hookSpecificOutput.additionalContext).toContain('Prices are integer cents');
     expect(await hook('session-start', { cwd: tmpdir() })).toBeNull();

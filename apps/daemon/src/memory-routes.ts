@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
 import {
   API_PREFIX,
@@ -173,8 +174,15 @@ function parse<T extends z.ZodType>(schema: T, value: unknown): z.infer<T> {
 
 /** The workspace whose folder or repositories contain `cwd`, the most specific match first. */
 export function workspaceForFolder(hub: WorkspaceHub, cwd: string): WorkspaceHandle | undefined {
+  // Real paths, so a short (8.3) Windows name, a symlink or a different drive-letter case still
+  // matches the path the repository was added with.
   const norm = (p: string) => {
-    const r = resolve(p);
+    let r = resolve(p);
+    try {
+      r = realpathSync.native(r);
+    } catch {
+      // The folder is gone; compare the path as given.
+    }
     return process.platform === 'win32' ? r.toLowerCase() : r;
   };
   const target = norm(cwd);
