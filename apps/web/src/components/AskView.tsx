@@ -1,8 +1,14 @@
-import type { ChatEvent, ChatMessage, EditProposal } from '@linkmap/api-contract';
-import { useQuery } from '@tanstack/react-query';
+import type {
+  AssistantProviderId,
+  ChatEvent,
+  ChatMessage,
+  EditProposal,
+} from '@linkmap/api-contract';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { api, useWorkspace } from '../api';
 import { navigate } from '../router';
+import { Icon } from './Icon';
 import { Markdown } from './Markdown';
 
 type Step = {
@@ -31,7 +37,11 @@ const STARTERS = [
   'Which calls have no matching endpoint, and why?',
 ];
 
-export function AskView(props: { hidden: boolean; workspaceName: string }) {
+/**
+ * The Ask chat, docked over the right edge of the workspace. It stays mounted while closed, so
+ * the conversation survives switching views.
+ */
+export function AskView(props: { open: boolean; onClose(): void; workspaceName: string }) {
   const ws = useWorkspace();
   const info = useQuery({ queryKey: ['assistant'], queryFn: api.assistant });
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -39,12 +49,30 @@ export function AskView(props: { hidden: boolean; workspaceName: string }) {
   const [draft, setDraft] = useState('');
   const [running, setRunning] = useState<AbortController | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  // Focus the question box on open; Escape closes the panel.
+  useEffect(() => {
+    if (!props.open) return;
+    inputRef.current?.focus();
+    const close = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') props.onClose();
+    };
+    document.addEventListener('keydown', close);
+    return () => document.removeEventListener('keydown', close);
+  }, [props.open, props.onClose]);
+
+  // The question box grows with its text, up to a limit set in CSS.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: resize whenever the text changes
+  useEffect(() => {
+    const box = inputRef.current;
+    if (!box) return;
+    box.style.height = 'auto';
+    box.style.height = `${box.scrollHeight}px`;
+  }, [draft]);
 
   const provider = info.data?.providers.find((p) => p.id === info.data?.settings.provider);
   const editsAllowed = info.data?.settings.allowEdits.includes(ws.id) ?? false;
-  const model = provider
-    ? info.data?.settings.models[provider.id] || provider.defaultModel || 'no model chosen'
-    : '';
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: scroll whenever the conversation grows
   useEffect(() => {
@@ -177,34 +205,48 @@ export function AskView(props: { hidden: boolean; workspaceName: string }) {
   };
 
   return (
-    <section className="ask" hidden={props.hidden} aria-label="Ask about this workspace">
+    <aside
+      className="ask-dock"
+      hidden={!props.open}
+      aria-label={`Ask about ${props.workspaceName}`}
+    >
       <header className="ask-head">
-        <h1>Ask about {props.workspaceName}</h1>
-        {provider && (
-          <span className="muted">
-            {provider.label}, {model}
-          </span>
-        )}
-        <span className="spacer" />
-        {turns.length > 0 && (
-          <button
-            type="button"
-            className="button quiet"
-            disabled={running !== null}
-            onClick={() => {
-              setTurns([]);
-              setHistory([]);
-            }}
-          >
-            New conversation
-          </button>
-        )}
+        <div className="ask-title">
+          <h1>Ask</h1>
+          <span className="muted">{props.workspaceName}</span>
+        </div>
+        <ModelPicker />
         <button
           type="button"
-          className="button quiet"
+          className="icon-nav"
+          aria-label="New conversation"
+          title="New conversation"
+          disabled={running !== null || turns.length === 0}
+          onClick={() => {
+            setTurns([]);
+            setHistory([]);
+            inputRef.current?.focus();
+          }}
+        >
+          <Icon name="plus" size={17} />
+        </button>
+        <button
+          type="button"
+          className="icon-nav"
+          aria-label="AI and agents settings"
+          title="AI and agents settings"
           onClick={() => navigate({ page: 'settings' })}
         >
-          AI and agents
+          <Icon name="settings" size={17} />
+        </button>
+        <button
+          type="button"
+          className="icon-nav"
+          aria-label="Close"
+          title="Close (Esc)"
+          onClick={props.onClose}
+        >
+          <Icon name="close" size={17} />
         </button>
       </header>
 
@@ -214,8 +256,12 @@ export function AskView(props: { hidden: boolean; workspaceName: string }) {
             <p>
               <strong>{provider.summary}.</strong> {provider.problems.join(' ')}
             </p>
-            <button type="button" className="button" onClick={() => navigate({ page: 'settings' })}>
-              Open assistant settings
+            <button
+              type="button"
+              className="button small"
+              onClick={() => navigate({ page: 'settings' })}
+            >
+              Set up a model
             </button>
           </div>
         )}
@@ -223,16 +269,22 @@ export function AskView(props: { hidden: boolean; workspaceName: string }) {
         {turns.length === 0 ? (
           <div className="ask-empty">
             <p>
-              The assistant reads this workspace's map and its code to answer. It names the
-              repository and file behind each answer.
+              Answers come from this workspace's map and code, with the repository and file behind
+              each one.
               {editsAllowed
-                ? ' It can also propose file changes; nothing is written until you apply one.'
+                ? ' It can propose file changes; nothing is written until you apply one.'
                 : ' File changes are off in Workspace settings, so it describes changes instead of proposing them.'}
             </p>
+            <p className="ask-empty-label">Try asking</p>
             <ul className="starters">
               {STARTERS.map((s) => (
                 <li key={s}>
-                  <button type="button" className="starter" onClick={() => void send(s)}>
+                  <button
+                    type="button"
+                    className="starter"
+                    disabled={provider?.ready === false}
+                    onClick={() => void send(s)}
+                  >
                     {s}
                   </button>
                 </li>
@@ -269,37 +321,115 @@ export function AskView(props: { hidden: boolean; workspaceName: string }) {
           void send(draft);
         }}
       >
-        <label className="visually-hidden" htmlFor="ask-input">
-          Your question
-        </label>
-        <textarea
-          id="ask-input"
-          rows={2}
-          value={draft}
-          placeholder="Ask how the repositories connect, or what to change"
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault();
-              void send(draft);
-            }
-          }}
-        />
-        {running ? (
-          <button type="button" className="button" onClick={() => running.abort()}>
-            Stop
-          </button>
-        ) : (
-          <button
-            type="submit"
-            className="button"
-            disabled={!draft.trim() || provider?.ready === false}
-          >
-            Ask
-          </button>
-        )}
+        <div className="composer-box">
+          <label className="visually-hidden" htmlFor="ask-input">
+            Your question
+          </label>
+          <textarea
+            id="ask-input"
+            ref={inputRef}
+            rows={1}
+            value={draft}
+            placeholder="Ask how the repositories connect, or what to change"
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                void send(draft);
+              }
+            }}
+          />
+          {running ? (
+            <button
+              type="button"
+              className="composer-send stop"
+              aria-label="Stop"
+              title="Stop"
+              onClick={() => running.abort()}
+            >
+              <span className="stop-square" aria-hidden="true" />
+            </button>
+          ) : (
+            <button
+              type="submit"
+              className="composer-send"
+              aria-label="Send"
+              title="Send"
+              disabled={!draft.trim() || provider?.ready === false}
+            >
+              <Icon name="arrow" size={16} />
+            </button>
+          )}
+        </div>
+        <p className="composer-hint">Enter to send, Shift+Enter for a new line</p>
       </form>
-    </section>
+    </aside>
+  );
+}
+
+/**
+ * Switches the model the chat uses among the providers that are set up. The choice is saved, so
+ * it stays for the next question and the next visit.
+ */
+function ModelPicker() {
+  const client = useQueryClient();
+  const info = useQuery({ queryKey: ['assistant'], queryFn: api.assistant });
+  const choose = useMutation({
+    mutationFn: (provider: AssistantProviderId) => {
+      const settings = info.data?.settings;
+      if (!settings) throw new Error('Settings are still loading.');
+      return api.saveAssistant({ ...settings, provider });
+    },
+    onSuccess: (data) => client.setQueryData(['assistant'], data),
+  });
+  if (!info.data) return null;
+  const { providers, settings } = info.data;
+  const ready = providers.filter((p) => p.ready || p.id === settings.provider);
+  const label = (p: (typeof providers)[number]) =>
+    `${p.label}, ${settings.models[p.id] || p.defaultModel || 'default model'}`;
+  if (ready.length < 2) {
+    const only = ready[0];
+    return only ? (
+      <span className="model-pick single" title="Set up more providers under AI and agents">
+        {label(only)}
+      </span>
+    ) : null;
+  }
+  return (
+    <label className="model-pick" title="Model for this chat">
+      <span className="visually-hidden">Model</span>
+      <select
+        value={settings.provider}
+        disabled={choose.isPending}
+        onChange={(e) => choose.mutate(e.target.value as AssistantProviderId)}
+      >
+        {ready.map((p) => (
+          <option key={p.id} value={p.id}>
+            {label(p)}
+            {p.ready ? '' : ' (not set up)'}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/** Copies an answer's text. */
+function CopyAnswer(props: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      className="link-button answer-copy"
+      onClick={() =>
+        void navigator.clipboard.writeText(props.text).then(() => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1500);
+        })
+      }
+    >
+      {copied ? 'Copied' : 'Copy answer'}
+    </button>
   );
 }
 
@@ -318,19 +448,30 @@ function AssistantTurn(props: {
     else groups.push(item.kind === 'step' ? [item] : item);
   }
   const working = turn.streaming && !turn.items.some((i) => i.kind === 'text');
+  const answer = turn.items
+    .flatMap((i) => (i.kind === 'text' ? [i.text] : []))
+    .join('\n\n')
+    .trim();
   return (
     <>
       {groups.map((group, n) =>
         Array.isArray(group) ? (
           // biome-ignore lint/suspicious/noArrayIndexKey: items are only appended
-          <ol key={n} className="route" aria-label="Lookups">
-            {group.map((step) => (
-              <li key={step.id} className={`stop ${step.state}`} title={step.preview}>
-                {describeStep(step)}
-                {step.state === 'failed' && <span className="stop-note"> did not work</span>}
-              </li>
-            ))}
-          </ol>
+          <details key={n} className="lookups" open={turn.streaming}>
+            <summary>
+              {group.some((st) => st.state === 'running')
+                ? describeStep(group.at(-1) as Step)
+                : `Looked at ${group.length} ${group.length === 1 ? 'thing' : 'things'} in the map`}
+            </summary>
+            <ol className="route" aria-label="Lookups">
+              {group.map((step) => (
+                <li key={step.id} className={`stop ${step.state}`} title={step.preview}>
+                  {describeStep(step)}
+                  {step.state === 'failed' && <span className="stop-note"> did not work</span>}
+                </li>
+              ))}
+            </ol>
+          </details>
         ) : group.kind === 'text' ? (
           // biome-ignore lint/suspicious/noArrayIndexKey: items are only appended
           <Markdown key={n} text={group.text} />
@@ -349,8 +490,18 @@ function AssistantTurn(props: {
           />
         ) : null,
       )}
-      {working && <p className="muted thinking">Looking through the map…</p>}
+      {working && (
+        <p className="thinking" role="status">
+          <span className="dots" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+          </span>
+          Looking through the map
+        </p>
+      )}
       {turn.error && <p className="form-error">{turn.error}</p>}
+      {!turn.streaming && answer && <CopyAnswer text={answer} />}
     </>
   );
 }

@@ -93,7 +93,6 @@ function WorkspaceSection({ nav }: { nav: WorkspaceNav }) {
   /** What you look at, then what waits for you. */
   const explore: { view: View; icon: IconName; label: string }[] = [
     { view: 'map', icon: 'map', label: 'Map' },
-    { view: 'ask', icon: 'ask', label: 'Ask' },
     { view: 'trace', icon: 'trace', label: 'Trace a change' },
     { view: 'memory', icon: 'memory', label: 'Memory' },
     { view: 'services', icon: 'globe', label: 'Outside services' },

@@ -139,13 +139,18 @@ function mergeViews(base: GraphView, extra: readonly GraphView[]): GraphView {
 /** `?view=review` opens a view directly, so links can point at the review queue. */
 function initialView(): View {
   const wanted = new URLSearchParams(window.location.search).get('view');
-  return VIEWS.find((v) => v === wanted) ?? 'map';
+  // Ask is a panel over the other views; ?view=ask opens it over the map.
+  return VIEWS.find((v) => v === wanted && v !== 'ask') ?? 'map';
 }
 
 function WorkspacePage() {
   const ws = useWorkspace();
   const client = useQueryClient();
   const [view, setView] = useState<View>(initialView);
+  const [askOpen, setAskOpen] = useState(
+    () => new URLSearchParams(window.location.search).get('view') === 'ask',
+  );
+  const closeAsk = useCallback(() => setAskOpen(false), []);
   const [focus, setFocus] = useState<GraphNode | null>(null);
   const [panel, setPanel] = useState<Panel>(null);
   const [traceFrom, setTraceFrom] = useState<GraphNode | null>(null);
@@ -290,6 +295,10 @@ function WorkspacePage() {
       : 'All repositories';
 
   const go = (next: View) => {
+    if (next === 'ask') {
+      setAskOpen(true);
+      return;
+    }
     if (next !== view) remember();
     setView(next);
     if (next !== 'map') setPanel(null);
@@ -385,8 +394,14 @@ function WorkspacePage() {
           </button>
         </header>
 
+        <AskView open={askOpen} onClose={closeAsk} workspaceName={data.name} />
+        {!askOpen && (
+          <button type="button" className="ask-fab" onClick={() => setAskOpen(true)}>
+            <Icon name="ask" size={18} />
+            Ask
+          </button>
+        )}
         <main aria-label={view === 'map' ? 'Map' : undefined}>
-          <AskView hidden={view !== 'ask'} workspaceName={data.name} />
           {showGuide ? (
             <SetupGuide
               workspace={data}
