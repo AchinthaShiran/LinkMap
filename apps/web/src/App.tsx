@@ -8,7 +8,7 @@ import type {
 } from '@linkmap/api-contract';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ReactFlowProvider } from '@xyflow/react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ApiFailure,
   useWorkspace,
@@ -43,6 +43,7 @@ import { TraceView } from './components/TraceView';
 import { KIND_LABEL, lineColour, plural, timeAgo, title } from './format';
 import { useLiveChanges } from './live';
 import { navigate, useLocation } from './router';
+import { useTrail } from './trail';
 
 type Panel =
   | { type: 'detail'; nodeId: string }
@@ -193,35 +194,17 @@ function WorkspacePage() {
       .finally(() => setExpanding(null));
   };
   const [filter, setFilter] = useState<MapFilter>({ kinds: null, uncertainOnly: false });
-  // Back: each drill-down pushes where you were; the browser's back button pops it too.
-  const trail = useRef<Place[]>([]);
-  const [, setTrailSize] = useState(0);
-  const here: Place = { view, focus, panel, route };
-  const remember = () => {
-    const last = trail.current.at(-1);
-    if (last && placeKey(last) === placeKey(here)) return;
-    trail.current = [...trail.current.slice(-49), here];
-    setTrailSize(trail.current.length);
-    window.history.pushState({ linkmapPlace: trail.current.length }, '');
-  };
-  useEffect(() => {
-    const onPop = (e: PopStateEvent) => {
-      if (!e.isTrusted) return;
-      const depth = typeof e.state?.linkmapPlace === 'number' ? e.state.linkmapPlace - 1 : 0;
-      if (trail.current.length <= depth) return;
-      const to = trail.current[depth];
-      trail.current = trail.current.slice(0, depth);
-      setTrailSize(depth);
-      if (!to) return;
+  // Back: each drill-down remembers where you were; the browser's back button returns too.
+  const { remember, back, previous } = useTrail<Place>({
+    here: { view, focus, panel, route },
+    keyOf: placeKey,
+    restore: (to) => {
       setView(to.view);
       setFocus(to.focus);
       setPanel(to.panel);
       setRoute(to.route);
-    };
-    window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
-  }, []);
-  const previous = trail.current.at(-1);
+    },
+  });
 
   const [menu, setMenu] = useState(false);
   const openMenu = useCallback(() => setMenu(true), []);
@@ -381,7 +364,7 @@ function WorkspacePage() {
             <button
               type="button"
               className="button quiet back-button"
-              onClick={() => window.history.back()}
+              onClick={back}
               title="Go back (Alt+←)"
             >
               <Icon name="back" size={14} />

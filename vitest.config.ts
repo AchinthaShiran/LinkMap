@@ -1,9 +1,17 @@
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+  // The web tests render React components (TSX).
+  esbuild: { jsx: 'automatic' },
   test: {
-    include: ['apps/*/test/**/*.test.ts', 'packages/**/test/**/*.test.ts'],
+    include: [
+      'apps/*/test/**/*.test.ts',
+      'apps/web/test/**/*.test.tsx',
+      'packages/**/test/**/*.test.ts',
+    ],
     testTimeout: 20_000,
+    // One React for the app and the testing library.
+    server: { deps: { inline: ['@testing-library/react'] } },
     setupFiles: ['./vitest.setup.ts'],
   },
 });
