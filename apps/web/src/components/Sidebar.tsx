@@ -90,6 +90,23 @@ function WorkspaceSection({ nav }: { nav: WorkspaceNav }) {
   });
   const waiting = approvals.data?.length ?? 0;
   const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
+  /** Takes the repository out of the workspace's map; its files on disk are not touched. */
+  const remove = async (pid: string) => {
+    setBusy(true);
+    setRemoveError(null);
+    try {
+      await workspaceApi(workspace.id).removeProject(pid);
+      setRemoving(null);
+      nav.onAdded();
+    } catch (error) {
+      setRemoveError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(false);
+    }
+  };
   /** What you look at, then what waits for you. */
   const explore: { view: View; icon: IconName; label: string }[] = [
     { view: 'map', icon: 'map', label: 'Map' },
@@ -147,6 +164,7 @@ function WorkspaceSection({ nav }: { nav: WorkspaceNav }) {
             onClick={() => setAdding(true)}
           />
         </div>
+        {removeError && <p className="form-error">{removeError}</p>}
         {workspace.projects.length === 0 ? (
           <p className="muted" style={{ padding: '0 0.6rem' }}>
             None yet.
@@ -171,6 +189,35 @@ function WorkspaceSection({ nav }: { nav: WorkspaceNav }) {
                     <span className="meta">{describeTypes(p.types)}</span>
                   </span>
                 </button>
+                {removing === p.id ? (
+                  <span className="line-confirm">
+                    <button
+                      type="button"
+                      className="button small danger"
+                      disabled={busy}
+                      onClick={() => void remove(p.id)}
+                    >
+                      {busy ? 'Removing…' : 'Remove'}
+                    </button>
+                    <button
+                      type="button"
+                      className="button small quiet"
+                      onClick={() => setRemoving(null)}
+                    >
+                      Keep
+                    </button>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    className="icon-nav line-remove"
+                    aria-label={`Remove ${p.name} from this workspace`}
+                    title="Remove from workspace (files stay on disk)"
+                    onClick={() => setRemoving(p.id)}
+                  >
+                    <Icon name="trash" size={14} />
+                  </button>
+                )}
               </li>
             ))}
           </ul>
