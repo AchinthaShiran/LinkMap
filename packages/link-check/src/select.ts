@@ -22,7 +22,7 @@ export interface CandidateEndpoint {
 export interface UncertainCall {
   referenceId: string;
   /** `unmatched`: no endpoint looks like it; whoever answers must search for one. */
-  kind: 'unresolved' | 'ambiguous' | 'unmatched';
+  kind: 'unresolved' | 'ambiguous' | 'unmatched' | 'likely';
   method?: string;
   url: string;
   /** "project/file:line" of the call. */
@@ -42,6 +42,8 @@ export interface SelectOptions {
    * search the workspace; a single model call has nothing to choose from.
    */
   includeUnmatched?: boolean;
+  /** Also offer linked calls with one clear but unconfirmed match, for a second opinion. */
+  includeLikely?: boolean;
 }
 
 /**
@@ -110,10 +112,10 @@ export function uncertainCalls(
           .sort((a, b) => b.score - a.score);
         const [first, second] = scored;
         const toss = first && second && first.score - second.score < AMBIGUOUS_MARGIN;
-        if (!toss) continue;
+        if (!toss && !options.includeLikely) continue;
         add(
           ref,
-          'ambiguous',
+          toss ? 'ambiguous' : 'likely',
           scored.slice(0, MAX_CANDIDATES).map((c) => c.targetNodeId),
         );
       }

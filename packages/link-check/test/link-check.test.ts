@@ -127,6 +127,15 @@ describe('link check', () => {
     ).toBe(false);
   });
 
+  it('offers one-match likely links only when asked', () => {
+    const base = uncertainCalls(repo).map((c) => c.referenceId);
+    const likely = uncertainCalls(repo, { includeLikely: true }).filter((c) => c.kind === 'likely');
+    for (const c of likely) {
+      expect(base).not.toContain(c.referenceId);
+      expect(c.candidates.length).toBeGreaterThan(0);
+    }
+  });
+
   it('stores valid picks as AI links, drops invented ids, and does not ask again', async () => {
     const { p, turns } = provider((text) => ({
       matches: [
