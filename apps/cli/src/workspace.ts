@@ -1,50 +1,54 @@
-import { existsSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { existsSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
 import type { GraphNode, GraphRepository } from '@linkmap/domain';
 import { SqliteGraphRepository } from '@linkmap/graph-store';
-import { Indexer } from '@linkmap/indexer';
-import { expressDetector, expressPlugin } from '@linkmap/plugin-fw-express';
-import { reactDetector, reactHttpPlugin } from '@linkmap/plugin-fw-react';
-import { typescriptPlugin } from '@linkmap/plugin-lang-typescript';
+import {
+  createWorkspaceAt,
+  DB_FILE,
+  databasePath,
+  WORKSPACE_DIR,
+  WorkspaceRegistry,
+} from '@linkmap/workspaces';
 
-export const WORKSPACE_DIR = '.linkmap';
-const DB_FILE = 'workspace.db';
-
-/** The default plugin set. This is the composition root for extractors. */
-export const PLUGINS = [typescriptPlugin, reactHttpPlugin, expressPlugin];
-export const DETECTORS = [reactDetector, expressDetector];
+export { DETECTORS, makeIndexer, PLUGINS, WORKSPACE_DIR } from '@linkmap/workspaces';
 
 export class CliError extends Error {}
 
-/** Walks up from `start` to find a .linkmap folder, like git does for .git. */
-export function findWorkspace(start: string): string | undefined {
+/** Walks up from `start` to find the folder holding .linkmap, like git does for .git. */
+export function findWorkspaceFolder(start: string): string | undefined {
   let dir = resolve(start);
   for (;;) {
-    if (existsSync(join(dir, WORKSPACE_DIR, DB_FILE))) return join(dir, WORKSPACE_DIR, DB_FILE);
+    if (existsSync(join(dir, WORKSPACE_DIR, DB_FILE))) return dir;
     const parent = dirname(dir);
     if (parent === dir) return undefined;
     dir = parent;
   }
 }
 
-export function openWorkspace(cwd: string, explicit?: string): SqliteGraphRepository {
-  const file = explicit ? join(resolve(explicit), WORKSPACE_DIR, DB_FILE) : findWorkspace(cwd);
-  if (!file || !existsSync(file)) {
-    throw new CliError('No LinkMap workspace found here. Run `linkmap init` first.');
-  }
-  return new SqliteGraphRepository(file);
+/** Kept for callers that want the database file. */
+export function findWorkspace(start: string): string | undefined {
+  const folder = findWorkspaceFolder(start);
+  return folder ? databasePath(folder) : undefined;
 }
 
-export function createWorkspace(dir: string, name: string): SqliteGraphRepository {
-  const repo = new SqliteGraphRepository(join(resolve(dir), WORKSPACE_DIR, DB_FILE));
-  repo.createWorkspace(name);
-  // The workspace holds code excerpts; keep it out of git wherever it lives.
-  writeFileSync(join(resolve(dir), WORKSPACE_DIR, '.gitignore'), '*\n');
+/**
+ * Opens the workspace for this folder and makes sure it is in the registry, so
+ * workspaces created before ADR-0006 appear in `linkmap serve` without extra steps.
+ */
+export function openWorkspace(cwd: string, explicit?: string): SqliteGraphRepository {
+  const folder = explicit ? resolve(explicit) : findWorkspaceFolder(cwd);
+  if (!folder || !existsSync(databasePath(folder))) {
+    throw new CliError('No LinkMap workspace found here. Run `linkmap init` first.');
+  }
+  const repo = new SqliteGraphRepository(databasePath(folder));
+  new WorkspaceRegistry().register(folder, repo.getWorkspace()?.name ?? basename(folder));
   return repo;
 }
 
-export function makeIndexer(repository: GraphRepository): Indexer {
-  return new Indexer({ repository, plugins: PLUGINS, detectors: DETECTORS });
+export function createWorkspace(dir: string, name: string): SqliteGraphRepository {
+  const repo = createWorkspaceAt(dir, name);
+  new WorkspaceRegistry().register(dir, name);
+  return repo;
 }
 
 /**

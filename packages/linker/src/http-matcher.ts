@@ -97,3 +97,47 @@ function compareSegments(call: string[], route: string[], notes: string[]): numb
 function round(n: number): number {
   return Math.round(n * 100) / 100;
 }
+
+export interface EndpointSuggestion {
+  nodeId: string;
+  path: string;
+  method: string;
+  score: number;
+}
+
+/**
+ * Looser ranking for calls nothing matched, to help a person choose by hand.
+ * Shares words between path segments (chat, message, ...) rather than requiring shape agreement.
+ */
+export function suggestEndpoints(
+  call: { method?: string; url: string },
+  endpoints: readonly EndpointTarget[],
+  limit = 5,
+): EndpointSuggestion[] {
+  const words = (path: string) =>
+    new Set(
+      normalizePath(path)
+        .segments.filter((s) => s !== WILDCARD)
+        .flatMap((s) => s.toLowerCase().split(/[-_.]/))
+        .filter((w) => w.length > 1),
+    );
+  const callWords = words(call.url);
+  const best = new Map<string, EndpointSuggestion>();
+  for (const target of endpoints) {
+    const routeWords = words(target.path);
+    const shared = [...callWords].filter((w) => routeWords.has(w)).length;
+    if (shared === 0) continue;
+    let score = shared / Math.max(callWords.size, routeWords.size);
+    if (call.method && target.method !== '*' && target.method !== call.method) score *= 0.5;
+    const previous = best.get(target.nodeId);
+    if (!previous || previous.score < score) {
+      best.set(target.nodeId, {
+        nodeId: target.nodeId,
+        path: target.path,
+        method: target.method,
+        score,
+      });
+    }
+  }
+  return [...best.values()].sort((a, b) => b.score - a.score).slice(0, limit);
+}

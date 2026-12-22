@@ -46,10 +46,58 @@ export const GraphQuery = z.object({
   depth: z.coerce.number().int().min(1).max(4).default(2),
 });
 
+export const CreateWorkspaceBody = z.object({ name: z.string().trim().min(1).max(80) });
+
+export const IgnoreHostBody = z.object({
+  host: z.string().trim().min(1).max(253),
+  ignored: z.boolean().default(true),
+});
+
+export const FolderQuery = z.object({ path: z.string().max(4096).optional() });
+
 // ---- responses ----
 
-export interface WorkspaceResponse {
+export interface WorkspaceSummary {
+  id: string;
   name: string;
+  path: string;
+  /** Created by LinkMap under ~/.linkmap; removing it deletes the folder. */
+  managed: boolean;
+  /** The folder or database no longer exists. */
+  missing: boolean;
+  projects: Project[];
+  stats?: GraphStats;
+  /** HTTP calls still waiting for a person (unresolved + inferred). */
+  toCheck: number;
+}
+
+export interface FolderListing {
+  /** Null at the top level (drives on Windows, / elsewhere). */
+  path: string | null;
+  parent: string | null;
+  home: string;
+  folders: { name: string; path: string; isRepo: boolean }[];
+}
+
+export interface FolderInspection {
+  path: string;
+  name: string;
+  /** e.g. ["node", "react-app"]; empty when no supported framework was found. */
+  types: string[];
+  isRepo: boolean;
+}
+
+/** Frameworks LinkMap understands, shown when detection finds nothing. */
+export const SUPPORTED_FRAMEWORKS = [
+  { type: 'react-app', label: 'React (fetch, axios)', role: 'frontend' },
+  { type: 'express-service', label: 'Express', role: 'backend' },
+  { type: 'fastapi-service', label: 'FastAPI', role: 'backend' },
+] as const;
+
+export interface WorkspaceResponse {
+  id: string;
+  name: string;
+  ignoredHosts: string[];
   projects: Project[];
   stats: GraphStats;
   scanning: boolean;
@@ -109,6 +157,10 @@ export interface ReviewItem {
   snippet: string;
   rationale?: string;
   candidates: (LinkCandidate & { node: GraphNode | undefined })[];
+  /** External host of the call, if any; lets a person ignore a whole service. */
+  host?: string;
+  /** Loose matches for a person to choose from when nothing matched. */
+  suggestions: { node: GraphNode; score: number }[];
 }
 
 export interface ApiError {

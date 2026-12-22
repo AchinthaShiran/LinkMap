@@ -103,4 +103,8 @@ export const MIGRATIONS: string[] = [
     data TEXT NOT NULL
   );
   `,
+  `
+  -- External hosts the user chose to ignore; their calls are neither linked nor reviewed.
+  CREATE TABLE ignored_host (host TEXT PRIMARY KEY, ignored_at TEXT NOT NULL);
+  `,
 ];

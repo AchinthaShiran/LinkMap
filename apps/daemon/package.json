@@ -13,11 +13,12 @@
     "@linkmap/graph-engine": "workspace:*",
     "@linkmap/indexer": "workspace:*",
     "@linkmap/linker": "workspace:*",
+    "@linkmap/graph-store": "workspace:*",
+    "@linkmap/workspaces": "workspace:*",
     "fastify": "^5.12.10",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@linkmap/graph-store": "workspace:*",
     "@linkmap/plugin-fw-express": "workspace:*",
     "@linkmap/plugin-fw-react": "workspace:*",
     "@linkmap/plugin-lang-typescript": "workspace:*"

@@ -2,16 +2,19 @@ import { existsSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { styleText } from 'node:util';
-import { startDaemon } from '@linkmap/daemon';
+import { startDaemon, WorkspaceHub } from '@linkmap/daemon';
 import type { Confidence, GraphRepository } from '@linkmap/domain';
 import { findPath, traverse } from '@linkmap/graph-engine';
 import { linkWorkspace } from '@linkmap/linker';
+import { WorkspaceRegistry, workspaceExists, workspaceIdFor } from '@linkmap/workspaces';
 import {
   CliError,
   createWorkspace,
   describeNode,
   findWorkspace,
+  findWorkspaceFolder,
   makeIndexer,
+  openWorkspace,
   resolveNode,
 } from './workspace.js';
 
@@ -220,17 +223,35 @@ const WEB_ROOT = [new URL('./web', import.meta.url), new URL('../../web/dist', i
   .map((u) => fileURLToPath(u))
   .find((dir) => existsSync(join(dir, 'index.html')));
 
-export async function serve(repo: GraphRepository, port: number, print: Print): Promise<void> {
+/**
+ * Serves every registered workspace (ADR-0006). When run inside a workspace, that one is
+ * registered if needed and the link opens on it.
+ */
+export async function serve(
+  cwd: string,
+  explicit: string | undefined,
+  port: number,
+  print: Print,
+): Promise<void> {
   if (!Number.isInteger(port) || port < 0 || port > 65535)
     throw new CliError('Port must be 0–65535.');
+  let current: string | undefined;
+  if (explicit || findWorkspaceFolder(cwd)) {
+    const repo = openWorkspace(cwd, explicit);
+    repo.close();
+    current = workspaceIdFor(
+      (explicit && resolve(explicit)) || (findWorkspaceFolder(cwd) as string),
+    );
+  }
+  const hub = new WorkspaceHub();
   const daemon = await startDaemon({
-    repository: repo,
-    indexer: makeIndexer(repo),
+    hub,
     port,
     ...(WEB_ROOT ? { webRoot: WEB_ROOT } : {}),
   });
-  print(`LinkMap is running at ${daemon.url}`);
-  print(`Open this link (it contains your session key): ${daemon.openUrl}`);
+  const count = hub.registry.list().length;
+  print(`LinkMap is running at ${daemon.url} (${count} workspace${count === 1 ? '' : 's'})`);
+  print(`Open this link (it contains your session key): ${daemon.openUrl(current)}`);
   if (!WEB_ROOT)
     print(
       styleText(
@@ -239,4 +260,18 @@ export async function serve(repo: GraphRepository, port: number, print: Print): 
       ),
     );
   print('Press Ctrl+C to stop.');
+}
+
+export function workspaces(print: Print): void {
+  const registry = new WorkspaceRegistry();
+  const all = registry.list();
+  if (all.length === 0) {
+    print('No workspaces yet. Run `linkmap init` in a folder, or create one in `linkmap serve`.');
+    return;
+  }
+  for (const w of all) {
+    const state = workspaceExists(w.path) ? '' : styleText('red', '  (missing)');
+    print(`${w.name}  ${w.path}${state}`);
+  }
+  print(styleText('dim', `Registry: ${registry.home}`));
 }

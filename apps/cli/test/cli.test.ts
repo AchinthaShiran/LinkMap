@@ -52,6 +52,11 @@ describe('linkmap CLI', () => {
     expect((await readFile(join(dir, '.linkmap', '.gitignore'), 'utf8')).trim()).toBe('*');
   });
 
+  it('registers the workspace so serve and workspaces can find it', async () => {
+    const { out } = await cli('workspaces');
+    expect(out).toContain(dir);
+  });
+
   it('prints its version', async () => {
     expect((await cli('--version')).out).toBe('0.1.0');
   });

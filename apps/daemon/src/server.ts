@@ -1,12 +1,19 @@
 import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readdir } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { basename, dirname, join, resolve } from 'node:path';
 import fastifyStatic from '@fastify/static';
 import {
   AddProjectBody,
   API_PREFIX,
+  CreateWorkspaceBody,
   DecisionBody,
+  type FolderInspection,
+  type FolderListing,
+  FolderQuery,
   GraphQuery,
   type GraphView,
+  IgnoreHostBody,
   type ImpactResponse,
   type NodeDetail,
   type RelatedNode,
@@ -19,15 +26,26 @@ import {
 } from '@linkmap/api-contract';
 import type { Direction, GraphEdge, GraphNode, GraphRepository } from '@linkmap/domain';
 import { DEPENDENCY_EDGES, findPath, traverse } from '@linkmap/graph-engine';
-import type { Indexer } from '@linkmap/indexer';
-import { linkWorkspace } from '@linkmap/linker';
-import Fastify, { type FastifyInstance } from 'fastify';
+import { detectProjectTypes } from '@linkmap/indexer';
+import {
+  type EndpointTarget,
+  linkWorkspace,
+  normalizePath,
+  suggestEndpoints,
+} from '@linkmap/linker';
+import { DETECTORS } from '@linkmap/workspaces';
+import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import { ZodError, type z } from 'zod';
+import {
+  type WorkspaceHandle,
+  type WorkspaceHub,
+  WorkspaceMissing,
+  WorkspaceNotFound,
+} from './hub.js';
 import { createGuard } from './security.js';
 
 export interface DaemonOptions {
-  repository: GraphRepository;
-  indexer: Indexer;
+  hub: WorkspaceHub;
   token: string;
   /** Built web UI to serve at /. Optional so the API can run alone (tests, dev). */
   webRoot?: string;
@@ -37,9 +55,10 @@ export interface DaemonOptions {
 }
 
 const MAX_VIEW_NODES = 300;
+const HIDDEN_FOLDERS = new Set(['node_modules', '__pycache__', 'dist', 'build', 'target', 'venv']);
 
 export async function createServer(options: DaemonOptions): Promise<FastifyInstance> {
-  const { repository: repo, indexer } = options;
+  const { hub } = options;
   const app = Fastify({ logger: options.logger ?? false, bodyLimit: 64 * 1024 });
   const allowedHosts = options.allowedHosts ?? [];
 
@@ -52,6 +71,7 @@ export async function createServer(options: DaemonOptions): Promise<FastifyInsta
       "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'",
     );
   });
+  app.addHook('onClose', async () => hub.close());
 
   app.setErrorHandler((error, _req, reply) => {
     if (error instanceof ZodError) {
@@ -59,8 +79,10 @@ export async function createServer(options: DaemonOptions): Promise<FastifyInsta
         .code(400)
         .send({ error: 'invalid_request', message: error.issues[0]?.message ?? 'Invalid request' });
     }
-    if (error instanceof NotFound)
+    if (error instanceof NotFound || error instanceof WorkspaceNotFound)
       return reply.code(404).send({ error: 'not_found', message: error.message });
+    if (error instanceof WorkspaceMissing)
+      return reply.code(410).send({ error: 'workspace_missing', message: error.message });
     if (error instanceof Conflict)
       return reply.code(409).send({ error: 'conflict', message: error.message });
     // Fastify and its plugins signal client errors (bad JSON, too large, forbidden path) with a 4xx statusCode.
@@ -74,120 +96,179 @@ export async function createServer(options: DaemonOptions): Promise<FastifyInsta
       .send({ error: 'internal', message: 'Something went wrong. See the daemon log.' });
   });
 
-  let scanning: Promise<ScanResponse> | undefined;
+  // ---- workspaces ----
 
-  const node = (id: string): GraphNode => {
-    const n = repo.getNode(id);
-    if (!n) throw new NotFound(`No node with id ${id}`);
-    return n;
-  };
+  app.get(`${API_PREFIX}/workspaces`, async () => hub.summaries());
 
-  // ---- workspace and projects ----
+  app.post(`${API_PREFIX}/workspaces`, async (req, reply) => {
+    const body = parse(CreateWorkspaceBody, req.body);
+    const entry = hub.create(body.name);
+    return reply.code(201).send(hub.summaries().find((w) => w.id === entry.id));
+  });
 
-  app.get(
-    `${API_PREFIX}/workspace`,
-    async (): Promise<WorkspaceResponse> => ({
-      name: repo.getWorkspace()?.name ?? 'workspace',
-      projects: repo.listProjects(),
-      stats: repo.stats(),
-      scanning: scanning !== undefined,
-    }),
-  );
+  app.delete<{ Params: { ws: string } }>(`${API_PREFIX}/workspaces/:ws`, async (req, reply) => {
+    const ws = hub.registry.get(req.params.ws);
+    if (!ws) throw new NotFound('No such workspace');
+    if (hub.get(ws.id).scanning) throw new Conflict('Wait for the scan to finish.');
+    hub.remove(ws.id);
+    return reply.code(204).send();
+  });
 
-  app.post(`${API_PREFIX}/projects`, async (req, reply) => {
-    const body = parse(AddProjectBody, req.body);
-    const path = resolve(body.path);
+  // ---- folders (for choosing repositories to add) ----
+
+  app.get(`${API_PREFIX}/folders`, async (req): Promise<FolderListing> => {
+    const q = parse(FolderQuery, req.query);
+    return listFolders(q.path);
+  });
+
+  app.get(`${API_PREFIX}/folders/inspect`, async (req): Promise<FolderInspection> => {
+    const q = parse(FolderQuery, req.query);
+    if (!q.path) throw new NotFound('Choose a folder');
+    const path = resolve(q.path);
     if (!existsSync(path)) throw new NotFound(`No such folder: ${path}`);
-    const project = await indexer.addProject(path);
-    return reply.code(201).send(project);
+    return {
+      path,
+      name: basename(path),
+      types: await detectProjectTypes(path, DETECTORS),
+      isRepo: existsSync(join(path, '.git')),
+    };
   });
 
-  app.delete<{ Params: { id: string } }>(`${API_PREFIX}/projects/:id`, async (req, reply) => {
-    if (!repo.getProject(req.params.id)) throw new NotFound('No such project');
-    repo.removeProject(req.params.id);
-    linkWorkspace(repo);
-    return reply.code(204).send();
-  });
+  // ---- one workspace ----
 
-  app.get<{ Params: { id: string } }>(`${API_PREFIX}/projects/:id/nodes`, async (req) => {
-    if (!repo.getProject(req.params.id)) throw new NotFound('No such project');
-    return repo.findNodes({ projectId: req.params.id }).filter((n) => n.kind !== 'file');
-  });
-
-  app.post(`${API_PREFIX}/scan`, async (): Promise<ScanResponse> => {
-    if (scanning) throw new Conflict('A scan is already running.');
-    scanning = (async () => {
-      const started = Date.now();
-      const summary = await indexer.indexAll();
-      linkWorkspace(repo);
-      return { ...summary, durationMs: Date.now() - started };
-    })();
-    try {
-      return await scanning;
-    } finally {
-      scanning = undefined;
-    }
-  });
-
-  // ---- queries ----
-
-  app.get(`${API_PREFIX}/search`, async (req) => {
-    const q = parse(SearchQuery, req.query);
-    return repo.searchNodes(q.q, q.limit).filter((n) => n.kind !== 'file');
-  });
-
-  app.get<{ Params: { id: string } }>(
-    `${API_PREFIX}/nodes/:id`,
-    async (req): Promise<NodeDetail> => {
-      const n = node(req.params.id);
-      return {
-        node: n,
-        project: repo.getProject(n.projectId),
-        dependsOn: related(repo, n.id, 'out'),
-        usedBy: related(repo, n.id, 'in'),
+  await app.register(
+    async (scoped) => {
+      const ws = (req: FastifyRequest): WorkspaceHandle =>
+        hub.get((req.params as { ws: string }).ws);
+      const nodeIn = (repo: GraphRepository, id: string): GraphNode => {
+        const n = repo.getNode(id);
+        if (!n) throw new NotFound(`No node with id ${id}`);
+        return n;
       };
+
+      scoped.get('/', async (req): Promise<WorkspaceResponse> => {
+        const { entry, repo, scanning } = ws(req);
+        return {
+          id: entry.id,
+          name: repo.getWorkspace()?.name ?? entry.name,
+          ignoredHosts: repo.ignoredHosts(),
+          projects: repo.listProjects(),
+          stats: repo.stats(),
+          scanning: scanning !== undefined,
+        };
+      });
+
+      scoped.post('/projects', async (req, reply) => {
+        const body = parse(AddProjectBody, req.body);
+        const path = resolve(body.path);
+        if (!existsSync(path)) throw new NotFound(`No such folder: ${path}`);
+        const project = await ws(req).indexer.addProject(path);
+        return reply.code(201).send(project);
+      });
+
+      scoped.delete<{ Params: { ws: string; id: string } }>('/projects/:id', async (req, reply) => {
+        const { repo } = ws(req);
+        if (!repo.getProject(req.params.id)) throw new NotFound('No such project');
+        repo.removeProject(req.params.id);
+        linkWorkspace(repo);
+        return reply.code(204).send();
+      });
+
+      scoped.get<{ Params: { ws: string; id: string } }>('/projects/:id/nodes', async (req) => {
+        const { repo } = ws(req);
+        if (!repo.getProject(req.params.id)) throw new NotFound('No such project');
+        return repo.findNodes({ projectId: req.params.id }).filter((n) => n.kind !== 'file');
+      });
+
+      scoped.post('/scan', async (req): Promise<ScanResponse> => {
+        const handle = ws(req);
+        if (handle.scanning) throw new Conflict('A scan is already running.');
+        const run = (async () => {
+          const started = Date.now();
+          const summary = await handle.indexer.indexAll();
+          linkWorkspace(handle.repo);
+          return { ...summary, durationMs: Date.now() - started };
+        })();
+        handle.scanning = run;
+        try {
+          return await run;
+        } finally {
+          handle.scanning = undefined;
+        }
+      });
+
+      scoped.get('/search', async (req) => {
+        const q = parse(SearchQuery, req.query);
+        return ws(req)
+          .repo.searchNodes(q.q, q.limit)
+          .filter((n) => n.kind !== 'file');
+      });
+
+      scoped.get<{ Params: { ws: string; id: string } }>(
+        '/nodes/:id',
+        async (req): Promise<NodeDetail> => {
+          const { repo } = ws(req);
+          const n = nodeIn(repo, req.params.id);
+          return {
+            node: n,
+            project: repo.getProject(n.projectId),
+            dependsOn: related(repo, n.id, 'out'),
+            usedBy: related(repo, n.id, 'in'),
+          };
+        },
+      );
+
+      scoped.get<{ Params: { ws: string; id: string } }>(
+        '/nodes/:id/impact',
+        async (req): Promise<ImpactResponse> => {
+          const { repo } = ws(req);
+          const n = nodeIn(repo, req.params.id);
+          const items = traverse(repo, n.id, 'in').map((r) => ({
+            node: r.node,
+            depth: r.depth,
+            confidence: r.confidence,
+          }));
+          return { node: n, items };
+        },
+      );
+
+      scoped.get('/trace', async (req): Promise<TraceResponse> => {
+        const { repo } = ws(req);
+        const q = parse(TraceQuery, req.query);
+        nodeIn(repo, q.from);
+        nodeIn(repo, q.to);
+        return { steps: findPath(repo, q.from, q.to) ?? null };
+      });
+
+      scoped.get('/graph', async (req): Promise<GraphView> => {
+        const { repo } = ws(req);
+        const q = parse(GraphQuery, req.query);
+        return q.focus ? focusView(repo, nodeIn(repo, q.focus), q.depth) : systemView(repo);
+      });
+
+      scoped.get('/review', async (req): Promise<ReviewItem[]> => reviewItems(ws(req).repo));
+
+      scoped.post('/decisions', async (req, reply) => {
+        const { repo } = ws(req);
+        const body = parse(DecisionBody, req.body);
+        if (!repo.allReferences().some((r) => r.id === body.referenceId))
+          throw new NotFound('No such reference');
+        if (body.targetNodeId !== null) nodeIn(repo, body.targetNodeId);
+        repo.saveDecision({ ...body, decidedAt: new Date().toISOString() });
+        linkWorkspace(repo);
+        return reply.code(204).send();
+      });
+
+      scoped.post('/ignored-hosts', async (req, reply) => {
+        const { repo } = ws(req);
+        const body = parse(IgnoreHostBody, req.body);
+        repo.setHostIgnored(body.host, body.ignored);
+        linkWorkspace(repo);
+        return reply.code(204).send();
+      });
     },
+    { prefix: `${API_PREFIX}/w/:ws` },
   );
-
-  app.get<{ Params: { id: string } }>(
-    `${API_PREFIX}/nodes/:id/impact`,
-    async (req): Promise<ImpactResponse> => {
-      const n = node(req.params.id);
-      const items = traverse(repo, n.id, 'in').map((r) => ({
-        node: r.node,
-        depth: r.depth,
-        confidence: r.confidence,
-      }));
-      return { node: n, items };
-    },
-  );
-
-  app.get(`${API_PREFIX}/trace`, async (req): Promise<TraceResponse> => {
-    const q = parse(TraceQuery, req.query);
-    node(q.from);
-    node(q.to);
-    const steps = findPath(repo, q.from, q.to);
-    return { steps: steps ?? null };
-  });
-
-  app.get(`${API_PREFIX}/graph`, async (req): Promise<GraphView> => {
-    const q = parse(GraphQuery, req.query);
-    return q.focus ? focusView(repo, node(q.focus), q.depth) : systemView(repo);
-  });
-
-  // ---- review ----
-
-  app.get(`${API_PREFIX}/review`, async (): Promise<ReviewItem[]> => reviewItems(repo));
-
-  app.post(`${API_PREFIX}/decisions`, async (req, reply) => {
-    const body = parse(DecisionBody, req.body);
-    if (!repo.allReferences().some((r) => r.id === body.referenceId))
-      throw new NotFound('No such reference');
-    if (body.targetNodeId !== null) node(body.targetNodeId);
-    repo.saveDecision({ ...body, decidedAt: new Date().toISOString() });
-    linkWorkspace(repo);
-    return reply.code(204).send();
-  });
 
   // ---- web UI ----
 
@@ -201,6 +282,39 @@ export async function createServer(options: DaemonOptions): Promise<FastifyInsta
   }
 
   return app;
+}
+
+/** Sub-folders of `path`, or the drives / filesystem root when no path is given. */
+async function listFolders(path: string | undefined): Promise<FolderListing> {
+  const home = homedir();
+  if (!path) {
+    const roots =
+      process.platform === 'win32'
+        ? 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+            .split('')
+            .map((d) => `${d}:\\`)
+            .filter((d) => existsSync(d))
+        : ['/'];
+    return {
+      path: null,
+      parent: null,
+      home,
+      folders: roots.map((r) => ({ name: r, path: r, isRepo: false })),
+    };
+  }
+  const dir = resolve(path);
+  if (!existsSync(dir)) throw new NotFound(`No such folder: ${dir}`);
+  const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
+  const folders = entries
+    .filter((e) => e.isDirectory() && !e.name.startsWith('.') && !HIDDEN_FOLDERS.has(e.name))
+    .map((e) => ({
+      name: e.name,
+      path: join(dir, e.name),
+      isRepo: existsSync(join(dir, e.name, '.git')),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+  const parent = dirname(dir);
+  return { path: dir, parent: parent === dir ? null : parent, home, folders };
 }
 
 /** Lets the caller set the real port after listen() picks one. */
@@ -268,11 +382,27 @@ function focusView(repo: GraphRepository, centre: GraphNode, depth: number): Gra
   return { nodes, edges, focus: centre.id };
 }
 
+function endpointTargets(repo: GraphRepository): EndpointTarget[] {
+  return repo.findNodes({ kind: 'endpoint' }).flatMap((n) => {
+    const paths = (n.props.fullPaths as string[] | undefined) ?? [String(n.props.localPath ?? '')];
+    return paths.map((path) => ({ nodeId: n.id, method: String(n.props.method ?? '*'), path }));
+  });
+}
+
 function reviewItems(repo: GraphRepository): ReviewItem[] {
   const items: ReviewItem[] = [];
+  const endpoints = endpointTargets(repo);
   for (const ref of repo.unresolvedReferences()) {
     if (ref.type !== 'http') continue;
+    const host = normalizePath(ref.url).externalHost;
     items.push({
+      ...(host ? { host } : {}),
+      suggestions: host
+        ? []
+        : suggestEndpoints(ref, endpoints).flatMap((s) => {
+            const node = repo.getNode(s.nodeId);
+            return node ? [{ node, score: s.score }] : [];
+          }),
       referenceId: ref.id,
       status: 'unresolved',
       from: repo.getNode(ref.fromNodeId),
@@ -299,6 +429,7 @@ function reviewItems(repo: GraphRepository): ReviewItem[] {
           location: ref.location,
           snippet: ref.snippet,
           rationale: ev.rationale,
+          suggestions: [],
           candidates: repo
             .candidatesFor(ref.id)
             .map((c) => ({ ...c, node: repo.getNode(c.targetNodeId) })),

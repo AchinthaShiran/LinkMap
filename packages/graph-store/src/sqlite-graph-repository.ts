@@ -337,6 +337,23 @@ export class SqliteGraphRepository implements GraphRepository {
     );
   }
 
+  ignoredHosts(): string[] {
+    return (this.db.prepare('SELECT host FROM ignored_host ORDER BY host').all() as Row[]).map(
+      (r) => String(r.host),
+    );
+  }
+
+  setHostIgnored(host: string, ignored: boolean): void {
+    const key = host.toLowerCase();
+    if (ignored) {
+      this.db
+        .prepare('INSERT OR REPLACE INTO ignored_host VALUES (?, ?)')
+        .run(key, new Date().toISOString());
+    } else {
+      this.db.prepare('DELETE FROM ignored_host WHERE host = ?').run(key);
+    }
+  }
+
   stats(): GraphStats {
     const count = (sql: string) => Number((this.db.prepare(sql).get() as Row).n);
     const byConfidence: Partial<Record<Confidence, number>> = {};
@@ -354,12 +371,18 @@ export class SqliteGraphRepository implements GraphRepository {
       edges: count('SELECT COUNT(*) AS n FROM edge'),
       byConfidence,
       unresolved: count('SELECT COUNT(*) AS n FROM unresolved'),
+      ...lastIndexed(this.db),
     };
   }
 
   close(): void {
     this.db.close();
   }
+}
+
+function lastIndexed(db: DatabaseSync): { lastIndexedAt?: string } {
+  const row = db.prepare('SELECT MAX(indexed_at) AS t FROM file_state').get() as Row;
+  return row.t ? { lastIndexedAt: String(row.t) } : {};
 }
 
 /** "createOrder" -> "createOrder create Order" so FTS matches on word parts too. */

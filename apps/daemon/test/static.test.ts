@@ -1,11 +1,10 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { SqliteGraphRepository } from '@linkmap/graph-store';
-import { Indexer } from '@linkmap/indexer';
+import { WorkspaceRegistry } from '@linkmap/workspaces';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { allowHostsFor, createServer } from '../src/index.js';
+import { allowHostsFor, createServer, WorkspaceHub } from '../src/index.js';
 
 const HOST = '127.0.0.1:4821';
 
@@ -19,10 +18,8 @@ describe('daemon static files', () => {
     mkdirSync(webRoot);
     writeFileSync(join(webRoot, 'index.html'), '<!doctype html><title>LinkMap</title>');
     writeFileSync(join(dir, 'secret.txt'), 'top secret');
-    const repo = new SqliteGraphRepository(':memory:');
     app = await createServer({
-      repository: repo,
-      indexer: new Indexer({ repository: repo, plugins: [], detectors: [] }),
+      hub: new WorkspaceHub(new WorkspaceRegistry(join(dir, 'home'))),
       token: 'test-token-0123456789',
       allowedHosts: allowHostsFor(4821),
       webRoot,
@@ -54,9 +51,9 @@ describe('daemon static files', () => {
   it('rejects oversized request bodies with 413', async () => {
     const res = await app.inject({
       method: 'POST',
-      url: '/api/v1/projects',
+      url: '/api/v1/workspaces',
       headers: { host: HOST, authorization: 'Bearer test-token-0123456789' },
-      payload: { path: 'a'.repeat(70_000) },
+      payload: { name: 'a'.repeat(70_000) },
     });
     expect(res.statusCode).toBe(413);
   });

@@ -16,6 +16,7 @@ import {
 import { composeExpressPaths } from './express-routes.js';
 import { type EndpointTarget, matchHttpCall, THRESHOLDS } from './http-matcher.js';
 import { NodeIndex } from './node-index.js';
+import { normalizePath } from './paths.js';
 
 const HTTP_PRODUCER = 'linker/http@1';
 const SYMBOL_PRODUCER = 'linker/symbol@1';
@@ -24,6 +25,8 @@ export interface LinkInput {
   nodes: readonly GraphNode[];
   references: readonly Reference[];
   decisions: ReadonlyMap<string, UserDecision>;
+  /** Lower-case external hosts whose calls are dropped (neither linked nor unresolved). */
+  ignoredHosts?: ReadonlySet<string>;
   now?: string;
 }
 
@@ -45,7 +48,8 @@ export function computeLinks(input: LinkInput): LinkResult {
 
   for (const ref of input.references) {
     if (ref.type === 'symbol') linkSymbol(ref, index, result);
-    else linkHttp(ref, endpoints, input.decisions.get(ref.id), result);
+    else if (!isIgnoredHost(ref, input.ignoredHosts))
+      linkHttp(ref, endpoints, input.decisions.get(ref.id), result);
   }
   return result.build();
 }
@@ -56,9 +60,16 @@ export function linkWorkspace(repository: GraphRepository): LinkResult {
     nodes: repository.findNodes({}),
     references: repository.allReferences(),
     decisions: repository.decisions(),
+    ignoredHosts: new Set(repository.ignoredHosts()),
   });
   repository.replaceLinks(links);
   return links;
+}
+
+function isIgnoredHost(ref: HttpCallReference, hosts: ReadonlySet<string> | undefined): boolean {
+  if (!hosts?.size) return false;
+  const host = normalizePath(ref.url).externalHost?.toLowerCase();
+  return host !== undefined && hosts.has(host);
 }
 
 function linkSymbol(ref: SymbolReference, index: NodeIndex, out: LinkBuilder): void {
