@@ -24,6 +24,9 @@ import { MIGRATIONS } from './schema.js';
 
 type Row = Record<string, SQLInputValue>;
 
+/** Nodes are always read with linker-derived props merged in. */
+const NODE_SELECT = 'SELECT node.*, node_derived.data AS derived FROM node LEFT JOIN node_derived ON node_derived.node_id = node.id';
+
 /** GraphRepository backed by one SQLite file per workspace. Pass ':memory:' in tests. */
 export class SqliteGraphRepository implements GraphRepository {
   private readonly db: DatabaseSync;
@@ -212,7 +215,7 @@ export class SqliteGraphRepository implements GraphRepository {
   replaceLinks(links: LinkResult): void {
     this.transaction(() => {
       this.db.exec(
-        "DELETE FROM evidence; DELETE FROM link_candidate; DELETE FROM unresolved; DELETE FROM edge WHERE origin = 'link';",
+        "DELETE FROM evidence; DELETE FROM link_candidate; DELETE FROM unresolved; DELETE FROM node_derived; DELETE FROM edge WHERE origin = 'link';",
       );
       const insertEdge = this.db.prepare(
         `INSERT OR REPLACE INTO edge VALUES (?, ?, ?, ?, ?, 'link', NULL, NULL, ?)`,
@@ -230,13 +233,15 @@ export class SqliteGraphRepository implements GraphRepository {
       }
       const insertUnresolved = this.db.prepare('INSERT OR IGNORE INTO unresolved VALUES (?)');
       for (const id of links.unresolvedReferenceIds) insertUnresolved.run(id);
+      const insertDerived = this.db.prepare('INSERT OR REPLACE INTO node_derived VALUES (?, ?)');
+      for (const d of links.derivedProps) insertDerived.run(d.nodeId, JSON.stringify(d.props));
     });
   }
 
   // ---- queries ----
 
   getNode(id: string): GraphNode | undefined {
-    const row = this.db.prepare('SELECT * FROM node WHERE id = ?').get(id) as Row | undefined;
+    const row = this.db.prepare(`${NODE_SELECT} WHERE node.id = ?`).get(id) as Row | undefined;
     return row ? toNode(row) : undefined;
   }
 
@@ -244,18 +249,18 @@ export class SqliteGraphRepository implements GraphRepository {
     const where: string[] = [];
     const args: SQLInputValue[] = [];
     if (q.kind) {
-      where.push('kind = ?');
+      where.push('node.kind = ?');
       args.push(q.kind);
     }
     if (q.projectId) {
-      where.push('project_id = ?');
+      where.push('node.project_id = ?');
       args.push(q.projectId);
     }
     if (q.name) {
-      where.push('name = ?');
+      where.push('node.name = ?');
       args.push(q.name);
     }
-    const sql = `SELECT * FROM node ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY qualified_name LIMIT ?`;
+    const sql = `${NODE_SELECT} ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY node.qualified_name LIMIT ?`;
     return (this.db.prepare(sql).all(...args, q.limit ?? 10_000) as Row[]).map(toNode);
   }
 
@@ -267,7 +272,7 @@ export class SqliteGraphRepository implements GraphRepository {
     if (terms.length === 0) return [];
     const rows = this.db
       .prepare(
-        `SELECT node.* FROM node_fts JOIN node ON node.id = node_fts.id
+        `${NODE_SELECT} JOIN node_fts ON node.id = node_fts.id
          WHERE node_fts MATCH ? ORDER BY bm25(node_fts, 0, 5, 2, 1) LIMIT ?`,
       )
       .all(terms.join(' OR '), limit) as Row[];
@@ -379,7 +384,10 @@ function toNode(r: Row): GraphNode {
     kind: String(r.kind) as GraphNode['kind'],
     name: String(r.name),
     qualifiedName: String(r.qualified_name),
-    props: JSON.parse(String(r.props)) as Record<string, unknown>,
+    props: {
+      ...(JSON.parse(String(r.props)) as Record<string, unknown>),
+      ...(r.derived ? (JSON.parse(String(r.derived)) as Record<string, unknown>) : {}),
+    },
   };
   if (r.path !== null) {
     node.location = {

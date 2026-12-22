@@ -210,6 +210,19 @@ importers:
       ignore:
         specifier: ^7.0.0
         version: 7.0.18
+    devDependencies:
+      '@linkmap/graph-store':
+        specifier: workspace:*
+        version: link:../graph-store
+      '@linkmap/plugin-fw-express':
+        specifier: workspace:*
+        version: link:../plugins/fw-express
+      '@linkmap/plugin-fw-react':
+        specifier: workspace:*
+        version: link:../plugins/fw-react
+      '@linkmap/plugin-lang-typescript':
+        specifier: workspace:*
+        version: link:../plugins/lang-typescript
 
   packages/plugin-sdk:
     dependencies:

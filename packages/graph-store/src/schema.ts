@@ -96,4 +96,11 @@ export const MIGRATIONS: string[] = [
     id UNINDEXED, name, qualified_name, path, tokenize = 'unicode61 tokenchars ''_'''
   );
   `,
+  `
+  -- Linker-derived node data (e.g. composed endpoint paths), rebuilt on every link.
+  CREATE TABLE node_derived (
+    node_id TEXT PRIMARY KEY,
+    data TEXT NOT NULL
+  );
+  `,
 ];

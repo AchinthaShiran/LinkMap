@@ -19,22 +19,26 @@ Indexing must be incremental (plan section 6.5): saving one file should update t
 
 ## Alternatives Considered
 
-| Alternative | Pros | Cons | Why Not |
-|---|---|---|---|
-| Extractors write edges directly | Simpler | Cannot resolve targets in other files or repos; incremental updates leave stale edges | Breaks cross-repo linking |
-| Whole-project re-index on change | No incremental bookkeeping | Seconds to minutes per save on large repos | Misses the latency target |
+| Alternative                      | Pros                       | Cons                                                                                  | Why Not                   |
+| -------------------------------- | -------------------------- | ------------------------------------------------------------------------------------- | ------------------------- |
+| Extractors write edges directly  | Simpler                    | Cannot resolve targets in other files or repos; incremental updates leave stale edges | Breaks cross-repo linking |
+| Whole-project re-index on change | No incremental bookkeeping | Seconds to minutes per save on large repos                                            | Misses the latency target |
 
 ## Consequences
 
 ### Positive
+
 - Re-indexing a file touches only its own rows.
 - Linker rules can change and be re-run without re-parsing.
 
 ### Negative
+
 - Linking is currently a full pass over all references. Fine for Phase 1 sizes; needs key-based incremental re-linking later (plan 6.3).
 
 ### Risks
+
 - Moving a function to another file changes its id (path is in the key). Mitigation later: match moved nodes by name and signature when diffing.
 
 ## Dependencies
+
 - ADR-0002 (storage and parser).

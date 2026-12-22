@@ -57,7 +57,7 @@ describe('SqliteGraphRepository', () => {
 
   it('keeps user decisions across link rebuilds', () => {
     repo.saveDecision({ referenceId: 'r1', targetNodeId: 'n1', decidedAt: 'now' });
-    repo.replaceLinks({ edges: [], evidence: [], candidates: [], unresolvedReferenceIds: [] });
+    repo.replaceLinks({ edges: [], evidence: [], candidates: [], unresolvedReferenceIds: [], derivedProps: [] });
     expect(repo.decisions().get('r1')?.targetNodeId).toBe('n1');
   });
 

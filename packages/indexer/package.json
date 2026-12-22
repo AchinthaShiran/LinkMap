@@ -10,5 +10,11 @@
     "@linkmap/domain": "workspace:*",
     "@linkmap/plugin-sdk": "workspace:*",
     "ignore": "^7.0.0"
+  },
+  "devDependencies": {
+    "@linkmap/graph-store": "workspace:*",
+    "@linkmap/plugin-lang-typescript": "workspace:*",
+    "@linkmap/plugin-fw-react": "workspace:*",
+    "@linkmap/plugin-fw-express": "workspace:*"
   }
 }
