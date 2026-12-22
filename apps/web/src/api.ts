@@ -1,6 +1,11 @@
 import type {
   ApiError,
+  AssistantInfo,
+  AssistantSettings,
+  ChatEvent,
+  ChatMessage,
   CrossLink,
+  EditProposal,
   FolderInspection,
   FolderListing,
   GraphNode,
@@ -76,6 +81,11 @@ export const api = {
     call<FolderListing>('GET', path ? `/folders?path=${q(path)}` : '/folders'),
   inspectFolder: (path: string) =>
     call<FolderInspection>('GET', `/folders/inspect?path=${q(path)}`),
+  assistant: () => call<AssistantInfo>('GET', '/assistant'),
+  saveCredentials: (values: Record<string, string | null>) =>
+    call<AssistantInfo>('PUT', '/assistant/credentials', { values }),
+  saveAssistant: (settings: AssistantSettings) =>
+    call<AssistantInfo>('PUT', '/assistant', settings),
 };
 
 /** Calls scoped to one workspace (ADR-0006). */
@@ -101,7 +111,49 @@ export function workspaceApi(id: string) {
       call<void>('POST', `${w}/decisions`, { referenceId, targetNodeId }),
     setHostIgnored: (host: string, ignored: boolean) =>
       call<void>('POST', `${w}/ignored-hosts`, { host, ignored }),
+    applyEdit: (edit: Omit<EditProposal, 'id' | 'workspace'>) =>
+      call<{ message: string }>('POST', `${w}/assistant/apply`, edit),
+    chat: (messages: ChatMessage[], onEvent: (event: ChatEvent) => void, signal: AbortSignal) =>
+      streamChat(`${w}/assistant/chat`, messages, onEvent, signal),
   };
+}
+
+/** Posts the conversation and reads the server-sent events until the stream ends. */
+async function streamChat(
+  path: string,
+  messages: ChatMessage[],
+  onEvent: (event: ChatEvent) => void,
+  signal: AbortSignal,
+): Promise<void> {
+  const token = sessionStorage.getItem(TOKEN_KEY) ?? '';
+  const response = await fetch(PREFIX + path, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ messages }),
+    signal,
+  });
+  if (!response.ok || !response.body) {
+    const error = (await response.json().catch(() => ({}))) as Partial<ApiError>;
+    throw new ApiFailure(
+      response.status,
+      error.error ?? 'unknown',
+      error.message ?? response.statusText,
+    );
+  }
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += value;
+    let end = buffer.indexOf('\n\n');
+    while (end !== -1) {
+      const chunk = buffer.slice(0, end);
+      buffer = buffer.slice(end + 2);
+      if (chunk.startsWith('data: ')) onEvent(JSON.parse(chunk.slice(6)) as ChatEvent);
+      end = buffer.indexOf('\n\n');
+    }
+  }
 }
 
 export type WorkspaceApi = ReturnType<typeof workspaceApi>;

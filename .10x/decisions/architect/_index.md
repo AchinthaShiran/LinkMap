@@ -6,3 +6,4 @@
 Features: [phase1-explorer](phase1-explorer.md)
 
 - [android-retrofit](android-retrofit.md) — Kotlin + Retrofit, ADR-0007
+- assistant-mcp: [assistant-mcp.md](assistant-mcp.md), ADR-0009, ADR-0010

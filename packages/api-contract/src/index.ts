@@ -182,3 +182,104 @@ export interface ApiError {
   error: string;
   message: string;
 }
+
+// ---- assistant ----
+
+export type AssistantProviderId = 'anthropic' | 'vertex' | 'gemini' | 'ollama';
+
+export interface AssistantSettings {
+  provider: AssistantProviderId;
+  /** Model per provider; empty or missing means the provider's default. */
+  models: Partial<Record<AssistantProviderId, string>>;
+  /** Workspace ids where the assistant may change files. */
+  allowEdits: string[];
+}
+
+export interface AssistantEnvVar {
+  name: string;
+  label: string;
+  secret: boolean;
+  /** The real environment wins over a value saved in LinkMap. */
+  source: 'environment' | 'linkmap' | 'unset';
+  /** The value for non-secrets; the last four characters for secrets. */
+  preview?: string;
+}
+
+export interface AssistantProviderInfo {
+  id: AssistantProviderId;
+  label: string;
+  defaultModel: string;
+  /** Variables this provider reads and where each comes from. Secret values are never sent. */
+  env: AssistantEnvVar[];
+  ready: boolean;
+  summary: string;
+  problems: string[];
+}
+
+export interface AssistantInfo {
+  settings: AssistantSettings;
+  providers: AssistantProviderInfo[];
+  /** URL of the MCP endpoint on this daemon (needs the session token). */
+  mcpUrl: string;
+  /** The running linkmap script, for an exact `linkmap mcp` command; null in development. */
+  cliPath: string | null;
+}
+
+export const AssistantSettingsBody = z.object({
+  provider: z.enum(['anthropic', 'vertex', 'gemini', 'ollama']),
+  models: z.record(z.string(), z.string().max(200)).default({}),
+  allowEdits: z.array(z.string().max(64)).max(500).default([]),
+});
+
+/** Values to save in LinkMap; null or an empty string clears one. */
+export const CredentialsBody = z.object({
+  values: z.record(z.string().regex(/^[A-Z][A-Z0-9_]{1,63}$/), z.string().max(8192).nullable()),
+});
+
+const ChatPart = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('text'), text: z.string() }),
+  z.object({ type: z.literal('tool_call'), id: z.string(), name: z.string(), input: z.unknown() }),
+  z.object({
+    type: z.literal('tool_result'),
+    callId: z.string(),
+    text: z.string(),
+    isError: z.boolean(),
+  }),
+]);
+
+export const ChatMessageSchema = z.object({
+  role: z.enum(['user', 'assistant']),
+  parts: z.array(ChatPart),
+  native: z
+    .object({ provider: z.enum(['anthropic', 'vertex', 'gemini', 'ollama']), content: z.unknown() })
+    .optional(),
+});
+export type ChatMessage = z.infer<typeof ChatMessageSchema>;
+
+export const ChatBody = z.object({ messages: z.array(ChatMessageSchema).min(1).max(400) });
+
+export const ApplyEditBody = z.object({
+  repository: z.string().min(1).max(200),
+  path: z.string().min(1).max(1000),
+  oldText: z.string().optional(),
+  newText: z.string(),
+});
+
+export interface EditProposal {
+  id: string;
+  workspace?: string;
+  repository: string;
+  path: string;
+  oldText?: string;
+  newText: string;
+}
+
+/** Server-sent events of POST /w/:ws/assistant/chat, one JSON object per `data:` line. */
+export type ChatEvent =
+  | { type: 'text'; text: string }
+  | { type: 'tool'; id: string; name: string; input: unknown }
+  | { type: 'tool_result'; id: string; isError: boolean; preview: string }
+  | { type: 'proposal'; edit: EditProposal }
+  | { type: 'notice'; text: string }
+  | { type: 'done'; messages: ChatMessage[] }
+  | { type: 'error'; message: string };

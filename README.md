@@ -33,6 +33,22 @@ Each workspace is a separate system: links never cross between workspaces. `link
 
 Supported: React (fetch, axios and your own wrapper functions), Android and other JVM apps in Kotlin or Java (Retrofit, HttpURLConnection, OkHttp, Ktor), Express and FastAPI. On the overview, select the line between two repositories to list every call behind it.
 
+When the HTTP method is passed into a helper, such as `request('POST', '/api/orders')` or a Kotlin `send(method = "DELETE", ...)`, LinkMap reads it at each call site.
+
+## Ask, and connect your agents
+
+In the browser, **Ask** answers questions about a workspace from its map and code, and names the file behind each answer. Choose the model under **Assistant**: Claude API, Claude on Vertex AI, Gemini on Vertex AI, or a local Ollama model. Enter keys and project details there, or set them as environment variables (`ANTHROPIC_API_KEY`; `ANTHROPIC_VERTEX_PROJECT_ID` and `CLOUD_ML_REGION`; `GOOGLE_CLOUD_PROJECT` and `GOOGLE_CLOUD_LOCATION`; `OLLAMA_HOST`). Values you enter are kept in `~/.linkmap/secrets.json`, readable only by you, and an environment variable always takes precedence.
+
+The assistant can propose file changes in workspaces where you allow it; each one is shown as a diff and written only when you apply it.
+
+Other agents get the same tools over MCP:
+
+```sh
+claude mcp add linkmap -- linkmap mcp
+```
+
+Run it inside a workspace folder, or pass `-w <folder>`, to make that workspace the default. Agents connected this way write changes directly, so the same per-workspace setting applies.
+
 `linkmap --help` lists every command. If something looks wrong, see [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 
 ## Requirements for development

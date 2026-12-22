@@ -41,3 +41,7 @@ SDK_VERSION bumped to 3 so existing workspaces re-extract and drop unredacted va
 - Anyone holding the token can index any folder the user can read. The token only exists in the terminal output and that browser tab.
 - CSP allows inline styles (`'unsafe-inline'` for style-src). Script injection is still blocked.
 - `.linkmap/` holds code excerpts. It should be in `.gitignore`; the CLI does not add it yet (follow-up).
+
+## assistant-mcp
+See decisions/security/assistant-mcp.md and ADR-0010. No blocking findings. Accepted risk:
+plaintext keys in an owner-only file.
