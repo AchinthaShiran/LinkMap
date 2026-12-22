@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useWorkspace } from '../api';
 import { title } from '../format';
 import { AiCheckBar, AiNote } from './AiCheckBar';
+import { Loading } from './Loading';
 import { SearchBox } from './SearchBox';
 
 type Tab = 'unmatched' | 'unsure';
@@ -31,7 +32,7 @@ export function ReviewPanel(props: { onSelect(node: GraphNode): void }) {
     unmatched.length === 0 && unsure.length > 0 ? 'unsure' : 'unmatched',
   );
 
-  if (review.isPending) return <p className="muted">Loading…</p>;
+  if (review.isPending) return <Loading label="Loading links to check" />;
   if (review.isError) return <p className="notice error">{review.error.message}</p>;
 
   const external = groupBy(

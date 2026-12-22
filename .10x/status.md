@@ -25,3 +25,6 @@ Outside services view (/external), repository tags in review, settings tabs, rev
 
 ## pro-ui (2026-12-22)
 Outside services on the map, home and sidebar redesign, plain-language Claude Code request. ADR-0016. 171 tests, typecheck, smoke pass.
+
+## graph-drag + loaders (2026-12-22)
+Graph layout drags through a live d3 simulation (LiveGraph): neighbours follow, dropped items stay pinned, "Release pinned items" resets. Fixed the refit-on-every-move bug. Names under bubbles. Shared Loading/Spinner used for map layout, expand, panels, settings, scan, folder preview. Drag not automated (no browser driver). 171 tests pass.

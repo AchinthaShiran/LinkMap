@@ -9,6 +9,7 @@ import {
   MiniMap,
   type Node,
   type NodeProps,
+  Panel,
   Position,
   ReactFlow,
   useReactFlow,
@@ -21,9 +22,10 @@ import {
   type BubbleNode,
   Floating,
   type FloatingEdge,
-  forceLayout,
+  LiveGraph,
   relLabel,
 } from './GraphParts';
+import { Loading } from './Loading';
 import { describeTypes } from './Rail';
 import '@xyflow/react/dist/base.css';
 
@@ -172,6 +174,8 @@ export function MapCanvas({
   const flow = useReactFlow();
   const vertical = direction === 'DOWN';
   const graphMode = direction === 'GRAPH';
+  const liveRef = useRef<LiveGraph | null>(null);
+  const [pinned, setPinned] = useState(0);
   const placed = useRef<Map<string, { x: number; y: number }> | undefined>(undefined);
   useEffect(() => {
     placed.current = positions ?? placed.current;
@@ -182,9 +186,14 @@ export function MapCanvas({
     let cancelled = false;
     if (graphMode) {
       // Keep where things were, so expanding a node doesn't reshuffle the graph.
-      setPositions(forceLayout(view, placed.current));
+      const live = new LiveGraph(view, placed.current, setPositions);
+      liveRef.current = live;
+      setPositions(live.positions());
       requestAnimationFrame(() => flow.fitView({ padding: 0.28, maxZoom: 1.2 }));
-      return;
+      return () => {
+        live.stop();
+        liveRef.current = null;
+      };
     }
     placed.current = undefined;
     setPositions(null);
@@ -228,12 +237,15 @@ export function MapCanvas({
 
   // Fit again when the canvas changes width, e.g. when a side panel opens or closes.
   const width = useStore((s) => s.width);
+  // Only the width matters here: refitting on every position change made dragging jump.
+  const laidOut = positions !== null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refit only when the width changes
   useEffect(() => {
-    if (width > 0 && positions) {
+    if (width > 0 && laidOut) {
       const frame = requestAnimationFrame(() => flow.fitView(fitOptions(view)));
       return () => cancelAnimationFrame(frame);
     }
-  }, [width, positions, flow, view]);
+  }, [width]);
 
   const connected = useMemo(() => new Set(view.edges.flatMap((e) => [e.src, e.dst])), [view.edges]);
   const degree = useMemo(() => {
@@ -258,6 +270,8 @@ export function MapCanvas({
     }
     return { nodes, edges };
   }, [highlight, hovered, view.edges]);
+  // `pinned` counts drops, so the memo reads the live graph again after each one.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: see above
   const nodes = useMemo<(StationNode | BubbleNode)[]>(
     () =>
       view.nodes.map((n): StationNode | BubbleNode =>
@@ -276,6 +290,7 @@ export function MapCanvas({
                 selected: n.id === selectedId,
                 dimmed: focusSet !== null && !focusSet.nodes.has(n.id),
                 lit: hovered !== null && (focusSet?.nodes.has(n.id) ?? false),
+                pinned: n.id !== view.focus && (liveRef.current?.isPinned(n.id) ?? false),
               },
               draggable: true,
               connectable: false,
@@ -320,6 +335,7 @@ export function MapCanvas({
       degree,
       vertical,
       graphMode,
+      pinned,
     ],
   );
 
@@ -400,9 +416,21 @@ export function MapCanvas({
       edgeTypes={edgeTypes}
       onNodeClick={(_e, n) => onSelect((n as StationNode).data.node)}
       onNodeDoubleClick={(_e, n) => graphMode && onExpand?.((n as BubbleNode).data.node)}
-      onNodeDrag={(_e, n) => {
+      onNodesChange={(changes) => {
         if (!graphMode) return;
-        setPositions((old) => new Map(old ?? []).set(n.id, n.position));
+        for (const c of changes) {
+          if (c.type !== 'position') continue;
+          if (c.position) {
+            liveRef.current?.drag(c.id, c.position);
+            setPositions((old) =>
+              new Map(old ?? []).set(c.id, c.position as { x: number; y: number }),
+            );
+          }
+          if (c.dragging === false) {
+            liveRef.current?.release();
+            setPinned((n) => n + 1);
+          }
+        }
       }}
       zoomOnDoubleClick={!graphMode}
       onNodeMouseEnter={(_e, n) => hoverTo(n.id, 60)}
@@ -422,7 +450,26 @@ export function MapCanvas({
       proOptions={{ hideAttribution: true }}
     >
       <Background variant={BackgroundVariant.Dots} gap={24} size={1} color="var(--border-strong)" />
+      {!positions && (
+        <Panel position="top-center" className="map-loading-panel">
+          <Loading label="Laying out the map" />
+        </Panel>
+      )}
       <Controls showInteractive={false} position="bottom-left" />
+      {graphMode && pinned > 0 && (
+        <Panel position="bottom-center" className="graph-hint">
+          <button
+            type="button"
+            className="button quiet small"
+            onClick={() => {
+              liveRef.current?.unpinAll(view.focus);
+              setPinned(0);
+            }}
+          >
+            Release pinned items
+          </button>
+        </Panel>
+      )}
       {view.nodes.length > 12 && (
         <MiniMap
           position="top-right"

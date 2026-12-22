@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useWorkspace } from '../api';
 import { CONFIDENCE_HELP, title } from '../format';
+import { Loading } from './Loading';
 
 export function ImpactPanel(props: {
   nodeId: string;
@@ -17,7 +18,7 @@ export function ImpactPanel(props: {
     queryFn: () => ws.api.impact(props.nodeId),
   });
 
-  if (impact.isPending) return <p className="muted">Working out what depends on this…</p>;
+  if (impact.isPending) return <Loading label="Working out what depends on this" />;
   if (impact.isError) return <p className="notice error">{impact.error.message}</p>;
   const { node, items } = impact.data;
 

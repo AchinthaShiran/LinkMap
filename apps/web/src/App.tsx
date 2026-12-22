@@ -26,6 +26,7 @@ import {
 import { Home } from './components/Home';
 import { Icon } from './components/Icon';
 import { LinksPanel } from './components/LinksPanel';
+import { Loading, Spinner } from './components/Loading';
 import { MapCanvas, type MapDirection } from './components/MapCanvas';
 import { applyFilter, type MapFilter, MapToolbar } from './components/MapToolbar';
 import type { View } from './components/Rail';
@@ -145,11 +146,15 @@ function WorkspacePage() {
   const focusId = focus?.id;
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset only when the focus changes
   useEffect(() => setExpansions([]), [focusId]);
-  const expand = (node: GraphNode) =>
+  const [expanding, setExpanding] = useState<string | null>(null);
+  const expand = (node: GraphNode) => {
+    setExpanding(node.name);
     void ws.api
       .graph(node.id, 1)
       .then((more) => setExpansions((list) => [...list, more]))
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setExpanding(null));
+  };
   const [filter, setFilter] = useState<MapFilter>({ kinds: null, uncertainOnly: false });
   const [menu, setMenu] = useState(false);
   const openMenu = useCallback(() => setMenu(true), []);
@@ -321,7 +326,7 @@ function WorkspacePage() {
             disabled={scan.isPending || projects.length === 0}
             onClick={runScan}
           >
-            <Icon name="scan" size={14} />
+            {scan.isPending ? <Spinner /> : <Icon name="scan" size={14} />}
             {scan.isPending ? 'Scanning…' : 'Scan again'}
           </button>
         </header>
@@ -386,6 +391,18 @@ function WorkspacePage() {
                   ) : null
                 }
               />
+              {!shownView && graph.isPending && (
+                <div className="map-loading">
+                  <Loading label="Loading the map" />
+                </div>
+              )}
+              {shownView && (graph.isFetching || expanding) && (
+                <div className="map-loading corner">
+                  <Loading
+                    label={expanding ? `Adding what ${expanding} connects to` : 'Updating the map'}
+                  />
+                </div>
+              )}
               {shownView && (
                 <ReactFlowProvider>
                   <MapCanvas

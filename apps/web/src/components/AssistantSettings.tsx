@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { reviewRequest } from '../review-request';
+import { Loading, Spinner } from './Loading';
 import { McpGuide } from './McpGuide';
 
 type Tab = 'claude-code' | 'model' | 'checks' | 'edits' | 'mcp';
@@ -44,7 +45,14 @@ export function AssistantSettings() {
   }, [info.data, draft]);
 
   if (info.isError) return <p className="form-error settings">{info.error.message}</p>;
-  if (!info.data || !draft) return <p className="muted settings">Loading…</p>;
+  if (!info.data || !draft)
+    return (
+      <div className="page settings">
+        <div className="page-inner">
+          <Loading label="Loading AI settings" />
+        </div>
+      </div>
+    );
   const { providers, mcpUrl, cliPath } = info.data;
   const chosen = providers.find((p) => p.id === draft.provider);
   const dirty = JSON.stringify(draft) !== JSON.stringify(info.data.settings);
@@ -83,7 +91,13 @@ export function AssistantSettings() {
         disabled={!dirty || save.isPending}
         onClick={() => save.mutate(draft)}
       >
-        {save.isPending ? 'Saving…' : 'Save settings'}
+        {save.isPending ? (
+          <>
+            <Spinner /> Saving…
+          </>
+        ) : (
+          'Save settings'
+        )}
       </button>
       {dirty && !save.isPending && <span className="muted">You have unsaved changes.</span>}
       {save.isSuccess && !dirty && <span className="muted">Saved.</span>}
@@ -376,7 +390,13 @@ function ClaudeCodeSetup(props: { allowed: boolean; onAllow(): void }) {
                   disabled={connect.isPending || !s.canConnect}
                   onClick={() => connect.mutate()}
                 >
-                  {connect.isPending ? 'Connecting…' : 'Connect Claude Code'}
+                  {connect.isPending ? (
+                    <>
+                      <Spinner /> Connecting…
+                    </>
+                  ) : (
+                    'Connect Claude Code'
+                  )}
                 </button>
                 {!s.canConnect && (
                   <span className="muted">
