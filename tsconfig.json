@@ -17,8 +17,10 @@
     "noEmit": true
   },
   "include": [
-    "apps/*/src",
-    "apps/*/test",
+    "apps/cli/src",
+    "apps/cli/test",
+    "apps/daemon/src",
+    "apps/daemon/test",
     "packages/*/src",
     "packages/*/test",
     "packages/plugins/*/src",

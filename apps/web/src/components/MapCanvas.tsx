@@ -1,0 +1,196 @@
+import type { GraphNode, GraphView, Project } from '@linkmap/api-contract';
+import {
+  Background,
+  BackgroundVariant,
+  Controls,
+  type Edge,
+  Handle,
+  MarkerType,
+  type Node,
+  type NodeProps,
+  Position,
+  ReactFlow,
+  useReactFlow,
+} from '@xyflow/react';
+import { memo, useEffect, useMemo, useState } from 'react';
+import { KIND_LABEL, lineColour, title } from '../format';
+import '@xyflow/react/dist/base.css';
+
+// The layout engine is large (~1.4 MB); load it only when the first map is drawn.
+const elkReady = import('elkjs/lib/elk.bundled.js').then((m) => new m.default());
+
+type StationData = {
+  node: GraphNode;
+  colour: string;
+  selected: boolean;
+  dimmed: boolean;
+  detail?: string;
+};
+
+type StationNode = Node<StationData, 'station'>;
+
+const Station = memo(function Station({ data }: NodeProps<StationNode>) {
+  const { node, colour, selected, dimmed, detail } = data;
+  const classes = ['station', node.kind, selected ? 'selected' : '', dimmed ? 'dimmed' : '']
+    .filter(Boolean)
+    .join(' ');
+  return (
+    <div
+      className={classes}
+      style={{ '--line': colour } as React.CSSProperties}
+      title={`${KIND_LABEL[node.kind] ?? node.kind}: ${title(node)}`}
+    >
+      <Handle type="target" position={Position.Left} />
+      <span className="dot" aria-hidden="true" />
+      <span className="label">
+        <span className="station-name">{title(node)}</span>
+        {detail && <span className="sub">{detail}</span>}
+      </span>
+      <Handle type="source" position={Position.Right} />
+    </div>
+  );
+});
+
+const nodeTypes = { station: Station };
+
+const measureContext = document.createElement('canvas').getContext('2d');
+function textWidth(text: string, font: string): number {
+  if (!measureContext) return text.length * 8;
+  measureContext.font = font;
+  return measureContext.measureText(text).width;
+}
+
+/** Station size from its text, matching the .station CSS (dot, gap, padding, 260px cap). */
+function stationSize(node: GraphNode): { width: number; height: number } {
+  const project = node.kind === 'project';
+  const name = textWidth(title(node), `700 ${project ? 15 : 13}px "Atkinson Hyperlegible"`);
+  const sub = textWidth(
+    project ? 'express-service' : (node.location?.path ?? ''),
+    '11px "JetBrains Mono"',
+  );
+  const chrome = project
+    ? 20 + 8 + 8 + 14 + 4
+    : (node.kind === 'endpoint' ? 22 : 14) + 8 + 5 + 10 + 2;
+  return {
+    width: Math.min(project ? 320 : 260, Math.ceil(Math.max(name, sub) + chrome)),
+    height: project ? 56 : 44,
+  };
+}
+
+interface MapCanvasProps {
+  view: GraphView;
+  projects: readonly Project[];
+  selectedId: string | null;
+  /** When set, only these nodes and edges are drawn at full strength (a traced route). */
+  highlight: { nodes: Set<string>; edges: Set<string> } | null;
+  onSelect(node: GraphNode): void;
+}
+
+export function MapCanvas({ view, projects, selectedId, highlight, onSelect }: MapCanvasProps) {
+  const [positions, setPositions] = useState<Map<string, { x: number; y: number }> | null>(null);
+  const flow = useReactFlow();
+
+  // Layered layout, left to right: frontends on the left, handlers on the right.
+  useEffect(() => {
+    let cancelled = false;
+    setPositions(null);
+    document.fonts.ready
+      .then(() => elkReady)
+      .then((elk) =>
+        elk.layout({
+          id: 'root',
+          layoutOptions: {
+            'elk.algorithm': 'layered',
+            'elk.direction': 'RIGHT',
+            'elk.edgeRouting': 'ORTHOGONAL',
+            'elk.layered.spacing.nodeNodeBetweenLayers': '44',
+            'elk.spacing.nodeNode': '18',
+            'elk.layered.nodePlacement.strategy': 'BRANDES_KOEPF',
+          },
+          children: view.nodes.map((n) => ({ id: n.id, ...stationSize(n) })),
+          edges: view.edges.map((e) => ({ id: e.id, sources: [e.src], targets: [e.dst] })),
+        }),
+      )
+      .then((laid) => {
+        if (cancelled) return;
+        setPositions(
+          new Map((laid.children ?? []).map((c) => [c.id, { x: c.x ?? 0, y: c.y ?? 0 }])),
+        );
+        requestAnimationFrame(() => flow.fitView({ padding: 0.08, maxZoom: 1.25, minZoom: 0.4 }));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [view, flow]);
+
+  const nodes = useMemo<StationNode[]>(
+    () =>
+      view.nodes.map((n) => ({
+        id: n.id,
+        type: 'station',
+        position: positions?.get(n.id) ?? { x: 0, y: 0 },
+        style: positions ? undefined : { visibility: 'hidden' as const },
+        data: {
+          node: n,
+          colour: lineColour(n.projectId, projects),
+          selected: n.id === selectedId,
+          dimmed: highlight !== null && !highlight.nodes.has(n.id),
+          detail:
+            n.kind === 'project'
+              ? ((n.props.types as string[] | undefined) ?? [])
+                  .filter((t) => t !== 'node')
+                  .join(', ')
+              : n.location?.path,
+        },
+        draggable: false,
+        connectable: false,
+      })),
+    [view, positions, projects, selectedId, highlight],
+  );
+
+  const edges = useMemo<Edge[]>(() => {
+    const byId = new Map(view.nodes.map((n) => [n.id, n]));
+    return view.edges.map((e) => {
+      const crossesLines = byId.get(e.src)?.projectId !== byId.get(e.dst)?.projectId;
+      const colour = crossesLines
+        ? '#1d2a33'
+        : lineColour(byId.get(e.src)?.projectId ?? '', projects);
+      const dimmed = highlight !== null && !highlight.edges.has(e.id);
+      const count = 'count' in e ? e.count : undefined;
+      return {
+        id: e.id,
+        source: e.src,
+        target: e.dst,
+        type: 'smoothstep',
+        ...(count ? { label: `${count} ${e.kind === 'http_calls' ? 'requests' : e.kind}` } : {}),
+        markerEnd: { type: MarkerType.ArrowClosed, color: colour, width: 14, height: 14 },
+        style: {
+          stroke: colour,
+          strokeWidth: e.confidence === 'confirmed' ? 4 : crossesLines ? 3 : 2,
+          strokeDasharray: e.confidence === 'inferred' ? '6 5' : undefined,
+          opacity: dimmed ? 0.15 : 1,
+        },
+        labelStyle: { fontFamily: 'var(--font-ui)', fontSize: 12, fill: '#1d2a33' },
+        labelBgStyle: { fill: '#eef2ef' },
+        focusable: false,
+      };
+    });
+  }, [view, projects, highlight]);
+
+  return (
+    <ReactFlow
+      nodes={nodes}
+      edges={edges}
+      nodeTypes={nodeTypes}
+      onNodeClick={(_e, n) => onSelect((n as StationNode).data.node)}
+      nodesDraggable={false}
+      nodesConnectable={false}
+      minZoom={0.2}
+      maxZoom={2}
+      proOptions={{ hideAttribution: true }}
+    >
+      <Background variant={BackgroundVariant.Dots} gap={24} size={1} color="#cfd8d3" />
+      <Controls showInteractive={false} position="bottom-left" />
+    </ReactFlow>
+  );
+}

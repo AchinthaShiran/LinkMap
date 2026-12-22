@@ -9,10 +9,12 @@
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p apps/web/tsconfig.json",
     "lint": "biome check .",
     "format": "biome format --write .",
-    "linkmap": "tsx apps/cli/src/main.ts"
+    "linkmap": "tsx apps/cli/src/main.ts",
+    "build:web": "pnpm --filter @linkmap/web build",
+    "dev:web": "pnpm --filter @linkmap/web dev"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
