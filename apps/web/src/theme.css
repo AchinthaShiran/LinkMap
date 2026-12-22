@@ -1808,3 +1808,11 @@ a.wordmark {
 .console-sign-in {
   margin-block: 1rem;
 }
+
+.live-note {
+  font-size: var(--t-small);
+  color: var(--pencil);
+}
+.live-note:empty {
+  display: none;
+}

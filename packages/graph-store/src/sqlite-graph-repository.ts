@@ -440,6 +440,13 @@ export class SqliteGraphRepository implements GraphRepository {
     };
   }
 
+  changeMark(): string {
+    // data_version moves on commits by other connections; total_changes() counts this one's.
+    const other = this.db.prepare('PRAGMA data_version').get() as { data_version: number };
+    const own = this.db.prepare('SELECT total_changes() AS n').get() as { n: number };
+    return `${other.data_version}:${own.n}`;
+  }
+
   close(): void {
     this.db.close();
   }

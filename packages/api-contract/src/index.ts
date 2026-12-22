@@ -345,3 +345,9 @@ export type ChatEvent =
   | { type: 'notice'; text: string }
   | { type: 'done'; messages: ChatMessage[] }
   | { type: 'error'; message: string };
+
+/**
+ * Sent on GET /w/:ws/changes. `external` is true when another process (such as `linkmap mcp`
+ * run by Claude Code) wrote the change.
+ */
+export type ChangeEvent = { type: 'ready' } | { type: 'changed'; external: boolean };

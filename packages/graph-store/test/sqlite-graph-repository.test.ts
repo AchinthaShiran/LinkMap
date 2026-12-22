@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { FileFacts, GraphNode } from '@linkmap/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SqliteGraphRepository } from '../src/index.js';
@@ -72,5 +75,25 @@ describe('SqliteGraphRepository', () => {
     repo.removeProject('p1');
     expect(repo.stats()).toMatchObject({ projects: 0, nodes: 0, files: 0 });
     expect(repo.searchNodes('order', 10)).toHaveLength(0);
+  });
+
+  it('changes its mark when this or another connection writes', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'linkmap-mark-'));
+    const file = join(dir, 'graph.db');
+    const a = new SqliteGraphRepository(file);
+    const b = new SqliteGraphRepository(file);
+    try {
+      const start = a.changeMark();
+      expect(a.changeMark()).toBe(start);
+      b.addAiUsage({ month: '2026-12', inputTokens: 1, outputTokens: 1, calls: 1 });
+      const afterOther = a.changeMark();
+      expect(afterOther).not.toBe(start);
+      a.addAiUsage({ month: '2026-12', inputTokens: 1, outputTokens: 1, calls: 1 });
+      expect(a.changeMark()).not.toBe(afterOther);
+    } finally {
+      a.close();
+      b.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
