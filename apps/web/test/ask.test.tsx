@@ -96,4 +96,36 @@ describe('Ask chat', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onClose).toHaveBeenCalled();
   });
+
+  it('lists saved conversations, reopens one, and deletes one', async () => {
+    fakeServer();
+    localStorage.setItem(
+      'linkmap.ask.w1',
+      JSON.stringify([
+        {
+          id: 's1',
+          title: 'Where do orders go?',
+          updated: Date.now(),
+          turns: [
+            { role: 'user', text: 'Where do orders go?' },
+            { role: 'assistant', items: [{ kind: 'text', text: 'To the API.' }], streaming: true },
+          ],
+          history: [],
+        },
+      ]),
+    );
+    renderAsk();
+    fireEvent.click(screen.getByRole('button', { name: /Ask · shop/ }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Where do orders go\?.*1 question/ }),
+    );
+    expect(await screen.findByText('To the API.')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /Ask · shop/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Where do orders go?' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(JSON.parse(localStorage.getItem('linkmap.ask.w1') ?? '[]')).toEqual([]);
+    expect(screen.getByText(/No saved conversations yet/)).toBeTruthy();
+    localStorage.clear();
+  });
 });
