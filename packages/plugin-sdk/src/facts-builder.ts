@@ -1,0 +1,159 @@
+import {
+  type EdgeKind,
+  type FileFacts,
+  type GraphNode,
+  type HttpCallReference,
+  type LocalEdge,
+  type NodeKind,
+  type Reference,
+  type SourceLocation,
+  type SymbolReference,
+  stableId,
+} from '@linkmap/domain';
+import type Parser from 'web-tree-sitter';
+
+interface Declared {
+  id: string;
+  start: number;
+  end: number;
+}
+
+const MAX_SNIPPET = 160;
+
+/** Collects the facts for one file and hands out stable ids. */
+export class FactsBuilder {
+  readonly fileNodeId: string;
+  private readonly nodes = new Map<string, GraphNode>();
+  private readonly edges: LocalEdge[] = [];
+  private readonly references: Reference[] = [];
+  private readonly declared: Declared[] = [];
+
+  constructor(
+    private readonly projectId: string,
+    private readonly path: string,
+    private readonly contentHash: string,
+  ) {
+    this.fileNodeId = stableId(projectId, 'file', path);
+    this.nodes.set(this.fileNodeId, {
+      id: this.fileNodeId,
+      projectId,
+      kind: 'file',
+      name: path.split('/').pop() ?? path,
+      qualifiedName: path,
+      location: { projectId, path, startLine: 1, endLine: 1 },
+      props: {},
+    });
+  }
+
+  location(node: Parser.SyntaxNode): SourceLocation {
+    return {
+      projectId: this.projectId,
+      path: this.path,
+      startLine: node.startPosition.row + 1,
+      endLine: node.endPosition.row + 1,
+    };
+  }
+
+  /**
+   * Declares a node for a syntax range. The file "contains" it, and later
+   * references inside the range are attributed to it.
+   */
+  declare(input: {
+    kind: NodeKind;
+    name: string;
+    qualifiedName: string;
+    syntax: Parser.SyntaxNode;
+    props?: Record<string, unknown>;
+  }): string {
+    const id = stableId(this.projectId, input.kind, this.path, input.qualifiedName);
+    if (!this.nodes.has(id)) {
+      this.nodes.set(id, {
+        id,
+        projectId: this.projectId,
+        kind: input.kind,
+        name: input.name,
+        qualifiedName: `${this.path}#${input.qualifiedName}`,
+        location: this.location(input.syntax),
+        props: input.props ?? {},
+      });
+      this.edges.push({ src: this.fileNodeId, dst: id, kind: 'contains' });
+      this.declared.push({ id, start: input.syntax.startIndex, end: input.syntax.endIndex });
+    }
+    return id;
+  }
+
+  /** Smallest declared node that contains the syntax node, or the file. */
+  enclosing(node: Parser.SyntaxNode): string {
+    let best: Declared | undefined;
+    for (const d of this.declared) {
+      if (d.start <= node.startIndex && node.endIndex <= d.end) {
+        if (!best || d.end - d.start < best.end - best.start) best = d;
+      }
+    }
+    return best?.id ?? this.fileNodeId;
+  }
+
+  edge(src: string, dst: string, kind: EdgeKind): void {
+    this.edges.push({ src, dst, kind });
+  }
+
+  setFileProps(props: Record<string, unknown>): void {
+    const file = this.nodes.get(this.fileNodeId);
+    if (file) Object.assign(file.props, props);
+  }
+
+  httpCall(
+    syntax: Parser.SyntaxNode,
+    producer: string,
+    call: { method?: string; url: string; baseHint?: string },
+  ): void {
+    const location = this.location(syntax);
+    const ref: HttpCallReference = {
+      type: 'http',
+      id: stableId('ref', this.projectId, this.path, producer, String(syntax.startIndex)),
+      fromNodeId: this.enclosing(syntax),
+      location,
+      snippet: snippet(syntax.text),
+      producer,
+      url: call.url,
+    };
+    if (call.method) ref.method = call.method.toUpperCase();
+    if (call.baseHint) ref.baseHint = call.baseHint;
+    this.references.push(ref);
+  }
+
+  symbolRef(
+    syntax: Parser.SyntaxNode,
+    producer: string,
+    ref: { kind: 'calls' | 'renders'; name: string; importedFrom?: string; fromNodeId?: string },
+  ): void {
+    const value: SymbolReference = {
+      type: 'symbol',
+      id: stableId('ref', this.projectId, this.path, producer, ref.kind, String(syntax.startIndex)),
+      fromNodeId: ref.fromNodeId ?? this.enclosing(syntax),
+      location: this.location(syntax),
+      snippet: snippet(syntax.text),
+      producer,
+      kind: ref.kind,
+      name: ref.name,
+    };
+    if (ref.importedFrom) value.importedFrom = ref.importedFrom;
+    this.references.push(value);
+  }
+
+  build(): FileFacts {
+    return {
+      projectId: this.projectId,
+      path: this.path,
+      contentHash: this.contentHash,
+      nodes: [...this.nodes.values()],
+      localEdges: this.edges,
+      references: this.references,
+    };
+  }
+}
+
+function snippet(text: string): string {
+  const oneLine = text.replace(/\s+/g, ' ').trim();
+  return oneLine.length > MAX_SNIPPET ? `${oneLine.slice(0, MAX_SNIPPET - 1)}…` : oneLine;
+}
