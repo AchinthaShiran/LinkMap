@@ -1,0 +1,21 @@
+{
+  "name": "@linkmap/mcp-server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@linkmap/domain": "workspace:*",
+    "@linkmap/graph-engine": "workspace:*",
+    "@linkmap/indexer": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@linkmap/graph-store": "workspace:*",
+    "@linkmap/linker": "workspace:*",
+    "@linkmap/workspaces": "workspace:*"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "@linkmap/assistant",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
+    "@anthropic-ai/vertex-sdk": "^1.2.2",
+    "@modelcontextprotocol/sdk": "^1.32.3"
+  }
+}
