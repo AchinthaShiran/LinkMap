@@ -47,7 +47,7 @@ import {
   WorkspaceMissing,
   WorkspaceNotFound,
 } from './hub.js';
-import { registerNoteRoutes } from './notes-routes.js';
+import { registerHookRoutes, registerMemoryRoutes } from './memory-routes.js';
 import { scanWorkspace } from './scan.js';
 import { callerOf, createGuard } from './security.js';
 import { crossLinks, focusView, related, reviewItems, runApproved, systemView } from './views.js';
@@ -308,7 +308,7 @@ export async function createServer(options: DaemonOptions): Promise<FastifyInsta
         return { message: await runApproved(repo, action) };
       });
 
-      registerNoteRoutes(scoped, ws, settings);
+      registerMemoryRoutes(scoped, ws, settings);
 
       scoped.post('/ignored-hosts', async (req, reply) => {
         const { repo } = ws(req);
@@ -322,6 +322,7 @@ export async function createServer(options: DaemonOptions): Promise<FastifyInsta
   );
 
   registerAuth(app, account, audit);
+  registerHookRoutes(app, hub, settings);
 
   // Every change made through the API lands in the audit trail, with who made it.
   app.addHook('onResponse', async (req, reply) => {

@@ -9,12 +9,22 @@ const GROUPS: { title: string; when: string; tools: [string, string][] }[] = [
       ['search, get_node', 'Find a component, function or endpoint and its details'],
       ['impact, trace', 'What depends on something, and the route a call takes'],
       ['links_between, unresolved_calls', 'How two repositories connect, and calls with no match'],
+      ['outside_services', 'Databases, services and APIs the code reaches outside the workspace'],
     ],
   },
   {
     title: 'Read source files',
     when: 'Always available, inside your repositories only',
     tools: [['read_file, find_in_files', 'Open or search the code behind a link']],
+  },
+  {
+    title: 'Memory',
+    when: 'Reading always; saving unless turned off on the Memory page',
+    tools: [
+      ['memory_brief', 'What earlier sessions saved, in brief; agents call it first'],
+      ['recall, context_for', 'Search memory, or get it for something before changing it'],
+      ['remember, update_memory, forget', 'Save, correct or hide what was learned'],
+    ],
   },
   {
     title: 'Check uncertain links',

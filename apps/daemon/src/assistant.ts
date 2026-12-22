@@ -31,6 +31,7 @@ import { type AuditLog, auditToolCall } from './audit.js';
 import { type ClaudeRunner, registerClaudeCode } from './claude-code.js';
 import { type Launch, registerConsoleLogin } from './console-login.js';
 import { webUrlFor } from './daemon-file.js';
+import { externalServices } from './external.js';
 import { type WorkspaceHub, WorkspaceMissing } from './hub.js';
 import { registerLinkCheck } from './link-check.js';
 
@@ -93,7 +94,11 @@ export function hubSource(
       if (only && id !== only) throw new Error('This chat only covers its own workspace.');
       return hub.get(id).notes;
     },
-    notesWritable: (id) => !settings.read().notesReadOnly.includes(id),
+    memoryWritable: (id) => !settings.read().memoryReadOnly.includes(id),
+    services: (id) => {
+      if (only && id !== only) throw new Error('This chat only covers its own workspace.');
+      return externalServices(hub.get(id).repo);
+    },
     webUrl: (id, query) => webUrlFor(hub.registry.home, id, query),
   };
 }
@@ -250,9 +255,10 @@ export async function registerAssistant(
     settings.write({
       ...body,
       allowEdits: body.allowEdits.filter((id) => known.has(id)),
-      notesReadOnly: (body.notesReadOnly ?? settings.read().notesReadOnly).filter((id) =>
+      memoryReadOnly: (body.memoryReadOnly ?? settings.read().memoryReadOnly).filter((id) =>
         known.has(id),
       ),
+      memoryQuiet: (body.memoryQuiet ?? settings.read().memoryQuiet).filter((id) => known.has(id)),
       linkCheck,
     });
     return info(req.headers.host);

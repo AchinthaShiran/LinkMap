@@ -1,6 +1,6 @@
 import { SUPPORTED_FRAMEWORKS } from '@linkmap/api-contract';
 
-export type View = 'map' | 'review' | 'approvals' | 'services' | 'notes' | 'trace' | 'ask';
+export type View = 'map' | 'review' | 'approvals' | 'services' | 'memory' | 'trace' | 'ask';
 
 /** "React frontend", "FastAPI backend", or a plain note when nothing was recognised. */
 export function describeTypes(types: readonly string[]): string {

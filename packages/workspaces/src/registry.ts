@@ -7,7 +7,7 @@ import { SqliteGraphRepository } from '@linkmap/graph-store';
 export const WORKSPACE_DIR = '.linkmap';
 export const DB_FILE = 'workspace.db';
 /** Notes live in their own file so rescans and graph rebuilds never touch them. */
-export const NOTES_FILE = 'notes.db';
+export const MEMORY_FILE = 'memory.db';
 
 export interface WorkspaceEntry {
   id: string;
@@ -26,8 +26,18 @@ export function databasePath(folder: string): string {
   return join(resolve(folder), WORKSPACE_DIR, DB_FILE);
 }
 
-export function notesPath(folder: string): string {
-  return join(resolve(folder), WORKSPACE_DIR, NOTES_FILE);
+export function memoryPath(folder: string): string {
+  return join(resolve(folder), WORKSPACE_DIR, MEMORY_FILE);
+}
+
+/** Moves memory saved before "notes" became "memory" (notes.db) to its new name, once. */
+export function adoptOldNotes(folder: string): void {
+  const dir = join(resolve(folder), WORKSPACE_DIR);
+  const old = join(dir, 'notes.db');
+  if (!existsSync(old) || existsSync(memoryPath(folder))) return;
+  for (const suffix of ['', '-wal', '-shm']) {
+    if (existsSync(old + suffix)) renameSync(old + suffix, memoryPath(folder) + suffix);
+  }
 }
 
 export function workspaceExists(folder: string): boolean {

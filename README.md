@@ -7,7 +7,7 @@ Everything runs on your computer. Your code is not uploaded anywhere unless you 
 - **Map**: an overview of your repositories and the calls between them, plus a force-directed graph you can drag and expand.
 - **Trace and impact**: the shortest path between two pieces of code, and everything that may break if you change one.
 - **Review**: links LinkMap is unsure about, to confirm or reject. AI can make the first pass if you want it to.
-- **Outside services**: the external APIs and SDKs each repository calls, such as Google APIs or Vertex AI.
+- **Outside services**: what each repository connects to outside the workspace: databases, caches and queues, services such as Stripe or Vertex AI, and APIs whose code isn't in the workspace, with the folder that probably holds it.
 - **Agents**: an MCP server, so Claude Code, Cursor, VS Code and other MCP clients can query the map.
 - **Audit trail**: who did what (you, an agent, or LinkMap's AI), including every agent read and every AI token spent.
 
@@ -20,7 +20,7 @@ Everything runs on your computer. Your code is not uploaded anywhere unless you 
 - [Command line](#command-line)
 - [Reviewing uncertain links](#reviewing-uncertain-links)
 - [AI assistant and providers](#ai-assistant-and-providers)
-- [Shared notes for agents](#shared-notes-for-agents)
+- [Workspace memory for agents](#workspace-memory-for-agents)
 - [Connecting agents over MCP](#connecting-agents-over-mcp)
 - [Security model](#security-model)
 - [Where LinkMap keeps data](#where-linkmap-keeps-data)
@@ -39,7 +39,7 @@ Everything runs on your computer. Your code is not uploaded anywhere unless you 
 | Mobile and JVM clients | Kotlin and Java with Retrofit, OkHttp, `HttpURLConnection` and Ktor                  |
 | Servers                | Express (Node.js) and FastAPI (Python)                                               |
 
-LinkMap resolves URLs built from constants, template strings, base URLs and helper functions. When the HTTP method is an argument, as in `request('POST', '/api/orders')`, LinkMap reads it at each call site. Calls to absolute URLs on other hosts appear as **outside services**, not as broken links.
+LinkMap resolves URLs built from constants, template strings, base URLs and helper functions. When the HTTP method is an argument, as in `request('POST', '/api/orders')`, LinkMap reads it at each call site. Calls to absolute URLs on other hosts appear as **outside services**, not as broken links. So do databases and queues named in connection settings (`.env`, `application.properties`, `appsettings.json`, compose files, Django settings, Prisma schemas; passwords are never read into the map), and calls to routes that no repository in the workspace serves.
 
 Each link has a confidence level:
 
@@ -100,7 +100,7 @@ linkmap serve                     # open the map in the browser
 | **Map**              | Repositories and the calls between them. Click a node to centre on it, double-click to expand its neighbours, and switch between the layered map and the draggable graph. Filters, depth and direction are in the toolbar. |
 | **Review**           | Links waiting for a decision, with the calling code and the candidate endpoints. Keyboard: `C` link, `R` none, `J`/`K` move.                                                                                               |
 | **Trace**            | The route between two pieces of code, stop by stop.                                                                                                                                                                        |
-| **Outside services** | External APIs and SDKs used by each repository.                                                                                                                                                                            |
+| **Outside services** | Databases, queues, external services, and APIs not in the workspace, grouped by kind. For an unknown API, add the suggested folder in one click.                                                                           |
 | **Approvals**        | Changes an agent asked to make when it could not ask you in its own chat.                                                                                                                                                  |
 | **Ask**              | Questions about the workspace, answered from the map and the code, with the file behind each answer.                                                                                                                       |
 | **AI and agents**    | Model provider, AI link check limits, MCP setup, and the one-click Claude Code connection.                                                                                                                                 |
@@ -163,28 +163,31 @@ AI features are off until you choose a provider. With Ollama, nothing leaves you
 
 The assistant can propose file edits, but only in workspaces where you allow edits. Each edit is shown as a diff and written only when you apply it.
 
-## Shared notes for agents
+## Workspace memory for agents
 
-An agent's context ends with its session. Each workspace keeps notes that outlast it: decisions and their reasons, conventions, gotchas, and summaries of investigations. Agents read them at the start of a task and before changing code, and save what they learn. You can read, write, pin, edit and forget notes on the **Notes** page.
+An agent's context ends with its session. Each workspace keeps a memory that outlasts it: decisions and their reasons, conventions, gotchas, and summaries of investigations. Agents load it at the start of a task and before changing code, and save what they learn. You can read, write, pin, edit and forget entries on the **Memory** page.
+
+- **Loaded at the start:** `memory_brief` returns pinned entries first, then conventions, gotchas and decisions, in a few thousand characters. The Claude Code plugin injects it when a session starts, and reminds Claude once to save what it learned before it stops after editing files. Other agents get the same brief from the `load_memory` prompt or the `linkmap://memory/{workspace}` resource.
+- **Copilot and other agents:** _AI and agents → MCP_ has a config for VS Code (`.vscode/mcp.json`) and instructions to paste into `.github/copilot-instructions.md` or `AGENTS.md`, telling the agent when to load and save memory.
 
 - **Linked to code:** a note can name the endpoints, components or files it is about. It then comes up when an agent works on that code or the code around it. When that code changes or leaves the map, the note is flagged as possibly out of date.
 - **Search:** finding a note combines three signals. Full-text search matches exact names such as `OrderController` or `/api/orders`. Vector search matches similar wording. The code graph ranks notes about nearby code higher. The vectors come from a local embedder, so search works offline and with no AI provider set up.
 - **Small results:** results give each note's title, a short excerpt and its id, so a recall doesn't fill the agent's context.
-- **Control:** agents may write notes by default. Switch that off for a workspace on the Notes page. Forgotten notes can be restored. Text that looks like a key or password is removed before a note is stored, and every agent read and write is in the audit trail.
+- **Control:** agents may write to memory by default. Switch that off, or turn off the save reminder, for a workspace on the Memory page. Forgotten notes can be restored. Text that looks like a key or password is removed before a note is stored, and every agent read and write is in the audit trail.
 
-Notes are kept per workspace today. The store and search are built so notes shared across workspaces can be added later.
+Memory is kept per workspace today. The store and search are built so memory shared across workspaces can be added later.
 
 ## Connecting agents over MCP
 
 LinkMap serves the map to coding agents through the [Model Context Protocol](https://modelcontextprotocol.io). Tools:
 
-| Kind                      | Tools                                                                                                                |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Explore                   | `list_workspaces`, `list_repositories`, `search`, `get_node`, `impact`, `trace`, `links_between`, `unresolved_calls` |
-| Code                      | `read_file`, `find_in_files`                                                                                         |
-| Review                    | `uncertain_links`, `suggest_link`, `decide_link`                                                                     |
-| Notes                     | `recall`, `context_for`, `remember`, `update_note`, `forget`                                                         |
-| Edit (only where allowed) | `edit_file`, `create_file`                                                                                           |
+| Kind                      | Tools                                                                                                                                    |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Explore                   | `list_workspaces`, `list_repositories`, `search`, `get_node`, `impact`, `trace`, `links_between`, `unresolved_calls`, `outside_services` |
+| Code                      | `read_file`, `find_in_files`                                                                                                             |
+| Review                    | `uncertain_links`, `suggest_link`, `decide_link`                                                                                         |
+| Memory                    | `memory_brief`, `recall`, `context_for`, `remember`, `update_memory`, `forget`                                                           |
+| Edit (only where allowed) | `edit_file`, `create_file`                                                                                                               |
 
 Replies include small text diagrams and an **Open in LinkMap** link to the same view in the browser. Before an agent edits a file or settles a link, LinkMap asks you in the agent's chat if the client supports it. Otherwise the request waits on the **Approvals** page.
 
@@ -201,7 +204,7 @@ From a local clone, use `/plugin marketplace add /path/to/linkmap` instead.
 
 - **How it connects:** the plugin runs a small bridge with no dependencies (`plugin/bridge/linkmap-bridge.mjs`). It finds your running LinkMap through `~/.linkmap` and passes Claude Code's calls to it. Claude Code always talks to the current LinkMap, under your settings, and its calls appear in the audit trail under its own name.
 - **If LinkMap is not running:** the bridge starts `linkmap mcp` itself when the command is installed. Otherwise it tells you how to start LinkMap.
-- **What else it adds:** a `linkmap` skill, so Claude reaches for trace and impact before changing code across repositories, a `workspace-notes` skill, so Claude recalls notes at the start of a task and saves what it learns, and `/linkmap:review-links` to work through the review list.
+- **What else it adds:** a `linkmap` skill, so Claude reaches for trace and impact before changing code across repositories, a `workspace-memory` skill, so Claude loads workspace memory at the start of a task and saves what it learns, and `/linkmap:review-links` to work through the review list.
 
 ### Connect any agent to the running server (HTTP)
 
@@ -260,7 +263,7 @@ LinkMap keeps its files in `~/.linkmap`, or in the folder set by `LINKMAP_HOME`:
 | ----------------------------------------- | -------------------------------------------------------------- |
 | `workspaces.json`                         | Your workspaces and where they live                            |
 | `workspaces/<name>/.linkmap/workspace.db` | The map for each workspace you created in the web app (SQLite) |
-| `workspaces/<name>/.linkmap/notes.db`     | Notes for that workspace (SQLite), kept apart from the map     |
+| `workspaces/<name>/.linkmap/memory.db`    | Memory for that workspace (SQLite), kept apart from the map    |
 | `account.json`                            | Owner account: username, password hash, session hashes         |
 | `audit.db`                                | The audit trail (SQLite, append-only)                          |
 | `mcp-key`                                 | The MCP key for agents                                         |
@@ -268,7 +271,7 @@ LinkMap keeps its files in `~/.linkmap`, or in the folder set by `LINKMAP_HOME`:
 | `assistant.json`                          | AI and agent settings                                          |
 | `daemon.json`                             | The running server's address, removed when it stops            |
 
-A workspace made with `linkmap init` keeps its map and notes in `.linkmap/` inside that folder. LinkMap reads your repositories and changes them only when you apply an edit you allowed.
+A workspace made with `linkmap init` keeps its map and memory in `.linkmap/` inside that folder. LinkMap reads your repositories and changes them only when you apply an edit you allowed.
 
 ## Troubleshooting
 
@@ -325,7 +328,7 @@ packages/
   graph-engine/   trace, impact and views
   link-check/     choosing uncertain calls and running AI checks
   assistant/      model providers, settings and stored secrets
-  memory/         workspace notes: storage, local embedder, hybrid search
+  memory/         workspace memory: storage, local embedder, hybrid search, brief
   mcp-server/     MCP tools, text diagrams and approvals
   workspaces/     workspace registry
 fixtures/         sample repositories used by the golden tests

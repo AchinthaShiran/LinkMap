@@ -50,3 +50,9 @@ MCP replies carry text diagrams (trace, get_node, impact, links_between) and ope
 - 2026-12-22 — Lint clean: five more-specific CSS rules moved after the unrelated rules Biome compared them with (no style change); linker non-null assertion replaced.
 - 2026-12-22 — Split the four largest files (MCP server, daemon server, App, AssistantSettings) with no behaviour change; see decisions/sde/split-large-files.md.
 - 2026-12-22 — Workspace notes (ADR-0023): shared agent memory per workspace with hybrid search (FTS5 + local vectors + graph), MCP tools, Notes page and plugin skill; built to add cross-workspace sharing later.
+
+## connections-memory (2026-12-22)
+
+Notes renamed to memory with session brief, plugin hooks, Copilot setup. Databases, queues and
+other connections from config files; APIs not in the workspace with folder suggestions; MCP
+`outside_services`. ADR-0024.

@@ -5,9 +5,10 @@ import { SqliteGraphRepository } from '@linkmap/graph-store';
 import type { Indexer } from '@linkmap/indexer';
 import { type NoteStore, SqliteNoteStore } from '@linkmap/memory';
 import {
+  adoptOldNotes,
   databasePath,
   makeIndexer,
-  notesPath,
+  memoryPath,
   type WorkspaceEntry,
   WorkspaceRegistry,
 } from '@linkmap/workspaces';
@@ -43,11 +44,12 @@ export class WorkspaceHub {
       throw new WorkspaceMissing(`The folder for "${entry.name}" is gone: ${entry.path}`);
     }
     const repo = new SqliteGraphRepository(databasePath(entry.path));
+    adoptOldNotes(entry.path);
     const handle: WorkspaceHandle = {
       entry,
       repo,
       indexer: this.indexerFor(repo),
-      notes: new SqliteNoteStore(notesPath(entry.path), { kind: 'workspace', id: entry.id }),
+      notes: new SqliteNoteStore(memoryPath(entry.path), { kind: 'workspace', id: entry.id }),
     };
     this.open.set(id, handle);
     return handle;

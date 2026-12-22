@@ -7,31 +7,17 @@
 // When no server runs, it starts `linkmap mcp` instead; when LinkMap is not installed either, it
 // answers with how to get it.
 import { spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
+import { findServer } from './daemon.mjs';
 
-const HOME = resolve(process.env.LINKMAP_HOME || join(homedir(), '.linkmap'));
 const MCP_PATH = '/api/v1/mcp';
 const HELP =
   'LinkMap is not running. Start it with `linkmap serve` (to install it, see https://github.com/AchinthaShiran/LinkMap), then reconnect the linkmap MCP server with /mcp.';
 
-/** The running server's address and key, or null. Read fresh, so a restart is picked up. */
+/** The running server's MCP address and key, or null. */
 function server() {
-  try {
-    const info = JSON.parse(readFileSync(join(HOME, 'daemon.json'), 'utf8'));
-    const key = readFileSync(join(HOME, 'mcp-key'), 'utf8').trim();
-    if (typeof info.url !== 'string' || !key) return null;
-    try {
-      process.kill(info.pid, 0);
-    } catch (error) {
-      if (error.code === 'ESRCH') return null;
-    }
-    return { url: `${info.url}${MCP_PATH}`, key };
-  } catch {
-    return null;
-  }
+  const found = findServer();
+  return found ? { url: `${found.base}${MCP_PATH}`, key: found.key } : null;
 }
 
 const write = (message) => process.stdout.write(`${JSON.stringify(message)}\n`);

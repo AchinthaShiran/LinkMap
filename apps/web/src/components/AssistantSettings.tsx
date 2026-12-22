@@ -1,6 +1,7 @@
 import type { AssistantProviderId, AssistantSettings as Settings } from '@linkmap/api-contract';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { AGENT_INSTRUCTIONS, vscodeMcpConfig } from '../agent-instructions';
 import { api } from '../api';
 import { ClaudeCodeSetup } from './ClaudeCodeSetup';
 import { ConsoleSignIn, Credentials } from './Credentials';
@@ -157,6 +158,16 @@ export function AssistantSettings() {
               }
             />
             <Snippet label="Claude Code, from a terminal" text={claudeHttp} />
+            <Snippet
+              label="GitHub Copilot in VS Code: .vscode/mcp.json"
+              text={vscodeMcpConfig(mcpUrl, auth)}
+              note="Then open Copilot Chat in Agent mode; LinkMap's tools appear under the tools button."
+            />
+            <Snippet
+              label="So every agent uses workspace memory: add this to CLAUDE.md, AGENTS.md or .github/copilot-instructions.md"
+              text={AGENT_INSTRUCTIONS}
+              note="The Claude Code plugin does this for you: it loads memory when a session starts and asks Claude to save what it learned before a session that changed code ends."
+            />
             <McpGuide />
             <details className="more-clients">
               <summary>Run LinkMap inside the agent instead (stdio)</summary>

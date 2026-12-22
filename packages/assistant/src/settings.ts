@@ -9,8 +9,10 @@ export interface AssistantSettings {
   models: Partial<Record<ProviderId, string>>;
   /** Workspace ids where the assistant may change files (each change still needs a click). */
   allowEdits: string[];
-  /** Workspace ids where agents may read notes but not write them. */
-  notesReadOnly: string[];
+  /** Workspace ids where agents may read memory but not write it. */
+  memoryReadOnly: string[];
+  /** Workspace ids where agents are not reminded to save memory before a session ends. */
+  memoryQuiet: string[];
   linkCheck: LinkCheckSettings;
 }
 
@@ -39,7 +41,8 @@ export const DEFAULT_SETTINGS: AssistantSettings = {
   provider: 'anthropic',
   models: {},
   allowEdits: [],
-  notesReadOnly: [],
+  memoryReadOnly: [],
+  memoryQuiet: [],
   linkCheck: DEFAULT_LINK_CHECK,
 };
 
@@ -91,7 +94,9 @@ export function normalize(raw: unknown): AssistantSettings {
     provider,
     models,
     allowEdits: ids(input.allowEdits),
-    notesReadOnly: ids(input.notesReadOnly),
+    // `notesReadOnly` is the name before notes became memory.
+    memoryReadOnly: ids(input.memoryReadOnly ?? input.notesReadOnly),
+    memoryQuiet: ids(input.memoryQuiet),
     linkCheck: {
       provider: isProviderId(lc.provider) ? lc.provider : d.provider,
       model: typeof lc.model === 'string' && lc.model.length <= 200 ? lc.model.trim() : '',

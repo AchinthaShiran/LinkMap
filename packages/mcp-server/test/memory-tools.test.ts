@@ -13,7 +13,7 @@ import { createLinkMapMcpServer, type WorkspaceSource } from '../src/index.js';
 
 const SHOP = resolve(import.meta.dirname, '../../../fixtures/shop');
 
-describe('note tools', () => {
+describe('memory tools', () => {
   const root = mkdtempSync(join(tmpdir(), 'linkmap-notes-'));
   const repo = new SqliteGraphRepository(':memory:');
   const notes = new SqliteNoteStore(':memory:', { kind: 'workspace', id: 'w1' });
@@ -24,7 +24,7 @@ describe('note tools', () => {
     open: () => ({ info, repo }),
     allowEdits: () => false,
     notes: () => notes,
-    notesWritable: () => writable,
+    memoryWritable: () => writable,
   };
 
   beforeAll(async () => {
@@ -56,7 +56,14 @@ describe('note tools', () => {
     const names = async (withNotes: boolean) =>
       (await (await connect(withNotes)).client.listTools()).tools.map((t) => t.name);
     expect(await names(true)).toEqual(
-      expect.arrayContaining(['remember', 'recall', 'context_for', 'update_note', 'forget']),
+      expect.arrayContaining([
+        'memory_brief',
+        'remember',
+        'recall',
+        'context_for',
+        'update_memory',
+        'forget',
+      ]),
     );
     expect(await names(false)).not.toContain('recall');
   });
@@ -71,7 +78,7 @@ describe('note tools', () => {
       about: ['/api/products/:id'],
     });
     expect(saved.isError).toBe(false);
-    const id = saved.text.match(/Saved note (\S+):/)?.[1] ?? '';
+    const id = saved.text.match(/Remembered (\S+):/)?.[1] ?? '';
     expect(notes.get(id)?.author).toBe('claude-code');
     expect(notes.get(id)?.anchors).toHaveLength(1);
 
@@ -81,14 +88,26 @@ describe('note tools', () => {
     const byCode = await call('recall', { query: '', about: ['/api/products/:id'] });
     expect(byCode.text).toContain('linked code');
 
+    const brief = await call('memory_brief');
+    expect(brief.text).toContain('# Memory for "shop"');
+    expect(brief.text).toContain('[gotcha] Product ids are slugs');
+
+    const { client } = await connect();
+    const resources = await client.listResources();
+    expect(resources.resources.map((r) => r.uri)).toEqual(['linkmap://memory/shop']);
+    const read = await client.readResource({ uri: 'linkmap://memory/shop' });
+    expect((read.contents[0] as { text: string }).text).toContain('Product ids are slugs');
+    const prompt = await client.getPrompt({ name: 'load_memory', arguments: {} });
+    expect(JSON.stringify(prompt.messages)).toContain('Product ids are slugs');
+
     const context = await call('context_for', { node: '/api/products/:id' });
     expect(context.text).toContain('Product ids are slugs');
 
-    await call('update_note', { id, title: 'Product ids are slugs' });
+    await call('update_memory', { id, title: 'Product ids are slugs' });
     expect(notes.get(id)?.title).toBe('Product ids are slugs');
 
     await call('forget', { id });
-    expect((await call('recall', { query: 'slug' })).text).toContain('No notes match');
+    expect((await call('recall', { query: 'slug' })).text).toContain('Nothing in memory matches');
   });
 
   it('refuses writes when notes are read-only for agents', async () => {

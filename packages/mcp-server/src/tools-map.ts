@@ -202,6 +202,37 @@ export function registerMapTools(ctx: ToolContext): void {
     },
   );
 
+  const services = source.services?.bind(source);
+  if (services) {
+    tool(
+      'outside_services',
+      {
+        title: 'Databases, services and APIs outside the workspace',
+        description:
+          'What the code connects to outside this workspace: databases, caches and queues (from connection settings and compose files), services such as Stripe or OpenAI, and APIs whose code is not in the workspace, with folders on this computer that may hold that code. Use it before changing data access or calls to another service.',
+        inputSchema: { workspace: workspaceArg },
+      },
+      async ({ workspace }) => {
+        const { info } = pick(workspace);
+        const list = await services(info.id);
+        if (list.length === 0) return 'The code connects to nothing outside this workspace.';
+        return list
+          .map((s) => {
+            const head = `## ${s.name}${s.category ? ` (${s.category})` : ''}${s.hosts.length ? ` ${s.hosts.join(', ')}` : ''}`;
+            const uses = s.uses
+              .slice(0, 8)
+              .map((u) => `- ${u.how} ${u.detail} at ${u.path}:${u.line}`);
+            if (s.uses.length > 8) uses.push(`- …and ${s.uses.length - 8} more`);
+            const hints = (s.suggestions ?? []).map(
+              (g) => `- possibly served by ${g.name} (${g.path}): ${g.reasons.join('; ')}`,
+            );
+            return [head, ...uses, ...hints].join('\n');
+          })
+          .join('\n\n');
+      },
+    );
+  }
+
   tool(
     'unresolved_calls',
     {
