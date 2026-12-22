@@ -122,12 +122,6 @@ function SignIn(props: { create: boolean; minPassword: number; onDone(): Promise
         <button type="submit" className="button" disabled={busy}>
           {busy ? 'One moment…' : props.create ? 'Create account' : 'Sign in'}
         </button>
-        {!props.create && (
-          <p className="muted small">
-            Forgot it? Stop LinkMap, delete account.json in your LinkMap folder (~/.linkmap), and
-            start it again to create a new account. Your workspaces stay.
-          </p>
-        )}
       </form>
     </main>
   );
