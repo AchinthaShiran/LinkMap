@@ -5,7 +5,63 @@ import type { AuditLog } from './audit.js';
 import { CSRF_HEADER, readCookie, SESSION_COOKIE } from './security.js';
 
 const MAX_FAILURES = 5;
-const LOCK_MS = 30_000;
+const FIRST_PAUSE_MS = 30_000;
+const LONGEST_PAUSE_MS = 15 * 60_000;
+const FORGET_AFTER_MS = 60 * 60_000;
+
+interface Attempts {
+  failures: number;
+  /** How many pauses this source has had; each one doubles the next. */
+  pauses: number;
+  lockedUntil: number;
+  lastFailure: number;
+}
+
+/**
+ * Wrong-password pauses, kept per source address. After 5 wrong passwords a source waits 30 s;
+ * every further pause doubles, up to 15 minutes. A correct password, or an hour without
+ * failures, starts the source afresh.
+ */
+export class SignInThrottle {
+  private readonly sources = new Map<string, Attempts>();
+
+  constructor(private readonly now: () => number = Date.now) {}
+
+  /** Milliseconds this source must still wait, or 0. */
+  wait(source: string): number {
+    const a = this.sources.get(source);
+    return a ? Math.max(0, a.lockedUntil - this.now()) : 0;
+  }
+
+  failed(source: string): void {
+    const now = this.now();
+    let a = this.sources.get(source);
+    if (!a || now - a.lastFailure > FORGET_AFTER_MS) {
+      a = { failures: 0, pauses: 0, lockedUntil: 0, lastFailure: now };
+    }
+    a.failures += 1;
+    a.lastFailure = now;
+    if (a.failures >= MAX_FAILURES) {
+      a.lockedUntil = now + Math.min(FIRST_PAUSE_MS * 2 ** a.pauses, LONGEST_PAUSE_MS);
+      a.pauses += 1;
+      a.failures = 0;
+    }
+    this.sources.set(source, a);
+    if (this.sources.size > 1000) {
+      for (const [k, v] of this.sources)
+        if (now - v.lastFailure > FORGET_AFTER_MS) this.sources.delete(k);
+    }
+  }
+
+  succeeded(source: string): void {
+    this.sources.delete(source);
+  }
+}
+
+const waitText = (ms: number) => {
+  const s = Math.ceil(ms / 1000);
+  return s < 90 ? `${s} seconds` : `${Math.ceil(s / 60)} minutes`;
+};
 
 /**
  * Sign-in for the one owner account: status, first-run setup, sign in, sign out and password
@@ -13,8 +69,7 @@ const LOCK_MS = 30_000;
  */
 export function registerAuth(app: FastifyInstance, account: AccountStore, audit: AuditLog): void {
   const base = `${API_PREFIX}/auth`;
-  let failures = 0;
-  let lockedUntil = 0;
+  const throttle = new SignInThrottle();
 
   const cookie = (value: string, maxAge: number) =>
     `${SESSION_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}`;
@@ -58,10 +113,12 @@ export function registerAuth(app: FastifyInstance, account: AccountStore, audit:
   app.post(`${base}/login`, async (req, reply) => {
     if (!fromPage(req, reply)) return;
     const { username, password } = body(req);
-    if (Date.now() < lockedUntil) {
+    const wait = throttle.wait(req.ip);
+    if (wait > 0) {
+      reply.header('retry-after', String(Math.ceil(wait / 1000)));
       return reply.code(429).send({
         error: 'locked',
-        message: 'Too many wrong passwords. Wait 30 seconds, then try again.',
+        message: `Too many wrong passwords. Wait ${waitText(wait)}, then try again.`,
       });
     }
     const name = typeof username === 'string' ? username.slice(0, 64) : '';
@@ -76,16 +133,12 @@ export function registerAuth(app: FastifyInstance, account: AccountStore, audit:
       detail: { ip: req.ip },
     });
     if (!ok) {
-      failures += 1;
-      if (failures >= MAX_FAILURES) {
-        failures = 0;
-        lockedUntil = Date.now() + LOCK_MS;
-      }
+      throttle.failed(req.ip);
       return reply
         .code(401)
         .send({ error: 'wrong_password', message: 'That username and password do not match.' });
     }
-    failures = 0;
+    throttle.succeeded(req.ip);
     reply.header('set-cookie', cookie(account.startSession(), SESSION_DAYS * 86_400));
     return { username: name };
   });

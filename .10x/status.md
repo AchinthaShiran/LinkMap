@@ -44,3 +44,4 @@ MCP replies carry text diagrams (trace, get_node, impact, links_between) and ope
 - login-audit: owner sign-in (30-day cookie, no token link) and audit trail page (ADR-0019). Done.
 - claude-plugin: repo is a Claude Code marketplace; plugin/ bridges to the running LinkMap (ADR-0020). Done.
 - live-map: repositories are watched; incremental rescan on change (ADR-0021). Done.
+- audit-retention: retention (default 90 days), CSV/JSON export; escalating per-source sign-in pauses. Done.

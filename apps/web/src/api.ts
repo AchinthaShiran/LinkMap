@@ -98,6 +98,15 @@ export const api = {
   signOut: () => call<{ ok: true }>('POST', '/auth/logout', {}),
   changePassword: (current: string, next: string) =>
     call<{ ok: true }>('POST', '/auth/password', { current, next }),
+  auditSettings: () =>
+    call<{ retentionDays: number; choices: number[]; entries: number }>('GET', '/audit/settings'),
+  setAuditRetention: (retentionDays: number) =>
+    call<{ retentionDays: number; removed: number; entries: number }>('PUT', '/audit/settings', {
+      retentionDays,
+    }),
+  /** Downloads the trail with the same filters; the cookie signs the request. */
+  auditExportUrl: (format: 'csv' | 'json', query: { actor?: string; action?: string }) =>
+    `${PREFIX}/audit/export?${new URLSearchParams({ format, ...Object.fromEntries(Object.entries(query).filter(([, v]) => v)) })}`,
   audit: (query: { before?: number; actor?: string; action?: string; workspace?: string }) =>
     call<AuditEntry[]>(
       'GET',
