@@ -845,6 +845,24 @@ Features:
 
 Developers can integrate LinkMap into different development environments and use it across independently maintained software projects.
 
+## Phase 6 — Hosted and Team Deployments
+
+**Goal:** Let a team run one shared LinkMap instead of each developer running their own copy.
+
+Features:
+
+- Hosted web app, served from a server rather than each developer's computer.
+- Multi-tenant workspaces: organisations, members and roles, with each tenant's maps, memory and secrets kept apart.
+- Sign-in through an identity provider (OIDC or SAML) alongside local accounts.
+- Pluggable storage. SQLite stays the default for local use; PostgreSQL first for hosted use, then other databases through the same `GraphRepository` and `NoteStore` interfaces.
+- Scanning repositories from Git hosts (GitHub, GitLab, Bitbucket) instead of local folders, with scheduled or webhook-triggered rescans.
+- Remote MCP access, so agents connect to the shared instance with a per-user key.
+- Secrets in a managed store (cloud KMS or Vault) instead of a local file.
+
+**Success criteria:**
+
+A team deploys one LinkMap instance, connects its repositories from a Git host, and every member and their agents use the same map and memory without any of their data being visible to another tenant.
+
 ---
 
 # 9. Success Metrics
