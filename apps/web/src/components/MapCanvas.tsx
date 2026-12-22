@@ -198,10 +198,19 @@ export function MapCanvas({
             'elk.direction': direction,
             'elk.edgeRouting': 'ORTHOGONAL',
             'elk.layered.spacing.nodeNodeBetweenLayers': view.nodes.length <= 6 ? '140' : '44',
-            'elk.spacing.nodeNode': '18',
+            'elk.spacing.nodeNode': '24',
+            'elk.spacing.edgeEdge': '14',
+            'elk.layered.spacing.edgeEdgeBetweenLayers': '14',
             'elk.layered.nodePlacement.strategy': 'BRANDES_KOEPF',
           },
-          children: view.nodes.map((n) => ({ id: n.id, ...stationSize(n) })),
+          children: view.nodes.map((n) => ({
+            id: n.id,
+            ...stationSize(n),
+            // Outside services get their own column at the far end.
+            ...(n.kind === 'external_service'
+              ? { layoutOptions: { 'elk.layered.layering.layerConstraint': 'LAST' } }
+              : {}),
+          })),
           edges: view.edges.map((e) => ({ id: e.id, sources: [e.src], targets: [e.dst] })),
         }),
       )
@@ -344,7 +353,7 @@ export function MapCanvas({
           focusable: between,
           interactionWidth: between ? 28 : 12,
           data: {
-            label: relLabel(e.kind, count),
+            label: outside ? 'USES' : relLabel(e.kind, count),
             colour,
             width: Math.max(1.5, width - 0.5),
             between,
@@ -357,8 +366,9 @@ export function MapCanvas({
         id: e.id,
         source: e.src,
         target: e.dst,
-        type: 'smoothstep',
-        ...(count ? { label: edgeLabel(count, e.kind) } : {}),
+        // Service lines curve, so they don't share corners with links between repositories.
+        type: outside ? 'default' : 'smoothstep',
+        ...(count && !outside ? { label: edgeLabel(count, e.kind) } : {}),
         markerEnd: { type: MarkerType.ArrowClosed, color: colour, width: 14, height: 14 },
         style: {
           stroke: colour,
