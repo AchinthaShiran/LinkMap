@@ -1,7 +1,7 @@
 # Status
 
-**Feature:** phase1-explorer
-**Phase:** Delivery Complete — Phase 1 ready to release as v0.1.0 (waiting on a GitHub remote and LICENSE file)
+**Feature:** workspaces-ux (previous: phase1-explorer, delivered)
+**Phase:** Planning Complete — implementing workspaces-ux (spec approved 2026-12-22)
 
 Tasks: 13 of 13 done + delivery. Tests: 80 passing. Packaged CLI smoke test passing.
 Golden benchmark (shop): 6/6 HTTP links, 0 extra, 1 correct unresolved.
