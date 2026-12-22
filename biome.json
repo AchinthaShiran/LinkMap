@@ -1,13 +1,7 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
   "files": {
-    "includes": [
-      "**",
-      "!**/node_modules",
-      "!**/dist",
-      "!fixtures",
-      "!docs"
-    ]
+    "includes": ["**", "!**/node_modules", "!**/dist", "!fixtures", "!docs"]
   },
   "formatter": {
     "indentStyle": "space",
@@ -27,9 +21,7 @@
   },
   "overrides": [
     {
-      "includes": [
-        "**/test/**"
-      ],
+      "includes": ["**/test/**"],
       "linter": {
         "rules": {
           "style": {
