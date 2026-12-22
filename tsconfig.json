@@ -16,5 +16,12 @@
     "allowImportingTsExtensions": false,
     "noEmit": true
   },
-  "include": ["apps/*/src", "apps/*/test", "packages/*/src", "packages/*/test", "packages/plugins/*/src", "packages/plugins/*/test"]
+  "include": [
+    "apps/*/src",
+    "apps/*/test",
+    "packages/*/src",
+    "packages/*/test",
+    "packages/plugins/*/src",
+    "packages/plugins/*/test"
+  ]
 }
