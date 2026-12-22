@@ -63,6 +63,11 @@ export async function createServer(options: DaemonOptions): Promise<FastifyInsta
       return reply.code(404).send({ error: 'not_found', message: error.message });
     if (error instanceof Conflict)
       return reply.code(409).send({ error: 'conflict', message: error.message });
+    // Fastify and its plugins signal client errors (bad JSON, too large, forbidden path) with a 4xx statusCode.
+    const status = (error as { statusCode?: number }).statusCode;
+    if (status !== undefined && status >= 400 && status < 500) {
+      return reply.code(status).send({ error: 'bad_request', message: (error as Error).message });
+    }
     app.log.error(error);
     return reply
       .code(500)

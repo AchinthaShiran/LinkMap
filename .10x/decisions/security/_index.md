@@ -1,3 +1,5 @@
-# security — index
+# Security — index
 
-No decisions yet. Phase 5/6 for phase1-explorer pending.
+- Local-only daemon guarded by host, origin and token checks.
+
+Features: [phase1-explorer](phase1-explorer.md)

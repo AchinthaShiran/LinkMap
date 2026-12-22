@@ -44,3 +44,38 @@ describe('redactSecrets', () => {
     expect(facts.references[0]?.snippet).not.toContain('sk_test');
   });
 });
+
+describe('verification findings', () => {
+  it('redacts bearer tokens in headers', () => {
+    const out = redactSecrets("headers: { Authorization: 'Bearer abcdef0123456789abcdef' }");
+    expect(out).not.toContain('abcdef0123456789');
+  });
+
+  it('redacts secret query parameters', () => {
+    const out = redactSecrets('https://api.example.com/v1/items?api_key=abc123secret&page=2');
+    expect(out).not.toContain('abc123secret');
+    expect(out).toContain('page=2');
+  });
+
+  it('redacts credentials in the stored reference URL', async () => {
+    const facts = await extractSource({
+      plugins: [
+        {
+          name: 't',
+          version: '1',
+          phase: 'reference',
+          languages: ['tsx'],
+          appliesTo: () => true,
+          extract(ctx) {
+            const call = ctx.file.tree.rootNode.descendantsOfType('call_expression')[0]!;
+            ctx.facts.httpCall(call, 't', { url: 'https://admin:hunter22@host/x?token=zzzz9999' });
+          },
+        },
+      ],
+      source: "fetch('https://admin:hunter22@host/x?token=zzzz9999');",
+    });
+    const ref = facts.references[0] as { url: string; snippet: string };
+    expect(ref.url).not.toMatch(/hunter22|zzzz9999/);
+    expect(ref.snippet).not.toMatch(/hunter22|zzzz9999/);
+  });
+});
