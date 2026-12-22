@@ -1,6 +1,7 @@
 # assistant-mcp — security
 
 Threats and controls:
+
 - **Other local sites or programs reaching /mcp:** the same Host, Origin and bearer-token
   guard as the rest of the API.
 - **Model reading secrets:** the file guard blocks .env*, key stores, credentials files, .git,

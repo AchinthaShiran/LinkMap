@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import type { GraphEdge, GraphNode, GraphRepository, Project } from '@linkmap/domain';
 import { DEPENDENCY_EDGES, findPath, traverse } from '@linkmap/graph-engine';
 import { walkProject } from '@linkmap/indexer';
+import { uncertainCalls } from '@linkmap/link-check';
+import { linkWorkspace } from '@linkmap/linker';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
@@ -414,6 +416,140 @@ export function createLinkMapMcpServer(options: ServerOptions): McpServer {
         return `Proposed a new file ${prepared.project.name}/${prepared.relative}. The user will review it and may create it.`;
       }
       return applyEdit(repo.listProjects(), edit);
+    },
+  );
+
+  // ---- reviewing uncertain links (lets an agent such as Claude Code do the AI check) ----
+
+  tool(
+    'uncertain_links',
+    {
+      title: 'Uncertain links',
+      description:
+        'HTTP calls LinkMap could not settle: no match but plausible endpoints, or several endpoints scoring alike. Each comes with the code around the call and its candidate endpoints. Record your choice with suggest_link.',
+      inputSchema: {
+        workspace: workspaceArg,
+        include_answered: z
+          .boolean()
+          .optional()
+          .describe('Also list calls that already have an AI answer.'),
+        limit: z.number().int().min(1).max(50).optional(),
+      },
+    },
+    ({ workspace, include_answered, limit }) => {
+      const { repo } = pick(workspace);
+      const calls = uncertainCalls(repo, { includeAnswered: include_answered === true });
+      if (calls.length === 0) return 'No uncertain links left to check.';
+      const shown = calls.slice(0, limit ?? 10);
+      const body = shown
+        .map((c) =>
+          [
+            `reference ${c.referenceId} (${c.kind === 'unresolved' ? 'no match' : 'several endpoints score alike'})`,
+            `  ${c.method ?? 'method unknown'} ${c.url} at ${c.where}`,
+            ...c.context.split('\n').map((l) => `    ${l}`),
+            '  candidates:',
+            ...c.candidates.map(
+              (e) =>
+                `  - ${e.id}: ${e.method} ${e.path} at ${e.where}${e.routeLine ? ` | ${e.routeLine}` : ''}`,
+            ),
+          ].join('\n'),
+        )
+        .join('\n\n');
+      const more =
+        calls.length > shown.length
+          ? `\n\n${calls.length - shown.length} more; raise limit to see them.`
+          : '';
+      return body + more;
+    },
+  );
+
+  tool(
+    'suggest_link',
+    {
+      title: 'Suggest a link',
+      description:
+        'Records which candidate endpoint an uncertain call reaches, or "none". It shows in LinkMap as a likely link labelled as AI, for a person to confirm. Only works when AI checks are allowed for the workspace.',
+      inputSchema: {
+        workspace: workspaceArg,
+        reference: z.string().min(1).max(64),
+        endpoint: z
+          .string()
+          .min(1)
+          .max(64)
+          .describe('A candidate id from uncertain_links, or "none".'),
+        confidence: z.enum(['high', 'medium', 'low']),
+        reason: z.string().min(1).max(400),
+      },
+      readOnly: false,
+    },
+    ({ workspace, reference, endpoint, confidence, reason }) => {
+      const { info, repo } = pick(workspace);
+      if (!(source.allowAiCheck?.(info.id) ?? false)) {
+        throw new FileAccessError(
+          "AI link checks are turned off for this workspace. The user can turn them on in LinkMap's Assistant settings.",
+        );
+      }
+      const call = uncertainCalls(repo, { includeAnswered: true }).find(
+        (c) => c.referenceId === reference,
+      );
+      if (!call)
+        throw new FileAccessError(
+          `No uncertain call ${reference}. List them with uncertain_links.`,
+        );
+      const target = endpoint === 'none' ? null : endpoint;
+      if (target && !call.candidates.some((c) => c.id === target)) {
+        throw new FileAccessError(
+          `${endpoint} is not a candidate for ${reference}. Choose one of: ${call.candidates.map((c) => c.id).join(', ')}, or none.`,
+        );
+      }
+      repo.saveAiSuggestions([
+        {
+          referenceId: reference,
+          targetNodeId: target,
+          confidence,
+          reason: reason.replace(/\s+/g, ' ').trim(),
+          model: server.server.getClientVersion()?.name ?? 'an MCP agent',
+          producer: 'mcp-agent',
+          inputHash: call.inputHash,
+          createdAt: new Date().toISOString(),
+        },
+      ]);
+      linkWorkspace(repo);
+      return target
+        ? `Recorded: ${call.method ?? ''} ${call.url} likely reaches ${target}. A person confirms it in LinkMap.`
+        : `Recorded: none of the candidates fits ${call.url}.`;
+    },
+  );
+
+  tool(
+    'decide_link',
+    {
+      title: 'Confirm or reject a link',
+      description:
+        'Confirms that a call reaches an endpoint, or rejects every match, as a person would in the review list. Only use this when the user asked you to decide links. Works only when the user allowed changes for the workspace.',
+      inputSchema: {
+        workspace: workspaceArg,
+        reference: z.string().min(1).max(64),
+        endpoint: z.string().min(1).max(64).describe('The endpoint id to confirm, or "reject".'),
+      },
+      readOnly: false,
+    },
+    ({ workspace, reference, endpoint }) => {
+      const { info, repo } = pick(workspace);
+      editsAllowed(info.id);
+      const ref = repo.allReferences().find((r) => r.id === reference && r.type === 'http');
+      if (!ref) throw new FileAccessError(`No HTTP call ${reference}.`);
+      const target = endpoint === 'reject' ? null : endpoint;
+      if (target && repo.getNode(target)?.kind !== 'endpoint') {
+        throw new FileAccessError(`${endpoint} is not an endpoint.`);
+      }
+      repo.saveDecision({
+        referenceId: reference,
+        targetNodeId: target,
+        decidedAt: new Date().toISOString(),
+      });
+      linkWorkspace(repo);
+      return target ? `Confirmed the link to ${target}.` : 'Rejected every match for this call.';
     },
   );
 

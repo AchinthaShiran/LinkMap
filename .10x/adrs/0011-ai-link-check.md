@@ -1,15 +1,17 @@
 # ADR-0011: AI checks for uncertain links, run on demand and within budgets
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-22
 **Feature:** ai-link-check
 
 ## Context
+
 Deterministic matching leaves some calls unresolved or ambiguous. A model can read the call and
 a short list of candidates and pick one. The user wants tokens spent sparingly, under limits
 they set, and wants to use their Claude subscription where possible.
 
 ## Decision
+
 - Run only on demand, from the review list, for eligible calls.
 - The model chooses only among the listed candidates, and its results are stored as `inferred`
   with AI evidence.
@@ -20,14 +22,16 @@ they set, and wants to use their Claude subscription where possible.
   inside LinkMap.
 
 ## Alternatives Considered
-| Alternative | Why not |
-|---|---|
-| Run on every scan | Spends tokens without a click; the user chose the button |
-| Let the model propose any endpoint | Invented links; unverifiable |
-| Auto-confirm high-confidence answers | Confirmed must mean a person checked it |
-| Reuse a claude.ai subscription login | Not permitted for third-party apps |
+
+| Alternative                          | Why not                                                  |
+| ------------------------------------ | -------------------------------------------------------- |
+| Run on every scan                    | Spends tokens without a click; the user chose the button |
+| Let the model propose any endpoint   | Invented links; unverifiable                             |
+| Auto-confirm high-confidence answers | Confirmed must mean a person checked it                  |
+| Reuse a claude.ai subscription login | Not permitted for third-party apps                       |
 
 ## Consequences
+
 - Positive: fewer unresolved links at a bounded cost; zero LinkMap token cost through Claude
   Code.
 - Negative: a new evidence producer and cache table; a schema migration.

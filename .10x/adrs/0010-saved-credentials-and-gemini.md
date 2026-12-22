@@ -6,11 +6,13 @@
 **Author:** 10x-Team (Architect + Security)
 
 ## Context
+
 ADR-0009 kept every credential in environment variables. During implementation the user asked
 to set keys and connection values from the settings page, and to add Gemini, called through
 Vertex AI.
 
 ## Decision
+
 - Values entered in the settings page go to `~/.linkmap/secrets.json`, apart from
   `assistant.json`. The file is written with mode 0600, through a temporary file and a rename.
   On Windows the user profile's permissions apply.
@@ -27,13 +29,15 @@ Vertex AI.
   `google-auth-library` (pinned to the major version the Vertex SDK uses).
 
 ## Alternatives Considered
-| Alternative | Pros | Cons | Why Not |
-|---|---|---|---|
-| OS keychain | Encrypted at rest | Native module, heavier bundle | User chose the file |
-| Keys in assistant.json | Simplest | Secrets mixed with settings that are shown and edited | Weaker separation |
-| Gemini API key (AI Studio) | No Google Cloud project needed | Not what the user uses | User chose Vertex AI |
+
+| Alternative                | Pros                           | Cons                                                  | Why Not              |
+| -------------------------- | ------------------------------ | ----------------------------------------------------- | -------------------- |
+| OS keychain                | Encrypted at rest              | Native module, heavier bundle                         | User chose the file  |
+| Keys in assistant.json     | Simplest                       | Secrets mixed with settings that are shown and edited | Weaker separation    |
+| Gemini API key (AI Studio) | No Google Cloud project needed | Not what the user uses                                | User chose Vertex AI |
 
 ## Consequences
+
 - Positive: one place to configure every provider; no restart needed.
 - Negative: plaintext keys on disk, protected only by file permissions.
 - Risk: a key in the file is readable by anything running as the user. Mitigation: the

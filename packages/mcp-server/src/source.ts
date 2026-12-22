@@ -18,6 +18,8 @@ export interface WorkspaceSource {
   open(id: string): { info: WorkspaceInfo; repo: GraphRepository };
   /** Whether agents may change files in this workspace's repositories. */
   allowEdits(id: string): boolean;
+  /** Whether agents may record AI link suggestions for this workspace. */
+  allowAiCheck?(id: string): boolean;
 }
 
 export type { GraphRepository, Project };

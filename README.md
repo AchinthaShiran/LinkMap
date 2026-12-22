@@ -51,6 +51,12 @@ Run it inside a workspace folder, or pass `-w <folder>`, to make that workspace 
 
 `linkmap --help` lists every command. If something looks wrong, see [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 
+## Check uncertain links with AI
+
+Some calls match no endpoint, or match two almost equally well. In Assistant settings, under AI link checks, allow a workspace, pick a provider and model, and set the limits (calls per check, tokens per check, tokens per month). The review list then has a "Check with AI" button. Only those uncertain calls are sent, and the model may only choose among the candidate endpoints LinkMap already found. Its pick shows as an inferred link marked AI; your own confirm or reject always wins.
+
+The Claude API provider also works after `ant auth login` (Claude Console sign-in, billed as API usage). To use a Claude subscription instead, connect Claude Code (`claude mcp add linkmap -- node <path>/linkmap.mjs mcp`) and ask it to review uncertain links; it uses the `uncertain_links` and `suggest_link` tools in the workspaces you allowed.
+
 ## Requirements for development
 
 - Node.js 22.13 or later

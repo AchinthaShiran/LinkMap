@@ -23,10 +23,12 @@
   - Plugin versions bumped: fw-react-http 4, fw-jvm-http 2.
 
 Deviations:
+
 - Keys can be saved from the UI (ADR-0010).
 - Gemini added.
 
 Tech debt:
+
 - Method parameters are resolved only for callers in the same file (JVM), or for imported
   calls with a leading literal (JS).
 - One daemon test assumes ANTHROPIC_API_KEY is unset in the environment.

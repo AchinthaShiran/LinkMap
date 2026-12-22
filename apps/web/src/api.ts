@@ -11,6 +11,8 @@ import type {
   GraphNode,
   GraphView,
   ImpactResponse,
+  LinkCheckEvent,
+  LinkCheckStatus,
   NodeDetail,
   Project,
   ReviewItem,
@@ -114,22 +116,28 @@ export function workspaceApi(id: string) {
     applyEdit: (edit: Omit<EditProposal, 'id' | 'workspace'>) =>
       call<{ message: string }>('POST', `${w}/assistant/apply`, edit),
     chat: (messages: ChatMessage[], onEvent: (event: ChatEvent) => void, signal: AbortSignal) =>
-      streamChat(`${w}/assistant/chat`, messages, onEvent, signal),
+      streamEvents(`${w}/assistant/chat`, { messages }, onEvent, signal),
+    aiCheckStatus: () => call<LinkCheckStatus>('GET', `${w}/ai-check`),
+    aiCheck: (onEvent: (event: LinkCheckEvent) => void, signal: AbortSignal) =>
+      streamEvents(`${w}/ai-check`, undefined, onEvent, signal),
   };
 }
 
-/** Posts the conversation and reads the server-sent events until the stream ends. */
-async function streamChat(
+/** Posts and reads the server-sent events until the stream ends. */
+async function streamEvents<E>(
   path: string,
-  messages: ChatMessage[],
-  onEvent: (event: ChatEvent) => void,
+  body: unknown,
+  onEvent: (event: E) => void,
   signal: AbortSignal,
 ): Promise<void> {
   const token = sessionStorage.getItem(TOKEN_KEY) ?? '';
   const response = await fetch(PREFIX + path, {
     method: 'POST',
-    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ messages }),
+    headers: {
+      authorization: `Bearer ${token}`,
+      ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     signal,
   });
   if (!response.ok || !response.body) {
@@ -150,7 +158,7 @@ async function streamChat(
     while (end !== -1) {
       const chunk = buffer.slice(0, end);
       buffer = buffer.slice(end + 2);
-      if (chunk.startsWith('data: ')) onEvent(JSON.parse(chunk.slice(6)) as ChatEvent);
+      if (chunk.startsWith('data: ')) onEvent(JSON.parse(chunk.slice(6)) as E);
       end = buffer.indexOf('\n\n');
     }
   }

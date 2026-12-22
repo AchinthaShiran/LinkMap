@@ -19,6 +19,33 @@ export interface UserDecision {
   decidedAt: string;
 }
 
+/**
+ * A model's pick for an uncertain call, kept apart from human decisions. It becomes an
+ * `inferred` edge labelled as AI; a human decision always wins.
+ */
+export interface AiSuggestion {
+  referenceId: string;
+  /** One of the candidates the model was shown, or null for "none of these". */
+  targetNodeId: string | null;
+  confidence: 'high' | 'medium' | 'low';
+  reason: string;
+  /** Model id, or the MCP client that suggested it. */
+  model: string;
+  /** 'ai-check' when LinkMap asked a model; 'mcp-agent' when an agent such as Claude Code did. */
+  producer: 'ai-check' | 'mcp-agent';
+  /** Hash of what the model saw; the same input is not asked again. */
+  inputHash: string;
+  createdAt: string;
+}
+
+export interface AiUsage {
+  /** YYYY-MM */
+  month: string;
+  inputTokens: number;
+  outputTokens: number;
+  calls: number;
+}
+
 export interface LinkCandidate {
   referenceId: string;
   targetNodeId: string;
@@ -55,6 +82,10 @@ export interface GraphRepository {
   unresolvedReferences(): Reference[];
 
   saveDecision(decision: UserDecision): void;
+  saveAiSuggestions(suggestions: readonly AiSuggestion[]): void;
+  aiSuggestions(): Map<string, AiSuggestion>;
+  addAiUsage(usage: AiUsage): void;
+  aiUsage(month: string): AiUsage;
   decisions(): Map<string, UserDecision>;
 
   /** External hosts whose calls are not worth reviewing, e.g. analytics. */

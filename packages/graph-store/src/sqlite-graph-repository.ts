@@ -2,6 +2,8 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import {
+  type AiSuggestion,
+  type AiUsage,
   type Confidence,
   type Direction,
   type EdgeKind,
@@ -335,6 +337,66 @@ export class SqliteGraphRepository implements GraphRepository {
         },
       ]),
     );
+  }
+
+  saveAiSuggestions(suggestions: readonly AiSuggestion[]): void {
+    const insert = this.db.prepare(
+      'INSERT OR REPLACE INTO ai_suggestion VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    );
+    for (const s of suggestions) {
+      insert.run(
+        s.referenceId,
+        s.targetNodeId,
+        s.confidence,
+        s.reason,
+        s.model,
+        s.producer,
+        s.inputHash,
+        s.createdAt,
+      );
+    }
+  }
+
+  aiSuggestions(): Map<string, AiSuggestion> {
+    const rows = this.db.prepare('SELECT * FROM ai_suggestion').all() as Row[];
+    return new Map(
+      rows.map((r) => [
+        String(r.reference_id),
+        {
+          referenceId: String(r.reference_id),
+          targetNodeId: r.target_node_id === null ? null : String(r.target_node_id),
+          confidence: String(r.confidence) as AiSuggestion['confidence'],
+          reason: String(r.reason),
+          model: String(r.model),
+          producer: String(r.producer) as AiSuggestion['producer'],
+          inputHash: String(r.input_hash),
+          createdAt: String(r.created_at),
+        },
+      ]),
+    );
+  }
+
+  addAiUsage(u: AiUsage): void {
+    this.db
+      .prepare(
+        `INSERT INTO ai_usage VALUES (?, ?, ?, ?) ON CONFLICT(month) DO UPDATE SET
+           input_tokens = input_tokens + excluded.input_tokens,
+           output_tokens = output_tokens + excluded.output_tokens,
+           calls = calls + excluded.calls`,
+      )
+      .run(u.month, u.inputTokens, u.outputTokens, u.calls);
+  }
+
+  aiUsage(month: string): AiUsage {
+    const r = this.db.prepare('SELECT * FROM ai_usage WHERE month = ?').get(month) as
+      | Row
+      | undefined;
+    return {
+      month,
+      inputTokens: Number(r?.input_tokens ?? 0),
+      outputTokens: Number(r?.output_tokens ?? 0),
+      calls: Number(r?.calls ?? 0),
+    };
   }
 
   ignoredHosts(): string[] {

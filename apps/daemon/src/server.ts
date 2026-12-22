@@ -417,6 +417,21 @@ function endpointTargets(repo: GraphRepository): EndpointTarget[] {
 
 function reviewItems(repo: GraphRepository): ReviewItem[] {
   const items: ReviewItem[] = [];
+  const answers = repo.aiSuggestions();
+  const aiFor = (referenceId: string): Pick<ReviewItem, 'ai'> => {
+    const a = answers.get(referenceId);
+    return a
+      ? {
+          ai: {
+            choice: a.targetNodeId,
+            confidence: a.confidence,
+            reason: a.reason,
+            model: a.model,
+            by: a.producer,
+          },
+        }
+      : {};
+  };
   const endpoints = endpointTargets(repo);
   for (const ref of repo.unresolvedReferences()) {
     if (ref.type !== 'http') continue;
@@ -430,6 +445,7 @@ function reviewItems(repo: GraphRepository): ReviewItem[] {
             return node ? [{ node, score: s.score }] : [];
           }),
       referenceId: ref.id,
+      ...aiFor(ref.id),
       status: 'unresolved',
       from: repo.getNode(ref.fromNodeId),
       ...(ref.method ? { method: ref.method } : {}),
@@ -448,6 +464,7 @@ function reviewItems(repo: GraphRepository): ReviewItem[] {
         if (ref?.type !== 'http') continue;
         items.push({
           referenceId: ref.id,
+          ...aiFor(ref.id),
           status: 'inferred',
           from: n,
           ...(ref.method ? { method: ref.method } : {}),

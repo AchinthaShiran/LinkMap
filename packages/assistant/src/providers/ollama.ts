@@ -9,6 +9,7 @@ import { AnthropicSdkProvider, type MessagesClient } from './anthropic-sdk-provi
 export class OllamaProvider extends AnthropicSdkProvider {
   readonly id = 'ollama' as const;
   readonly label = 'Ollama';
+  protected override readonly supportsEffort = false;
   private sdk?: Anthropic;
 
   constructor(

@@ -107,4 +107,24 @@ export const MIGRATIONS: string[] = [
   -- External hosts the user chose to ignore; their calls are neither linked nor reviewed.
   CREATE TABLE ignored_host (host TEXT PRIMARY KEY, ignored_at TEXT NOT NULL);
   `,
+  `
+  -- A model's pick for an uncertain call (AI link check); survives re-indexing like decisions.
+  CREATE TABLE ai_suggestion (
+    reference_id TEXT PRIMARY KEY,
+    target_node_id TEXT,
+    confidence TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    model TEXT NOT NULL,
+    producer TEXT NOT NULL,
+    input_hash TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  -- Tokens spent on AI link checks, per month, for the monthly cap.
+  CREATE TABLE ai_usage (
+    month TEXT PRIMARY KEY,
+    input_tokens INTEGER NOT NULL,
+    output_tokens INTEGER NOT NULL,
+    calls INTEGER NOT NULL
+  );
+  `,
 ];

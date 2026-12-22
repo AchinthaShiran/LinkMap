@@ -29,13 +29,28 @@ export interface ModelTurn {
   messages: readonly ChatMessage[];
   tools: readonly ToolSpec[];
   signal?: AbortSignal;
+  /** Output cap for this turn; providers default to a large one. */
+  maxTokens?: number;
+  /** How hard to think, where the provider supports it. Defaults to high. */
+  effort?: 'low' | 'medium' | 'high';
+}
+
+export interface TokenUsage {
+  inputTokens: number;
+  outputTokens: number;
 }
 
 export type StopReason = 'end_turn' | 'tool_use' | 'max_tokens' | 'refusal' | 'other';
 
 export type ModelEvent =
   | { type: 'text'; text: string }
-  | { type: 'end'; message: ChatMessage; stopReason: StopReason; detail?: string };
+  | {
+      type: 'end';
+      message: ChatMessage;
+      stopReason: StopReason;
+      detail?: string;
+      usage?: TokenUsage;
+    };
 
 export interface ProviderStatus {
   ready: boolean;

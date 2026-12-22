@@ -1,4 +1,5 @@
 import {
+  type AiSuggestion,
   CONFIDENCE_ORDER,
   type Confidence,
   type Evidence,
@@ -26,6 +27,8 @@ export interface LinkInput {
   nodes: readonly GraphNode[];
   references: readonly Reference[];
   decisions: ReadonlyMap<string, UserDecision>;
+  /** Model picks for uncertain calls; used only when no person has decided. */
+  aiSuggestions?: ReadonlyMap<string, AiSuggestion>;
   /** Lower-case external hosts whose calls are dropped (neither linked nor unresolved). */
   ignoredHosts?: ReadonlySet<string>;
   now?: string;
@@ -56,6 +59,7 @@ export function computeLinks(input: LinkInput): LinkResult {
         endpoints,
         input.decisions.get(ref.id),
         result,
+        input.aiSuggestions?.get(ref.id),
       );
   }
   return result.build();
@@ -67,6 +71,7 @@ export function linkWorkspace(repository: GraphRepository): LinkResult {
     nodes: repository.findNodes({}),
     references: repository.allReferences(),
     decisions: repository.decisions(),
+    aiSuggestions: repository.aiSuggestions(),
     ignoredHosts: new Set(repository.ignoredHosts()),
   });
   repository.replaceLinks(links);
@@ -74,6 +79,7 @@ export function linkWorkspace(repository: GraphRepository): LinkResult {
 }
 
 const MAX_CANDIDATES = 5;
+const AI_SCORE = { high: 0.8, medium: 0.65, low: 0.5 } as const;
 
 /** Names shared with plugin-fw-retrofit (kept as strings so the linker does not depend on it). */
 const RETROFIT_BASE_PROP = 'retrofitBasePaths';
@@ -165,6 +171,7 @@ function linkHttp(
   endpoints: readonly EndpointTarget[],
   decision: UserDecision | undefined,
   out: LinkBuilder,
+  ai?: AiSuggestion,
 ): void {
   if (decision) {
     // The user rejected every match: neither an edge nor an open question.
@@ -190,6 +197,43 @@ function linkHttp(
     seen.has(m.target.nodeId) ? false : seen.add(m.target.nodeId),
   );
   const [best, second] = matches;
+
+  // A model chose one of the endpoints it was shown: a likely link, labelled as AI.
+  if (ai?.targetNodeId && endpoints.some((e) => e.nodeId === ai.targetNodeId)) {
+    const path = endpoints.find((e) => e.nodeId === ai.targetNodeId)?.path;
+    out.addEdge({
+      src: ref.fromNodeId,
+      dst: ai.targetNodeId,
+      kind: 'http_calls',
+      confidence: 'inferred',
+      ref,
+      producer: ai.producer,
+      source: 'ai',
+      score: AI_SCORE[ai.confidence],
+      rationale: `Suggested by ${ai.model} (${ai.confidence} confidence): ${ai.reason}`,
+      props: { method: ref.method, url: ref.url, path, ai: true },
+    });
+    const options = matches.some((m) => m.target.nodeId === ai.targetNodeId)
+      ? matches
+      : [
+          {
+            target: { nodeId: ai.targetNodeId },
+            score: AI_SCORE[ai.confidence],
+            rationale: 'Suggested by AI',
+          },
+          ...matches,
+        ];
+    for (const m of options.slice(0, MAX_CANDIDATES)) {
+      out.candidates.push({
+        referenceId: ref.id,
+        targetNodeId: m.target.nodeId,
+        score: m.score,
+        rationale: m.rationale,
+      });
+    }
+    return;
+  }
+
   if (!best) {
     out.unresolvedReferenceIds.push(ref.id);
     return;

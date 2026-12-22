@@ -52,11 +52,4 @@ export class VertexProvider extends AnthropicSdkProvider {
     });
     return this.sdk as unknown as MessagesClient;
   }
-
-  protected override open(
-    params: Parameters<AnthropicSdkProvider['open']>[0],
-    signal?: AbortSignal,
-  ) {
-    return super.open({ ...params, output_config: { effort: 'high' } } as typeof params, signal);
-  }
 }

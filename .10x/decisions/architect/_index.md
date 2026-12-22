@@ -7,3 +7,4 @@ Features: [phase1-explorer](phase1-explorer.md)
 
 - [android-retrofit](android-retrofit.md) — Kotlin + Retrofit, ADR-0007
 - assistant-mcp: [assistant-mcp.md](assistant-mcp.md), ADR-0009, ADR-0010
+- [ai-link-check](ai-link-check.md) — on-demand AI picks for uncertain links (ADR-0011)

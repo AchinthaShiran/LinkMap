@@ -253,7 +253,7 @@ describe('settings', () => {
         models: { ollama: 'qwen3', foo: 'bar' },
         allowEdits: ['w1', '../x', 'w1'],
       }),
-    ).toEqual({
+    ).toMatchObject({
       provider: 'anthropic',
       models: { ollama: 'qwen3' },
       allowEdits: ['w1'],

@@ -72,10 +72,12 @@ export class GeminiProvider implements ModelProvider {
           },
         ],
         ...(turn.signal ? { abortSignal: turn.signal } : {}),
+        ...(turn.maxTokens ? { maxOutputTokens: turn.maxTokens } : {}),
       },
     });
     const parts: Part[] = [];
     let finish: string | undefined;
+    let usage: { inputTokens: number; outputTokens: number } | undefined;
     for await (const chunk of stream) {
       const candidate = chunk.candidates?.[0];
       for (const part of candidate?.content?.parts ?? []) {
@@ -83,8 +85,15 @@ export class GeminiProvider implements ModelProvider {
         if (part.text && !part.thought) yield { type: 'text', text: part.text };
       }
       if (candidate?.finishReason) finish = candidate.finishReason;
+      const meta = chunk.usageMetadata;
+      if (meta) {
+        usage = {
+          inputTokens: meta.promptTokenCount ?? 0,
+          outputTokens: (meta.candidatesTokenCount ?? 0) + (meta.thoughtsTokenCount ?? 0),
+        };
+      }
     }
-    yield toEnd(parts, finish);
+    yield { ...toEnd(parts, finish), ...(usage ? { usage } : {}) };
   }
 }
 

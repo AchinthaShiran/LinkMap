@@ -14,6 +14,8 @@ export interface MessagesClient {
 export abstract class AnthropicSdkProvider implements ModelProvider {
   abstract readonly id: ProviderId;
   abstract readonly label: string;
+  /** Whether the endpoint accepts output_config.effort (Ollama does not). */
+  protected readonly supportsEffort: boolean = true;
   constructor(readonly model: string) {}
 
   abstract status(): Promise<ProviderStatus>;
@@ -28,12 +30,13 @@ export abstract class AnthropicSdkProvider implements ModelProvider {
     const stream = this.open(
       {
         model: this.model,
-        max_tokens: 64000,
+        max_tokens: turn.maxTokens ?? 64000,
         system: turn.system,
         messages: toMessageParams(turn.messages, this.id),
         tools: toTools(turn.tools, true),
         cache_control: { type: 'ephemeral' },
-      },
+        ...(this.supportsEffort ? { output_config: { effort: turn.effort ?? 'high' } } : {}),
+      } as Anthropic.MessageStreamParams,
       turn.signal,
     );
     const queue: string[] = [];
@@ -63,7 +66,13 @@ export abstract class AnthropicSdkProvider implements ModelProvider {
     const { message, stopReason } = fromMessage(final, this.id);
     const detail =
       final.stop_reason === 'refusal' ? (final.stop_details?.explanation ?? undefined) : undefined;
-    yield { type: 'end', message, stopReason, ...(detail ? { detail } : {}) };
+    const u = final.usage;
+    const usage = {
+      inputTokens:
+        u.input_tokens + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0),
+      outputTokens: u.output_tokens,
+    };
+    yield { type: 'end', message, stopReason, usage, ...(detail ? { detail } : {}) };
   }
 }
 

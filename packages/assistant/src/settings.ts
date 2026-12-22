@@ -3,18 +3,41 @@ import { dirname, join } from 'node:path';
 import { isProviderId } from './provider.js';
 import type { ProviderId } from './types.js';
 
-/** Non-secret assistant choices. Credentials never go here; they come from the environment. */
+/** Non-secret assistant choices. Credentials live in CredentialStore or the environment. */
 export interface AssistantSettings {
   provider: ProviderId;
   models: Partial<Record<ProviderId, string>>;
   /** Workspace ids where the assistant may change files (each change still needs a click). */
   allowEdits: string[];
+  linkCheck: LinkCheckSettings;
 }
+
+/** AI checks of uncertain links: their own model, and limits on what they spend. */
+export interface LinkCheckSettings {
+  provider: ProviderId;
+  /** Empty means the provider's default. */
+  model: string;
+  /** Workspace ids where checks may run (button, or suggestions from MCP agents). */
+  allow: string[];
+  maxCallsPerRun: number;
+  maxTokensPerRun: number;
+  monthlyTokens: number;
+}
+
+export const DEFAULT_LINK_CHECK: LinkCheckSettings = {
+  provider: 'anthropic',
+  model: '',
+  allow: [],
+  maxCallsPerRun: 25,
+  maxTokensPerRun: 50_000,
+  monthlyTokens: 500_000,
+};
 
 export const DEFAULT_SETTINGS: AssistantSettings = {
   provider: 'anthropic',
   models: {},
   allowEdits: [],
+  linkCheck: DEFAULT_LINK_CHECK,
 };
 
 export class SettingsStore {
@@ -57,14 +80,34 @@ export function normalize(raw: unknown): AssistantSettings {
         models[key] = value.trim();
     }
   }
-  const allowEdits = Array.isArray(input.allowEdits)
-    ? [
-        ...new Set(
-          input.allowEdits.filter(
-            (v): v is string => typeof v === 'string' && /^[\w-]{1,64}$/.test(v),
-          ),
-        ),
-      ]
-    : [];
-  return { provider, models, allowEdits };
+  const lc = (
+    input.linkCheck && typeof input.linkCheck === 'object' ? input.linkCheck : {}
+  ) as Record<string, unknown>;
+  const d = DEFAULT_LINK_CHECK;
+  return {
+    provider,
+    models,
+    allowEdits: ids(input.allowEdits),
+    linkCheck: {
+      provider: isProviderId(lc.provider) ? lc.provider : d.provider,
+      model: typeof lc.model === 'string' && lc.model.length <= 200 ? lc.model.trim() : '',
+      allow: ids(lc.allow),
+      maxCallsPerRun: bounded(lc.maxCallsPerRun, 1, 500, d.maxCallsPerRun),
+      maxTokensPerRun: bounded(lc.maxTokensPerRun, 1_000, 5_000_000, d.maxTokensPerRun),
+      monthlyTokens: bounded(lc.monthlyTokens, 1_000, 100_000_000, d.monthlyTokens),
+    },
+  };
+}
+
+function ids(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return [
+    ...new Set(value.filter((v): v is string => typeof v === 'string' && /^[\w-]{1,64}$/.test(v))),
+  ];
+}
+
+function bounded(value: unknown, min: number, max: number, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.min(max, Math.max(min, Math.round(value)))
+    : fallback;
 }
