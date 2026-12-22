@@ -66,7 +66,7 @@
   --border-strong: #2b3a52;
   --accent: #ff5a14;
   --accent-hover: #ff6d2e;
-  --accent-soft: #2a160d;
+  --accent-soft: #42200d;
   --on-accent: #070b14;
   --ok: #4cc283;
   --ok-soft: #17301f;
@@ -449,8 +449,13 @@ kbd {
 
 .nav-item[aria-current="page"] {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--text);
   font-weight: 700;
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.nav-item[aria-current="page"] svg {
+  color: var(--accent);
 }
 
 .nav-item .count {
@@ -497,7 +502,8 @@ kbd {
 }
 
 .sidebar .line-button[aria-current="true"] {
-  background: var(--surface-2);
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .sidebar .add-repo {
