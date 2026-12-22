@@ -1,21 +1,8 @@
-import type {
-  GraphNode,
-  GraphView,
-  LiveStatus,
-  Project,
-  ScanResponse,
-  TraceResponse,
-} from '@linkmap/api-contract';
+import type { GraphNode, GraphView, ScanResponse, TraceResponse } from '@linkmap/api-contract';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ReactFlowProvider } from '@xyflow/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  ApiFailure,
-  useWorkspace,
-  WorkspaceContext,
-  type WorkspaceContextValue,
-  workspaceApi,
-} from './api';
+import { useWorkspace, WorkspaceContext, type WorkspaceContextValue, workspaceApi } from './api';
 import { AccountPage } from './components/AccountPage';
 import { ApprovalsView } from './components/ApprovalsView';
 import { AskView } from './components/AskView';
@@ -27,20 +14,25 @@ import {
   CommandTrigger,
   useCommandShortcut,
 } from './components/CommandMenu';
+import { Frame } from './components/Frame';
 import { Home } from './components/Home';
 import { Icon } from './components/Icon';
+import { Legend } from './components/Legend';
 import { LinksPanel } from './components/LinksPanel';
 import { Loading, Spinner } from './components/Loading';
 import { MapCanvas, type MapDirection } from './components/MapCanvas';
 import { applyFilter, type MapFilter, MapToolbar } from './components/MapToolbar';
+import { ProjectPanel } from './components/ProjectPanel';
 import type { View } from './components/Rail';
 import { ReviewQueue } from './components/ReviewQueue';
+import { ScanStatus } from './components/ScanStatus';
 import { ServicesView } from './components/ServicesView';
 import { SetupGuide } from './components/SetupGuide';
 import { Sidebar } from './components/Sidebar';
 import { StationPanel } from './components/StationPanel';
 import { TraceView } from './components/TraceView';
-import { KIND_LABEL, lineColour, plural, timeAgo, title } from './format';
+import { Unavailable } from './components/Unavailable';
+import { title } from './format';
 import { useLiveChanges } from './live';
 import { navigate, useLocation } from './router';
 import { useTrail } from './trail';
@@ -93,31 +85,6 @@ export function App() {
         <Home />
       )}
     </Frame>
-  );
-}
-
-/** Pages outside a workspace: sidebar, an optional command menu, and the page. */
-function Frame(props: { children: React.ReactNode }) {
-  const [menu, setMenu] = useState(false);
-  const open = useCallback(() => setMenu(true), []);
-  useCommandShortcut(open);
-  const commands: Command[] = [
-    { id: 'home', label: 'Go to workspaces', icon: 'home', run: () => navigate({ page: 'home' }) },
-    {
-      id: 'settings',
-      label: 'Open AI and agents settings',
-      icon: 'settings',
-      run: () => navigate({ page: 'settings' }),
-    },
-  ];
-  return (
-    <div className="shell home-shell">
-      <Sidebar />
-      <div className="workarea">
-        <main>{props.children}</main>
-      </div>
-      {menu && <CommandMenu commands={commands} onClose={() => setMenu(false)} />}
-    </div>
   );
 }
 
@@ -540,171 +507,6 @@ function WorkspacePage() {
         />
       )}
     </div>
-  );
-}
-
-/** While scanning: progress. After: what the scan found. Otherwise: how fresh the map is. */
-function ScanStatus(props: {
-  running: boolean;
-  result: ScanResponse | null;
-  error: Error | null;
-  lastIndexedAt: string | undefined;
-  toCheck: number;
-  live?: LiveStatus;
-  onDismiss(): void;
-}) {
-  let text: React.ReactNode;
-  if (props.running) text = 'Reading changed files and linking…';
-  else if (props.error)
-    text = <span className="form-error">Scan failed: {props.error.message}</span>;
-  else if (props.result) {
-    const r = props.result;
-    const problems = r.errors.length + r.syntaxErrors.length;
-    text = (
-      <>
-        Scan finished: {plural(r.indexed, 'file')} read
-        {r.removed > 0 ? `, ${r.removed} removed` : ''}.{' '}
-        {props.toCheck > 0 ? `${plural(props.toCheck, 'link')} to check.` : 'Nothing to check.'}
-        {problems > 0 && (
-          <span className="form-error"> {plural(problems, 'file')} could not be read fully.</span>
-        )}{' '}
-        <button type="button" className="link-button" onClick={props.onDismiss}>
-          Dismiss
-        </button>
-      </>
-    );
-  } else {
-    text = props.lastIndexedAt ? `Scanned ${timeAgo(props.lastIndexedAt)}` : 'Not scanned yet';
-  }
-  const live = props.live;
-  return (
-    <span className="scan-status muted" aria-live="polite">
-      {live?.watching && !props.running && (
-        <span
-          className={`live-badge${live.lastError ? ' failed' : ''}`}
-          title={
-            live.lastError
-              ? `The last automatic update failed: ${live.lastError}`
-              : `Watching ${plural(live.repositories, 'repository', 'repositories')}. The map updates a moment after you save a file.`
-          }
-        >
-          <span className="live-dot" aria-hidden="true" />
-          {live.lastError ? 'Live, update failed' : 'Live'}
-        </span>
-      )}
-      {text}
-    </span>
-  );
-}
-
-function ProjectPanel(props: {
-  projectId: string;
-  projects: readonly Project[];
-  onSelect(node: GraphNode): void;
-}) {
-  const { projects } = props;
-  const ws = useWorkspace();
-  const nodes = useQuery({
-    queryKey: ws.key('project-nodes', props.projectId),
-    queryFn: () => ws.api.projectNodes(props.projectId),
-  });
-  const project = projects.find((p) => p.id === props.projectId);
-  const groups = ['endpoint', 'component', 'function', 'class'].map((kind) => ({
-    kind,
-    nodes: (nodes.data ?? []).filter((n) => n.kind === kind),
-  }));
-  return (
-    <>
-      <header>
-        <span className="kind">Repository</span>
-        <h2 style={{ color: lineColour(props.projectId, projects) }}>{project?.name}</h2>
-        <span className="path">{project?.rootPath}</span>
-      </header>
-      {groups
-        .filter((g) => g.nodes.length > 0)
-        .map((g) => (
-          <section key={g.kind}>
-            <h3>
-              {KIND_LABEL[g.kind]}s <span className="count">{g.nodes.length}</span>
-            </h3>
-            <ul className="connections">
-              {g.nodes.slice(0, 50).map((n) => (
-                <li key={n.id}>
-                  <button type="button" className="link-button" onClick={() => props.onSelect(n)}>
-                    <span className="station-name">{title(n)}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
-    </>
-  );
-}
-
-function Legend() {
-  const line = (stroke: string, width: number, dash?: string) => (
-    <svg width="28" height="8" aria-hidden="true">
-      <line
-        x1="0"
-        y1="4"
-        x2="28"
-        y2="4"
-        stroke={stroke}
-        strokeWidth={width}
-        strokeDasharray={dash}
-      />
-    </svg>
-  );
-  return (
-    <div className="legend">
-      <span>
-        {line('var(--text)', 3)}
-        Found in code
-      </span>
-      <span>
-        {line('var(--warn)', 3, '6 5')}
-        Likely, needs a check
-      </span>
-      <span>
-        {line('var(--ok)', 4)}
-        Confirmed
-      </span>
-      <span className="muted">Hover an item to trace its links. Esc clears.</span>
-    </div>
-  );
-}
-
-function Unavailable({ error }: { error: Error }) {
-  const status = error instanceof ApiFailure ? error.status : 0;
-  const [heading, body] =
-    status === 401
-      ? [
-          'Open LinkMap from your terminal',
-          'This page needs the link printed by `linkmap serve`. It carries a key that keeps other sites and programs out of your workspaces.',
-        ]
-      : status === 404
-        ? ['This workspace no longer exists', 'It was removed from your list of workspaces.']
-        : status === 410
-          ? ['The folder of this workspace is gone', error.message]
-          : [
-              'LinkMap is not responding',
-              `Check that \`linkmap serve\` is still running, then reload. (${error.message})`,
-            ];
-  return (
-    <Frame>
-      <div className="state">
-        <h1>{heading}</h1>
-        <p>{body}</p>
-        {status !== 401 && status !== 0 && (
-          <p>
-            <button type="button" className="button" onClick={() => navigate({ page: 'home' })}>
-              Go to your workspaces
-            </button>
-          </p>
-        )}
-      </div>
-    </Frame>
   );
 }
 
