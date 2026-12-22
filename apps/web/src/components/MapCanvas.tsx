@@ -6,6 +6,7 @@ import {
   type Edge,
   Handle,
   MarkerType,
+  MiniMap,
   type Node,
   type NodeProps,
   Position,
@@ -13,27 +14,52 @@ import {
   useReactFlow,
   useStore,
 } from '@xyflow/react';
-import { memo, useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { KIND_LABEL, lineColour, shortWhere, title } from '../format';
+import {
+  Bubble,
+  type BubbleNode,
+  Floating,
+  type FloatingEdge,
+  forceLayout,
+  relLabel,
+} from './GraphParts';
 import { describeTypes } from './Rail';
 import '@xyflow/react/dist/base.css';
 
 // The layout engine is large (~1.4 MB); load it only when the first map is drawn.
 const elkReady = import('elkjs/lib/elk.bundled.js').then((m) => new m.default());
 
+/** RIGHT and DOWN draw a layered map; GRAPH draws a force-directed graph you can drag. */
+export type MapDirection = 'RIGHT' | 'DOWN' | 'GRAPH';
+
 type StationData = {
   node: GraphNode;
   colour: string;
   selected: boolean;
   dimmed: boolean;
+  lit: boolean;
+  links: number;
+  vertical: boolean;
   detail?: string;
 };
 
 type StationNode = Node<StationData, 'station'>;
 
 const Station = memo(function Station({ data }: NodeProps<StationNode>) {
-  const { node, colour, selected, dimmed, detail } = data;
-  const classes = ['station', node.kind, selected ? 'selected' : '', dimmed ? 'dimmed' : '']
+  const { node, colour, selected, dimmed, lit, links, vertical, detail } = data;
+  const method = node.kind === 'endpoint' ? String(node.props.method ?? '') : '';
+  const name =
+    node.kind === 'endpoint'
+      ? String(node.props.fullPath ?? node.props.localPath ?? '')
+      : title(node);
+  const classes = [
+    'station',
+    node.kind,
+    selected ? 'selected' : '',
+    dimmed ? 'dimmed' : '',
+    lit ? 'lit' : '',
+  ]
     .filter(Boolean)
     .join(' ');
   return (
@@ -42,18 +68,31 @@ const Station = memo(function Station({ data }: NodeProps<StationNode>) {
       style={{ '--line': colour } as React.CSSProperties}
       title={`${KIND_LABEL[node.kind] ?? node.kind}: ${title(node)}`}
     >
-      <Handle type="target" position={Position.Left} />
+      <Handle type="target" position={vertical ? Position.Top : Position.Left} />
       <span className="dot" aria-hidden="true" />
       <span className="label">
-        <span className="station-name">{title(node)}</span>
+        <span className="station-name">
+          {method && (
+            <span className="verb" data-method={method}>
+              {method}
+            </span>
+          )}
+          {name}
+        </span>
         {detail && <span className="sub">{detail}</span>}
       </span>
-      <Handle type="source" position={Position.Right} />
+      {links > 0 && node.kind !== 'project' && (
+        <span className="links" title={`${links} connections on this map`}>
+          {links}
+        </span>
+      )}
+      <Handle type="source" position={vertical ? Position.Bottom : Position.Right} />
     </div>
   );
 });
 
-const nodeTypes = { station: Station };
+const nodeTypes = { station: Station, bubble: Bubble };
+const edgeTypes = { floating: Floating };
 
 const measureContext = document.createElement('canvas').getContext('2d');
 function textWidth(text: string, font: string): number {
@@ -72,7 +111,7 @@ function stationSize(node: GraphNode): { width: number; height: number } {
   );
   const chrome = project
     ? 20 + 8 + 8 + 14 + 4
-    : (node.kind === 'endpoint' ? 22 : 14) + 8 + 5 + 10 + 2;
+    : (node.kind === 'endpoint' ? 22 + 12 : 14) + 8 + 5 + 10 + 2 + 26;
   return {
     width: Math.min(project ? 320 : 260, Math.ceil(Math.max(name, sub) + chrome)),
     height: project ? 56 : 44,
@@ -81,6 +120,11 @@ function stationSize(node: GraphNode): { width: number; height: number } {
 
 interface MapCanvasProps {
   view: GraphView;
+  direction?: MapDirection;
+  /** Escape on the map. */
+  onClear?(): void;
+  /** Double-click in the graph layout: add this item's neighbours. */
+  onExpand?(node: GraphNode): void;
   projects: readonly Project[];
   selectedId: string | null;
   /** When set, only these nodes and edges are drawn at full strength (a traced route). */
@@ -92,6 +136,9 @@ interface MapCanvasProps {
 
 export function MapCanvas({
   view,
+  direction = 'RIGHT',
+  onClear,
+  onExpand,
   projects,
   selectedId,
   highlight,
@@ -99,11 +146,32 @@ export function MapCanvas({
   onSelectLink,
 }: MapCanvasProps) {
   const [positions, setPositions] = useState<Map<string, { x: number; y: number }> | null>(null);
+  const [hovered, setHovered] = useState<string | null>(null);
+  // Hover changes wait a moment, so moving across gaps and edges doesn't flash the whole map.
+  const hoverTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const hoverTo = (id: string | null, delay: number) => {
+    clearTimeout(hoverTimer.current);
+    hoverTimer.current = setTimeout(() => setHovered(id), delay);
+  };
+  useEffect(() => () => clearTimeout(hoverTimer.current), []);
   const flow = useReactFlow();
+  const vertical = direction === 'DOWN';
+  const graphMode = direction === 'GRAPH';
+  const placed = useRef<Map<string, { x: number; y: number }> | undefined>(undefined);
+  useEffect(() => {
+    placed.current = positions ?? placed.current;
+  }, [positions]);
 
   // Layered layout, left to right: frontends on the left, handlers on the right.
   useEffect(() => {
     let cancelled = false;
+    if (graphMode) {
+      // Keep where things were, so expanding a node doesn't reshuffle the graph.
+      setPositions(forceLayout(view, placed.current));
+      requestAnimationFrame(() => flow.fitView({ padding: 0.28, maxZoom: 1.2 }));
+      return;
+    }
+    placed.current = undefined;
     setPositions(null);
     document.fonts.ready
       .then(() => elkReady)
@@ -112,7 +180,7 @@ export function MapCanvas({
           id: 'root',
           layoutOptions: {
             'elk.algorithm': 'layered',
-            'elk.direction': 'RIGHT',
+            'elk.direction': direction,
             'elk.edgeRouting': 'ORTHOGONAL',
             'elk.layered.spacing.nodeNodeBetweenLayers': view.nodes.length <= 6 ? '140' : '44',
             'elk.spacing.nodeNode': '18',
@@ -132,7 +200,7 @@ export function MapCanvas({
     return () => {
       cancelled = true;
     };
-  }, [view, flow]);
+  }, [view, flow, direction, graphMode]);
 
   // Fit again when the canvas changes width, e.g. when a side panel opens or closes.
   const width = useStore((s) => s.width);
@@ -144,41 +212,122 @@ export function MapCanvas({
   }, [width, positions, flow, view]);
 
   const connected = useMemo(() => new Set(view.edges.flatMap((e) => [e.src, e.dst])), [view.edges]);
-  const nodes = useMemo<StationNode[]>(
+  const degree = useMemo(() => {
+    const count = new Map<string, number>();
+    for (const e of view.edges)
+      for (const id of [e.src, e.dst]) count.set(id, (count.get(id) ?? 0) + 1);
+    return count;
+  }, [view.edges]);
+
+  // Hovering an item lights it, its neighbours and the lines between; a traced route wins.
+  const focusSet = useMemo(() => {
+    if (highlight) return highlight;
+    if (!hovered) return null;
+    const nodes = new Set([hovered]);
+    const edges = new Set<string>();
+    for (const e of view.edges) {
+      if (e.src === hovered || e.dst === hovered) {
+        nodes.add(e.src);
+        nodes.add(e.dst);
+        edges.add(e.id);
+      }
+    }
+    return { nodes, edges };
+  }, [highlight, hovered, view.edges]);
+  const nodes = useMemo<(StationNode | BubbleNode)[]>(
     () =>
-      view.nodes.map((n) => ({
-        id: n.id,
-        type: 'station',
-        position: positions?.get(n.id) ?? { x: 0, y: 0 },
-        style: positions ? undefined : { visibility: 'hidden' as const },
-        data: {
-          node: n,
-          colour: lineColour(n.projectId, projects),
-          selected: n.id === selectedId,
-          dimmed: highlight !== null && !highlight.nodes.has(n.id),
-          detail:
-            n.kind === 'project'
-              ? connected.has(n.id)
-                ? describeTypes((n.props.types as string[] | undefined) ?? [])
-                : 'No links to other repositories'
-              : n.location && shortWhere(n).replace(/:\d+$/, ''),
-        },
-        draggable: false,
-        connectable: false,
-      })),
-    [view, positions, projects, selectedId, highlight, connected],
+      view.nodes.map((n): StationNode | BubbleNode =>
+        graphMode
+          ? {
+              id: n.id,
+              type: 'bubble',
+              position: positions?.get(n.id) ?? { x: 0, y: 0 },
+              style: positions ? undefined : { visibility: 'hidden' as const },
+              data: {
+                node: n,
+                ring: lineColour(n.projectId, projects),
+                selected: n.id === selectedId,
+                dimmed: focusSet !== null && !focusSet.nodes.has(n.id),
+                lit: hovered !== null && (focusSet?.nodes.has(n.id) ?? false),
+              },
+              draggable: true,
+              connectable: false,
+            }
+          : {
+              id: n.id,
+              type: 'station',
+              position: positions?.get(n.id) ?? { x: 0, y: 0 },
+              style: positions ? undefined : { visibility: 'hidden' as const },
+              data: {
+                node: n,
+                colour: lineColour(n.projectId, projects),
+                selected: n.id === selectedId,
+                dimmed: focusSet !== null && !focusSet.nodes.has(n.id),
+                lit: hovered !== null && (focusSet?.nodes.has(n.id) ?? false),
+                links: degree.get(n.id) ?? 0,
+                vertical,
+                detail:
+                  n.kind === 'project'
+                    ? connected.has(n.id)
+                      ? describeTypes((n.props.types as string[] | undefined) ?? [])
+                      : 'No links to other repositories'
+                    : n.location && shortWhere(n).replace(/:\d+$/, ''),
+              },
+              draggable: false,
+              connectable: false,
+            },
+      ),
+    [
+      view,
+      positions,
+      projects,
+      selectedId,
+      focusSet,
+      hovered,
+      connected,
+      degree,
+      vertical,
+      graphMode,
+    ],
   );
 
   const edges = useMemo<Edge[]>(() => {
     const byId = new Map(view.nodes.map((n) => [n.id, n]));
     return view.edges.map((e) => {
       const crossesLines = byId.get(e.src)?.projectId !== byId.get(e.dst)?.projectId;
-      const colour = crossesLines
-        ? 'var(--text)'
-        : lineColour(byId.get(e.src)?.projectId ?? '', projects);
-      const dimmed = highlight !== null && !highlight.edges.has(e.id);
+      // Lines between repositories show the link's state; lines inside one keep its colour.
+      const colour =
+        e.confidence === 'confirmed'
+          ? 'var(--ok)'
+          : e.confidence === 'inferred'
+            ? 'var(--warn)'
+            : crossesLines
+              ? 'var(--text)'
+              : lineColour(byId.get(e.src)?.projectId ?? '', projects);
+      const dimmed = focusSet !== null && !focusSet.edges.has(e.id);
+      const lit = hovered !== null && (focusSet?.edges.has(e.id) ?? false);
       const count = 'count' in e ? e.count : undefined;
       const between = byId.get(e.src)?.kind === 'project' && byId.get(e.dst)?.kind === 'project';
+      const width = (e.confidence === 'confirmed' ? 4 : crossesLines ? 3 : 2) + (lit ? 1 : 0);
+      if (graphMode) {
+        const floating: FloatingEdge = {
+          id: e.id,
+          source: e.src,
+          target: e.dst,
+          type: 'floating',
+          style: { opacity: dimmed ? 0.12 : 1 },
+          focusable: between,
+          interactionWidth: between ? 28 : 12,
+          data: {
+            label: relLabel(e.kind, count),
+            colour,
+            width: Math.max(1.5, width - 0.5),
+            between,
+            ...(e.confidence === 'inferred' ? { dash: '6 5' } : {}),
+          },
+        };
+        return floating as Edge;
+      }
       return {
         id: e.id,
         source: e.src,
@@ -188,9 +337,10 @@ export function MapCanvas({
         markerEnd: { type: MarkerType.ArrowClosed, color: colour, width: 14, height: 14 },
         style: {
           stroke: colour,
-          strokeWidth: e.confidence === 'confirmed' ? 4 : crossesLines ? 3 : 2,
+          strokeWidth: (e.confidence === 'confirmed' ? 4 : crossesLines ? 3 : 2) + (lit ? 1 : 0),
           strokeDasharray: e.confidence === 'inferred' ? '6 5' : undefined,
-          opacity: dimmed ? 0.15 : 1,
+          opacity: dimmed ? 0.12 : 1,
+          transition: 'opacity 120ms ease',
         },
         labelStyle: { fontFamily: 'var(--font-ui)', fontSize: 12, fill: 'var(--text)' },
         labelBgStyle: { fill: 'var(--bg)' },
@@ -205,18 +355,32 @@ export function MapCanvas({
           : {}),
       };
     });
-  }, [view, projects, highlight]);
+  }, [view, projects, focusSet, hovered, graphMode]);
 
   return (
     <ReactFlow
       nodes={nodes}
       edges={edges}
       nodeTypes={nodeTypes}
+      edgeTypes={edgeTypes}
       onNodeClick={(_e, n) => onSelect((n as StationNode).data.node)}
+      onNodeDoubleClick={(_e, n) => graphMode && onExpand?.((n as BubbleNode).data.node)}
+      onNodeDrag={(_e, n) => {
+        if (!graphMode) return;
+        setPositions((old) => new Map(old ?? []).set(n.id, n.position));
+      }}
+      zoomOnDoubleClick={!graphMode}
+      onNodeMouseEnter={(_e, n) => hoverTo(n.id, 60)}
+      onNodeMouseLeave={() => hoverTo(null, 140)}
+      onNodeDragStart={() => hoverTo(null, 0)}
+      onPaneClick={() => onClear?.()}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') onClear?.();
+      }}
       onEdgeClick={(_e, edge) => {
         if (edge.data?.between) onSelectLink?.(edge.source, edge.target);
       }}
-      nodesDraggable={false}
+      nodesDraggable={graphMode}
       nodesConnectable={false}
       minZoom={0.2}
       maxZoom={2}
@@ -224,6 +388,20 @@ export function MapCanvas({
     >
       <Background variant={BackgroundVariant.Dots} gap={24} size={1} color="var(--border-strong)" />
       <Controls showInteractive={false} position="bottom-left" />
+      {view.nodes.length > 12 && (
+        <MiniMap
+          position="top-right"
+          pannable
+          zoomable
+          ariaLabel="Overview of the whole map"
+          nodeColor={(n) =>
+            n.type === 'bubble' ? (n as BubbleNode).data.ring : (n as StationNode).data.colour
+          }
+          nodeStrokeWidth={0}
+          maskColor="color-mix(in srgb, var(--bg) 70%, transparent)"
+          style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
+        />
+      )}
     </ReactFlow>
   );
 }

@@ -16,3 +16,6 @@ ai-link-check: on-demand AI checks of uncertain links with per-run and monthly t
 claude-code-sync: live page updates from any process, review_links MCP command. Tests: 167 passing. Smoke passing.
 
 ui-revamp: new shell, light/dark, command menu, review queue, trace, first-run guide, guided AI settings. Tests: 168 passing. Smoke passing.
+
+## graph-view (2026-12-22)
+Done: Graph (force) layout, hover tracing, toolbar filters, depth, layout memory, ?focus/?layout deep links, MCP guide on the AI and agents page. ADR-0014. 168 tests, typecheck, smoke pass. Merged to main.

@@ -7,7 +7,7 @@ import type {
 } from '@linkmap/api-contract';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ReactFlowProvider } from '@xyflow/react';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ApiFailure,
   useWorkspace,
@@ -26,7 +26,8 @@ import {
 import { Home } from './components/Home';
 import { Icon } from './components/Icon';
 import { LinksPanel } from './components/LinksPanel';
-import { MapCanvas } from './components/MapCanvas';
+import { MapCanvas, type MapDirection } from './components/MapCanvas';
+import { applyFilter, type MapFilter, MapToolbar } from './components/MapToolbar';
 import type { View } from './components/Rail';
 import { ReviewQueue } from './components/ReviewQueue';
 import { SetupGuide } from './components/SetupGuide';
@@ -93,6 +94,27 @@ function WorkspaceView({ id }: { id: string }) {
 }
 
 const VIEWS: readonly View[] = ['map', 'review', 'trace', 'ask'];
+const LAYOUT_KEY = 'linkmap-layout';
+
+function savedLayout(): MapDirection {
+  // `?layout=graph` (or right, down) wins over the saved choice.
+  const value =
+    new URLSearchParams(window.location.search).get('layout')?.toUpperCase() ??
+    localStorage.getItem(LAYOUT_KEY);
+  return value === 'DOWN' || value === 'GRAPH' ? value : 'RIGHT';
+}
+
+/** The base view plus expanded neighbourhoods, without duplicates. */
+function mergeViews(base: GraphView, extra: readonly GraphView[]): GraphView {
+  if (extra.length === 0) return base;
+  const nodes = new Map(base.nodes.map((n) => [n.id, n]));
+  const edges = new Map(base.edges.map((e) => [e.id, e]));
+  for (const view of extra) {
+    for (const n of view.nodes) if (!nodes.has(n.id)) nodes.set(n.id, n);
+    for (const e of view.edges) if (!edges.has(e.id)) edges.set(e.id, e);
+  }
+  return { ...base, nodes: [...nodes.values()], edges: [...edges.values()] };
+}
 
 /** `?view=review` opens a view directly, so links can point at the review queue. */
 function initialView(): View {
@@ -111,16 +133,46 @@ function WorkspacePage() {
   const [lastScan, setLastScan] = useState<ScanResponse | null>(null);
   const [traceStart, setTraceStart] = useState<GraphNode | null>(null);
   const [guiding, setGuiding] = useState(false);
+  const [depth, setDepth] = useState(3);
+  const [direction, setDirectionState] = useState<MapDirection>(savedLayout);
+  const setDirection = (next: MapDirection) => {
+    localStorage.setItem(LAYOUT_KEY, next);
+    setDirectionState(next);
+  };
+  // Neighbours added by double-clicking in the graph layout; cleared when the focus changes.
+  const [expansions, setExpansions] = useState<GraphView[]>([]);
+  const focusId = focus?.id;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset only when the focus changes
+  useEffect(() => setExpansions([]), [focusId]);
+  const expand = (node: GraphNode) =>
+    void ws.api
+      .graph(node.id, 1)
+      .then((more) => setExpansions((list) => [...list, more]))
+      .catch(() => {});
+  const [filter, setFilter] = useState<MapFilter>({ kinds: null, uncertainOnly: false });
   const [menu, setMenu] = useState(false);
   const openMenu = useCallback(() => setMenu(true), []);
   useCommandShortcut(openMenu);
+
+  // `?focus=<node id>` opens the map centred on that item.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('focus');
+    if (!id) return;
+    ws.api
+      .node(id)
+      .then((detail) => {
+        setFocus(detail.node);
+        setPanel({ type: 'detail', nodeId: detail.node.id });
+      })
+      .catch(() => {});
+  }, [ws]);
 
   const liveKey = useMemo(() => ws.key(), [ws]);
   const liveNote = useLiveChanges(ws.api, liveKey);
   const workspace = useQuery({ queryKey: ws.key('workspace'), queryFn: ws.api.workspace });
   const graph = useQuery({
-    queryKey: ws.key('graph', focus?.id ?? 'system'),
-    queryFn: () => ws.api.graph(focus?.id),
+    queryKey: ws.key('graph', focus?.id ?? 'system', depth),
+    queryFn: () => ws.api.graph(focus?.id, depth),
     enabled: workspace.isSuccess,
   });
   const refresh = () =>
@@ -164,8 +216,8 @@ function WorkspacePage() {
         edges: steps.flatMap((s) => (s.via ? [s.via] : [])),
       };
     }
-    return graph.data;
-  }, [route, graph.data]);
+    return graph.data && applyFilter(mergeViews(graph.data, expansions), filter);
+  }, [route, graph.data, filter, expansions]);
 
   if (workspace.isError) return <Unavailable error={workspace.error} />;
   if (!workspace.data) {
@@ -295,40 +347,44 @@ function WorkspacePage() {
             />
           ) : view === 'map' ? (
             <div className="map">
-              <div className="map-caption">
-                <h1>{caption}</h1>
-                {!focus && !route && !traceFrom && data.stats.crossProject > 0 && (
-                  <span className="muted">Select a line to list the calls behind it.</span>
-                )}
-                {(focus || route) && (
-                  <button
-                    type="button"
-                    className="button quiet small"
-                    onClick={() => {
-                      setFocus(null);
-                      setRoute(null);
-                    }}
-                  >
-                    Show all repositories
-                  </button>
-                )}
-                {traceFrom && (
-                  <span className="muted">
-                    Choose where the route from {title(traceFrom)} ends.{' '}
-                    <button
-                      type="button"
-                      className="button quiet small"
-                      onClick={() => setTraceFrom(null)}
-                    >
-                      Cancel
-                    </button>
-                  </span>
-                )}
-              </div>
+              <MapToolbar
+                caption={caption}
+                focused={Boolean(focus)}
+                routed={Boolean(route)}
+                depth={depth}
+                onDepth={setDepth}
+                direction={direction}
+                onDirection={setDirection}
+                filter={filter}
+                onFilter={setFilter}
+                onShowAll={() => {
+                  setFocus(null);
+                  setRoute(null);
+                }}
+                hint={
+                  traceFrom ? (
+                    <span className="muted">
+                      Choose where the route from {title(traceFrom)} ends.{' '}
+                      <button
+                        type="button"
+                        className="button quiet small"
+                        onClick={() => setTraceFrom(null)}
+                      >
+                        Cancel
+                      </button>
+                    </span>
+                  ) : !focus && !route && data.stats.crossProject > 0 ? (
+                    <span className="muted">Select a line to list the calls behind it.</span>
+                  ) : null
+                }
+              />
               {shownView && (
                 <ReactFlowProvider>
                   <MapCanvas
                     view={shownView}
+                    direction={direction}
+                    onClear={() => setPanel(null)}
+                    onExpand={expand}
                     projects={projects}
                     selectedId={panel?.type === 'detail' ? panel.nodeId : null}
                     highlight={null}
@@ -474,34 +530,34 @@ function ProjectPanel(props: {
 }
 
 function Legend() {
+  const line = (stroke: string, width: number, dash?: string) => (
+    <svg width="28" height="8" aria-hidden="true">
+      <line
+        x1="0"
+        y1="4"
+        x2="28"
+        y2="4"
+        stroke={stroke}
+        strokeWidth={width}
+        strokeDasharray={dash}
+      />
+    </svg>
+  );
   return (
     <div className="legend">
       <span>
-        <svg width="28" height="6" aria-hidden="true">
-          <line x1="0" y1="3" x2="28" y2="3" stroke="currentColor" strokeWidth="3" />
-        </svg>
+        {line('var(--text)', 3)}
         Found in code
       </span>
       <span>
-        <svg width="28" height="6" aria-hidden="true">
-          <line
-            x1="0"
-            y1="3"
-            x2="28"
-            y2="3"
-            stroke="currentColor"
-            strokeWidth="3"
-            strokeDasharray="6 5"
-          />
-        </svg>
+        {line('var(--warn)', 3, '6 5')}
         Likely, needs a check
       </span>
       <span>
-        <svg width="28" height="8" aria-hidden="true">
-          <line x1="0" y1="4" x2="28" y2="4" stroke="currentColor" strokeWidth="5" />
-        </svg>
+        {line('var(--ok)', 4)}
         Confirmed
       </span>
+      <span className="muted">Hover an item to trace its links. Esc clears.</span>
     </div>
   );
 }

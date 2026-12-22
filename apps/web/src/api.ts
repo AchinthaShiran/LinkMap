@@ -109,8 +109,8 @@ export function workspaceApi(id: string) {
     impact: (nid: string) => call<ImpactResponse>('GET', `${w}/nodes/${q(nid)}/impact`),
     trace: (from: string, to: string) =>
       call<TraceResponse>('GET', `${w}/trace?from=${q(from)}&to=${q(to)}`),
-    graph: (focus?: string) =>
-      call<GraphView>('GET', focus ? `${w}/graph?focus=${q(focus)}&depth=3` : `${w}/graph`),
+    graph: (focus?: string, depth = 2) =>
+      call<GraphView>('GET', focus ? `${w}/graph?focus=${q(focus)}&depth=${depth}` : `${w}/graph`),
     review: () => call<ReviewItem[]>('GET', `${w}/review`),
     links: (from: string, to: string) =>
       call<CrossLink[]>('GET', `${w}/links?from=${q(from)}&to=${q(to)}`),

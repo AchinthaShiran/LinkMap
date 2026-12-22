@@ -6,6 +6,7 @@ import type {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
+import { McpGuide } from './McpGuide';
 
 export function AssistantSettings() {
   const client = useQueryClient();
@@ -111,8 +112,9 @@ export function AssistantSettings() {
               allowed={check.allow.length > 0}
               onAllow={() => document.getElementById('checks-heading')?.scrollIntoView()}
             />
+            <McpGuide />
             <details className="more-clients">
-              <summary>Other MCP clients</summary>
+              <summary>Set up another app, or set it up by hand</summary>
               <Snippet label="Claude Code, by hand" text={`claude mcp add linkmap -- ${command}`} />
               <Snippet label="Claude Desktop and other clients (stdio)" text={desktop} />
               <Snippet
