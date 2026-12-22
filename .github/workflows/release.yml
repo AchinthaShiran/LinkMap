@@ -31,5 +31,5 @@ jobs:
         working-directory: dist/linkmap
       - uses: softprops/action-gh-release@v2
         with:
-          files: achinthashiran-linkmap-*.tgz
+          files: achintha_shiran-linkmap-*.tgz
           generate_release_notes: true
