@@ -194,6 +194,7 @@ class LinkBuilder {
     this.evidence.push({
       id: stableId('evidence', id, e.ref.id),
       edgeId: id,
+      referenceId: e.ref.id,
       source: e.source ?? 'static',
       producer: e.producer,
       location: e.ref.location,

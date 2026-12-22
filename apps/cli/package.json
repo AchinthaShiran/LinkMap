@@ -1,0 +1,19 @@
+{
+  "name": "@linkmap/cli",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "linkmap": "./src/main.ts"
+  },
+  "dependencies": {
+    "@linkmap/domain": "workspace:*",
+    "@linkmap/graph-engine": "workspace:*",
+    "@linkmap/graph-store": "workspace:*",
+    "@linkmap/indexer": "workspace:*",
+    "@linkmap/linker": "workspace:*",
+    "@linkmap/plugin-fw-express": "workspace:*",
+    "@linkmap/plugin-fw-react": "workspace:*",
+    "@linkmap/plugin-lang-typescript": "workspace:*"
+  }
+}

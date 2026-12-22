@@ -88,6 +88,8 @@ export type EvidenceSource = 'static' | 'contract' | 'manual' | 'runtime' | 'ai'
 export interface Evidence {
   id: string;
   edgeId: string;
+  /** The extracted reference this evidence came from; used to confirm or reject it. */
+  referenceId?: string;
   source: EvidenceSource;
   /** Which extractor or linker rule produced it, e.g. "linker/http@1". */
   producer: string;
