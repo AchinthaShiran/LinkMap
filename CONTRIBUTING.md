@@ -26,17 +26,17 @@ pnpm test
 
 Useful commands:
 
-| Command | What it does |
-| --- | --- |
-| `pnpm test` | Unit, integration and golden-graph tests (Vitest) |
-| `pnpm test:watch` | The same, rerunning on change |
-| `pnpm typecheck` | TypeScript, including the web app |
-| `pnpm lint` | Biome lint and format check |
-| `pnpm format` | Fix formatting |
-| `pnpm dev:web` | Web app with hot reload |
-| `pnpm linkmap <command>` | Run the CLI from source, e.g. `pnpm linkmap scan` |
-| `pnpm build:cli` | Bundle the CLI, server and web app into `dist/linkmap` |
-| `pnpm smoke:cli` | Pack, install in a temporary folder and run on `fixtures/shop` |
+| Command                  | What it does                                                   |
+| ------------------------ | -------------------------------------------------------------- |
+| `pnpm test`              | Unit, integration and golden-graph tests (Vitest)              |
+| `pnpm test:watch`        | The same, rerunning on change                                  |
+| `pnpm typecheck`         | TypeScript, including the web app                              |
+| `pnpm lint`              | Biome lint and format check                                    |
+| `pnpm format`            | Fix formatting                                                 |
+| `pnpm dev:web`           | Web app with hot reload                                        |
+| `pnpm linkmap <command>` | Run the CLI from source, e.g. `pnpm linkmap scan`              |
+| `pnpm build:cli`         | Bundle the CLI, server and web app into `dist/linkmap`         |
+| `pnpm smoke:cli`         | Pack, install in a temporary folder and run on `fixtures/shop` |
 
 Tests never touch your real `~/.linkmap`: `vitest.setup.ts` points `LINKMAP_HOME` at a temporary folder. Keep it that way in new tests.
 
@@ -44,17 +44,17 @@ To try your change on a real project, run `pnpm build:cli`, then `node dist/link
 
 ## Where things live
 
-| Folder | Contents |
-| --- | --- |
-| `packages/plugins/` | Language (`lang-*`) and framework (`fw-*`) plugins |
-| `packages/plugin-sdk/` | The plugin interfaces, parser, and helpers that evaluate strings and imports |
-| `packages/workspaces/src/plugins.ts` | The list of plugins LinkMap runs |
-| `packages/linker/` | Matches calls to endpoints across repositories and scores the matches |
-| `packages/mcp-server/` | The tools agents call |
-| `apps/daemon/` | The local server: REST API, sign-in, MCP over HTTP |
-| `apps/web/` | The web app |
-| `fixtures/` | Sample repositories for the golden tests |
-| `.10x/adrs/` | Architecture decisions and the reasons behind them |
+| Folder                               | Contents                                                                     |
+| ------------------------------------ | ---------------------------------------------------------------------------- |
+| `packages/plugins/`                  | Language (`lang-*`) and framework (`fw-*`) plugins                           |
+| `packages/plugin-sdk/`               | The plugin interfaces, parser, and helpers that evaluate strings and imports |
+| `packages/workspaces/src/plugins.ts` | The list of plugins LinkMap runs                                             |
+| `packages/linker/`                   | Matches calls to endpoints across repositories and scores the matches        |
+| `packages/mcp-server/`               | The tools agents call                                                        |
+| `apps/daemon/`                       | The local server: REST API, sign-in, MCP over HTTP                           |
+| `apps/web/`                          | The web app                                                                  |
+| `fixtures/`                          | Sample repositories for the golden tests                                     |
+| `.10x/adrs/`                         | Architecture decisions and the reasons behind them                           |
 
 The README has the [full layout](README.md#project-layout).
 
