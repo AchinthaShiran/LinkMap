@@ -84,3 +84,53 @@ class Client {
     ]);
   });
 });
+
+describe('fw-jvm-http, methods passed as arguments', () => {
+  it('takes the method and path from each Kotlin call of a helper', async () => {
+    expect(
+      await run(
+        `
+class Api(private val baseUrl: String) {
+  private fun send(method: String, path: String): Int {
+    val c = URL(baseUrl + path).openConnection() as HttpURLConnection
+    c.requestMethod = method
+    return c.responseCode
+  }
+  fun create() = send("POST", "/api/orders")
+  fun remove(id: String) = send(path = "/api/orders/$id", method = "DELETE")
+  fun list() = send(GET, "/api/orders")
+  private companion object { const val GET = "GET" }
+}`,
+        'app/src/main/java/a/Api.kt',
+      ),
+    ).toEqual([
+      'Api.create: POST /api/orders (after baseUrl)',
+      'Api.remove: DELETE /api/orders/{} (after baseUrl)',
+      'Api.list: GET /api/orders (after baseUrl)',
+    ]);
+  });
+
+  it('takes the method from Java callers, and leaves it unknown without them', async () => {
+    expect(
+      await run(
+        `
+class Client {
+  private static final String BASE = "https://api.example.com";
+  String call(String verb) throws Exception {
+    HttpURLConnection c = (HttpURLConnection) new URL(BASE + "/api/sync").openConnection();
+    c.setRequestMethod(verb);
+    return "";
+  }
+  void push() throws Exception { call("PUT"); }
+  Request build(String verb, RequestBody body) {
+    return new Request.Builder().url(BASE + "/api/upload").method(verb, body).build();
+  }
+}`,
+        'app/src/main/java/a/Client.java',
+      ),
+    ).toEqual([
+      'Client.push: PUT https://api.example.com/api/sync',
+      'Client.build: undefined https://api.example.com/api/upload',
+    ]);
+  });
+});

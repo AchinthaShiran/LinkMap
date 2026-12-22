@@ -26,7 +26,7 @@ export const reactDetector: ProjectDetector = {
  */
 export const reactHttpPlugin: ExtractorPlugin = {
   name: 'fw-react-http',
-  version: '3',
+  version: '4',
   phase: 'reference',
   languages: ['typescript', 'tsx', 'javascript'],
   appliesTo: (project) => project.types.includes('react-app'),
@@ -54,12 +54,16 @@ export const reactHttpPlugin: ExtractorPlugin = {
         !clients.has(callee.text) &&
         args[0]
       ) {
-        const local = wrappers.has(callee.text);
+        const wrapper = wrappers.get(callee.text);
         const importedFrom = imports.get(callee.text);
-        if (local || importedFrom?.startsWith('.')) {
-          const url = evaluateString(args[0], constants);
+        if (wrapper || importedFrom?.startsWith('.')) {
+          const site = wrapper
+            ? wrapperCallSite(wrapper, args, constants)
+            : importedCallSite(args, constants);
+          const url = site.urlArg ? evaluateString(site.urlArg, constants) : undefined;
           if (url && (url.value.startsWith('/') || url.baseHint !== undefined)) {
-            const method = args[1] ? objectProperty(args[1], 'method', constants) : 'GET';
+            const method = site.method;
+            const local = wrapper !== undefined;
             emit(
               url,
               method,
@@ -141,6 +145,86 @@ interface HttpWrapper {
   fn: Parser.SyntaxNode;
   /** The fetch/axios/wrapper calls whose URL is built from the wrapper's own parameter. */
   innerCalls: number[];
+  /** Which parameter becomes the URL. */
+  urlParam: number;
+  /** Which parameter becomes the HTTP method, e.g. `request(method, path)`. */
+  methodParam?: number;
+  /** The method parameter's default, e.g. `method = 'GET'`. */
+  methodDefault?: string;
+}
+
+interface Param {
+  name: string;
+  default?: Parser.SyntaxNode;
+}
+
+/** An upper-case HTTP method, or undefined when the value is not one. */
+function verb(value: string | undefined): string | undefined {
+  const upper = value?.toUpperCase();
+  return upper && HTTP_METHODS.has(upper.toLowerCase()) ? upper : undefined;
+}
+
+/** URL and method at a call of a wrapper defined in this file. */
+function wrapperCallSite(
+  w: Pick<HttpWrapper, 'urlParam' | 'methodParam' | 'methodDefault'>,
+  args: Parser.SyntaxNode[],
+  constants: Map<string, Parser.SyntaxNode>,
+): { urlArg?: Parser.SyntaxNode; method?: string } {
+  const urlArg = args[w.urlParam];
+  if (w.methodParam !== undefined) {
+    const arg = args[w.methodParam];
+    const value = arg ? evaluateString(arg, constants)?.value : w.methodDefault;
+    return { urlArg, ...(verb(value) ? { method: verb(value) } : {}) };
+  }
+  // No method parameter: an options object after the URL may carry one; none means GET.
+  const options = args[w.urlParam + 1];
+  const method = options ? objectProperty(options, 'method', constants) : 'GET';
+  return { urlArg, ...(method ? { method } : {}) };
+}
+
+/**
+ * A call to a function imported from another file. `request('POST', '/api/x')`: a leading
+ * method literal followed by the path; otherwise the path comes first.
+ */
+function importedCallSite(
+  args: Parser.SyntaxNode[],
+  constants: Map<string, Parser.SyntaxNode>,
+): { urlArg?: Parser.SyntaxNode; method?: string } {
+  const first = args[0] ? evaluateString(args[0], constants)?.value : undefined;
+  const leading = args[0]?.type === 'string' ? verb(first) : undefined;
+  if (leading && args[1]) return { urlArg: args[1], method: leading };
+  return wrapperCallSite({ urlParam: 0 }, args, constants);
+}
+
+function parametersOf(fn: Parser.SyntaxNode): Param[] | undefined {
+  const params = fn.childForFieldName('parameters') ?? fn.childForFieldName('parameter');
+  if (!params) return undefined;
+  if (params.type === 'identifier') return [{ name: params.text }];
+  const out: Param[] = [];
+  for (const p of params.namedChildren) {
+    if (p.type === 'identifier') out.push({ name: p.text });
+    else if (p.type === 'assignment_pattern') {
+      const left = p.childForFieldName('left');
+      const right = p.childForFieldName('right');
+      out.push({ name: left?.text ?? '', ...(right ? { default: right } : {}) });
+    } else {
+      // TypeScript required_parameter / optional_parameter: pattern, then an optional value.
+      const pattern = p.childForFieldName('pattern');
+      const value = p.childForFieldName('value');
+      out.push({
+        name: pattern?.type === 'identifier' ? pattern.text : '',
+        ...(value ? { default: value } : {}),
+      });
+    }
+  }
+  return out;
+}
+
+/** Index of the first parameter an expression uses. */
+function paramUsed(node: Parser.SyntaxNode | undefined, params: Param[]): number | undefined {
+  if (!node) return undefined;
+  const i = params.findIndex((p) => p.name && usesIdentifier(node, p.name));
+  return i === -1 ? undefined : i;
 }
 
 /**
@@ -155,35 +239,62 @@ function findHttpWrappers(
 ): Map<string, HttpWrapper> {
   const candidates = root.descendantsOfType(FUNCTION_TYPES).flatMap((fn) => {
     const name = functionName(fn);
-    const params = fn.childForFieldName('parameters') ?? fn.childForFieldName('parameter');
-    const first = params?.type === 'identifier' ? params : params?.namedChildren[0];
-    const param = first?.type === 'identifier' ? first : first?.childForFieldName('pattern');
-    return name && param?.type === 'identifier' ? [{ fn, name, param: param.text }] : [];
+    const params = parametersOf(fn);
+    return name && params?.some((p) => p.name) ? [{ fn, name, params }] : [];
   });
 
   const wrappers = new Map<string, HttpWrapper>();
   for (let changed = true; changed; ) {
     changed = false;
-    for (const { fn, name, param } of candidates) {
+    for (const { fn, name, params } of candidates) {
       if (wrappers.has(name)) continue;
-      const inner = fn.descendantsOfType('call_expression').filter((call) => {
+      const inner: { call: Parser.SyntaxNode; urlParam: number; methodParam?: number }[] = [];
+      for (const call of fn.descendantsOfType('call_expression')) {
         const callee = calleeOf(call);
-        const urlArg = call.childForFieldName('arguments')?.namedChildren[0];
-        if (!callee || !urlArg || !usesIdentifier(urlArg, param)) return false;
+        const args = call.childForFieldName('arguments')?.namedChildren ?? [];
+        if (!callee) continue;
+        // Where the URL sits in this call: first argument, or a wrapper's URL parameter.
+        const innerWrapper = callee.type === 'identifier' ? wrappers.get(callee.text) : undefined;
+        const urlArg = args[innerWrapper ? innerWrapper.urlParam : 0];
+        const urlParam = paramUsed(urlArg, params);
+        if (!urlArg || urlParam === undefined) continue;
         // `${BASE}${path}` is a wrapper; '/api/orders/' + id is an ordinary call with a parameter.
-        if (hasFixedPath(urlArg, constants)) return false;
-        if (callee.type === 'identifier') {
-          return callee.text === 'fetch' || clients.has(callee.text) || wrappers.has(callee.text);
-        }
-        if (callee.type === 'member_expression') {
+        if (hasFixedPath(urlArg, constants)) continue;
+        let methodNode: Parser.SyntaxNode | undefined;
+        if (callee.type === 'identifier' && callee.text === 'fetch') {
+          methodNode =
+            args[1]?.type === 'object' ? objectPropertyNode(args[1], 'method') : undefined;
+        } else if (callee.type === 'identifier' && clients.has(callee.text)) {
+          methodNode =
+            args[0]?.type === 'object' ? objectPropertyNode(args[0], 'method') : undefined;
+        } else if (innerWrapper) {
+          const options = args[innerWrapper.urlParam + 1];
+          methodNode =
+            innerWrapper.methodParam !== undefined
+              ? args[innerWrapper.methodParam]
+              : options?.type === 'object'
+                ? objectPropertyNode(options, 'method')
+                : undefined;
+        } else if (callee.type === 'member_expression') {
           const object = callee.childForFieldName('object')?.text ?? '';
           const method = callee.childForFieldName('property')?.text ?? '';
-          return clients.has(object) && HTTP_METHODS.has(method);
-        }
-        return false;
-      });
-      if (inner.length > 0) {
-        wrappers.set(name, { fn, innerCalls: inner.map((c) => c.id) });
+          if (!clients.has(object) || !HTTP_METHODS.has(method)) continue;
+        } else continue;
+        const methodParam = paramUsed(methodNode, params);
+        inner.push({ call, urlParam, ...(methodParam !== undefined ? { methodParam } : {}) });
+      }
+      const first = inner[0];
+      if (first) {
+        const methodParam = inner.find((i) => i.methodParam !== undefined)?.methodParam;
+        const fallback = methodParam !== undefined ? params[methodParam]?.default : undefined;
+        const methodDefault = fallback ? evaluateString(fallback, constants)?.value : undefined;
+        wrappers.set(name, {
+          fn,
+          innerCalls: inner.map((i) => i.call.id),
+          urlParam: first.urlParam,
+          ...(methodParam !== undefined ? { methodParam } : {}),
+          ...(methodDefault ? { methodDefault } : {}),
+        });
         changed = true;
       }
     }
@@ -205,7 +316,8 @@ function hasFixedPath(node: Parser.SyntaxNode, constants: Map<string, Parser.Syn
 }
 
 function usesIdentifier(node: Parser.SyntaxNode, name: string): boolean {
-  if (node.type === 'identifier') return node.text === name;
+  if (node.type === 'identifier' || node.type === 'shorthand_property_identifier')
+    return node.text === name;
   return node.descendantsOfType('identifier').some((id) => id.text === name);
 }
 

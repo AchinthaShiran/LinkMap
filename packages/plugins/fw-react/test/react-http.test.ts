@@ -106,6 +106,45 @@ describe('HTTP wrappers', () => {
     ]);
   });
 
+  it('takes the method from a wrapper parameter at each call site', async () => {
+    const { calls } = await run(`
+      const BASE = import.meta.env.VITE_API;
+      export function request(method: string, path: string, body?: unknown) {
+        return fetch(\`\${BASE}\${path}\`, { method, body: JSON.stringify(body) });
+      }
+      export function send(path, method = 'PUT') {
+        return request(method, path);
+      }
+      export const create = (o) => request('POST', '/api/orders', o);
+      export const remove = (id) => request('delete', \`/api/orders/\${id}\`);
+      export const unknown = (m) => request(m, '/api/orders');
+      export const update = () => send('/api/orders/1');
+      export const patch = () => send('/api/orders/2', 'PATCH');`);
+    expect(calls.map((c) => [c.from, c.method, c.url])).toEqual([
+      ['create', 'POST', '/api/orders'],
+      ['remove', 'DELETE', '/api/orders/{}'],
+      ['unknown', undefined, '/api/orders'],
+      ['update', 'PUT', '/api/orders/1'],
+      ['patch', 'PATCH', '/api/orders/2'],
+    ]);
+  });
+
+  it('reads a leading method literal at calls of imported functions', async () => {
+    const { calls } = await run(
+      `import { request } from './client';
+       export const create = (o) => request('POST', '/api/orders', o);`,
+      'src/api/orders.ts',
+    );
+    expect(calls).toEqual([
+      {
+        from: 'create',
+        method: 'POST',
+        url: '/api/orders',
+        via: { name: 'request', importedFrom: './client' },
+      },
+    ]);
+  });
+
   it('reports calls to imported functions as conditional on them being wrappers', async () => {
     const { calls } = await run(
       `import { apiFetch } from './client';
