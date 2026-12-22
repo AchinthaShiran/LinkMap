@@ -1,6 +1,8 @@
 import { existsSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { styleText } from 'node:util';
+import { startDaemon } from '@linkmap/daemon';
 import type { Confidence, GraphRepository } from '@linkmap/domain';
 import { findPath, traverse } from '@linkmap/graph-engine';
 import { linkWorkspace } from '@linkmap/linker';
@@ -206,4 +208,28 @@ export function decide(
 
 export function projects(repo: GraphRepository, print: Print): void {
   for (const p of repo.listProjects()) print(`${p.name}  ${p.types.join(', ')}  ${p.rootPath}`);
+}
+
+/** Web UI build shipped next to the CLI in the monorepo. */
+const WEB_ROOT = fileURLToPath(new URL('../../web/dist', import.meta.url));
+
+export async function serve(repo: GraphRepository, port: number, print: Print): Promise<void> {
+  if (!Number.isInteger(port) || port < 0 || port > 65535)
+    throw new CliError('Port must be 0–65535.');
+  const daemon = await startDaemon({
+    repository: repo,
+    indexer: makeIndexer(repo),
+    port,
+    webRoot: WEB_ROOT,
+  });
+  print(`LinkMap is running at ${daemon.url}`);
+  print(`Open this link (it contains your session key): ${daemon.openUrl}`);
+  if (!existsSync(WEB_ROOT))
+    print(
+      styleText(
+        'yellow',
+        'Web UI not built yet: run `pnpm --filter @linkmap/web build`. The API works without it.',
+      ),
+    );
+  print('Press Ctrl+C to stop.');
 }
