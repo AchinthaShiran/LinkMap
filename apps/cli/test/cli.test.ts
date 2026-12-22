@@ -17,7 +17,8 @@ describe('linkmap CLI', () => {
 
   beforeAll(async () => {
     dir = await mkdtemp(join(tmpdir(), 'linkmap-cli-'));
-    await cp(FIXTURE, dir, { recursive: true });
+    // Copy sources only: a developer may have a .linkmap workspace in the fixture.
+    await cp(FIXTURE, dir, { recursive: true, filter: (src) => !src.includes('.linkmap') });
     expect((await cli('init', '--name', 'shop')).code).toBe(0);
     expect((await cli('add', 'web', 'api')).out).toContain('Added api (express-service, node)');
     expect((await cli('scan')).out).toContain(
