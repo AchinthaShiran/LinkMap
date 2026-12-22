@@ -18,6 +18,7 @@ export function FolderPicker(props: {
   const dialog = useRef<HTMLDialogElement>(null);
   const [path, setPath] = useState<string | undefined>(undefined);
   const [chosen, setChosen] = useState<string | null>(null);
+  const [typed, setTyped] = useState('');
 
   useEffect(() => {
     const d = dialog.current;
@@ -68,6 +69,31 @@ export function FolderPicker(props: {
           Pick the folder that holds the code, usually the one with .git in it.
         </p>
       </header>
+
+      <form
+        className="picker-paste"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const folder = cleanPath(typed);
+          if (folder) open(folder);
+        }}
+      >
+        <label htmlFor="picker-path">Folder path</label>
+        <div>
+          <input
+            id="picker-path"
+            type="text"
+            value={typed}
+            spellCheck={false}
+            autoComplete="off"
+            placeholder={String.raw`Paste a path, e.g. D:\Projects\my-app`}
+            onChange={(e) => setTyped(e.target.value)}
+          />
+          <button type="submit" className="button quiet" disabled={!cleanPath(typed)}>
+            Go to folder
+          </button>
+        </div>
+      </form>
 
       <div className="picker-location">
         <button
@@ -155,6 +181,14 @@ export function FolderPicker(props: {
       </footer>
     </dialog>
   );
+}
+
+/** Trims whitespace and the quotes Windows adds with "Copy as path". */
+function cleanPath(raw: string): string {
+  return raw
+    .trim()
+    .replace(/^["']+|["']+$/g, '')
+    .trim();
 }
 
 function samePath(a: string, b: string): boolean {
