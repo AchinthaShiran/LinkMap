@@ -69,6 +69,8 @@ export function AskView(props: { open: boolean; onClose(): void; workspaceName: 
     if (!box) return;
     box.style.height = 'auto';
     box.style.height = `${box.scrollHeight}px`;
+    // Scroll only once the text is taller than the box may grow (max-height in CSS).
+    box.style.overflowY = box.scrollHeight > box.clientHeight + 1 ? 'auto' : 'hidden';
   }, [draft]);
 
   const provider = info.data?.providers.find((p) => p.id === info.data?.settings.provider);
