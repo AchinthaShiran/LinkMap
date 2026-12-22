@@ -426,7 +426,7 @@ export function AskView(props: { open: boolean; onClose(): void; workspaceName: 
           {running ? (
             <button
               type="button"
-              className="composer-send stop"
+              className="composer-send is-stop"
               aria-label="Stop"
               title="Stop"
               onClick={() => running.abort()}
@@ -447,7 +447,7 @@ export function AskView(props: { open: boolean; onClose(): void; workspaceName: 
         </div>
         <div className="composer-foot">
           <ModelPicker />
-          <p className="composer-hint">Enter to send, Shift+Enter for a new line</p>
+          <p className="composer-hint">Shift+Enter for a new line</p>
         </div>
       </form>
     </aside>
@@ -826,6 +826,14 @@ function describeStep(step: Step): string {
       return `Searched ${s('repository')} for “${s('text')}”`;
     case 'list_repositories':
       return 'Listed the repositories';
+    case 'memory_brief':
+      return 'Read the workspace memory';
+    case 'recall':
+      return `Searched memory for “${s('query')}”`;
+    case 'context_for':
+      return `Checked memory about ${s('node')}`;
+    case 'uncertain_links':
+      return 'Listed links that need a check';
     case 'list_workspaces':
       return 'Listed the workspaces';
     case 'edit_file':
