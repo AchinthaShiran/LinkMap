@@ -11,7 +11,6 @@ Everything runs on your computer. Your code is not uploaded anywhere unless you 
 - **Agents**: an MCP server, so Claude Code, Cursor, VS Code and other MCP clients can query the map.
 - **Audit trail**: who did what (you, an agent, or LinkMap's AI), including every agent read and every AI token spent.
 
-
 ## Contents
 
 - [What it supports](#what-it-supports)
