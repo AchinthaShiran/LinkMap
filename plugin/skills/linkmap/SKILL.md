@@ -15,6 +15,7 @@ LinkMap has already indexed the user's repositories and linked frontend calls to
 - What could break if it changes: `impact`. Run this before editing an endpoint, a request or response shape, or a shared client.
 - How A reaches B: `trace`.
 - Calls between two repositories: `links_between`.
+- What the code reaches outside the workspace (databases, queues, other services, APIs whose code is not loaded): `outside_services`. Check it before changing data access or calls to another service.
 - The code itself: `read_file`, `find_in_files`.
 - What earlier sessions learned: `memory_brief`, `recall`, and `context_for` before a change. Save durable findings with `remember` (see the workspace-memory skill).
 

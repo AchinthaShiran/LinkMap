@@ -98,12 +98,28 @@ const Station = memo(function Station({ data }: NodeProps<StationNode>) {
 const nodeTypes = { station: Station, bubble: Bubble };
 const edgeTypes = { floating: Floating, routed: Routed };
 
-/** Outside services share one neutral colour: they belong to no repository. */
+/**
+ * Outside services belong to no repository, so they get neutral colours by kind: grey for web
+ * services, slate green for data stores, and ochre for APIs whose code is not in the workspace.
+ */
 const SERVICE_COLOUR = '#8b93a7';
+const DATA_COLOUR = '#6f9488';
+const UNKNOWN_COLOUR = '#b48a46';
+const DATA_STORES = new Set(['database', 'cache', 'queue', 'search', 'storage']);
+
+function serviceColour(node: GraphNode): string {
+  const category = String(node.props.category ?? '');
+  if (category === 'unknown-api') return UNKNOWN_COLOUR;
+  return DATA_STORES.has(category) ? DATA_COLOUR : SERVICE_COLOUR;
+}
 
 function serviceDetail(node: GraphNode): string {
   const hosts = (node.props.hosts as string[] | undefined) ?? [];
   const uses = Number(node.props.uses ?? 0);
+  if (node.props.category === 'unknown-api') {
+    const found = Number(node.props.suggestions ?? 0);
+    return found ? 'Not in this workspace, folder found' : 'Not in this workspace';
+  }
   const host = hosts[0];
   if (host && host !== node.name) return host;
   return `Used in ${uses} ${uses === 1 ? 'place' : 'places'}`;
@@ -335,7 +351,7 @@ export function MapCanvas({
                 node: n,
                 ring:
                   n.kind === 'external_service'
-                    ? SERVICE_COLOUR
+                    ? serviceColour(n)
                     : lineColour(n.projectId, projects),
                 selected: n.id === selectedId,
                 dimmed: focusSet !== null && !focusSet.nodes.has(n.id),
@@ -357,7 +373,7 @@ export function MapCanvas({
                 node: n,
                 colour:
                   n.kind === 'external_service'
-                    ? SERVICE_COLOUR
+                    ? serviceColour(n)
                     : lineColour(n.projectId, projects),
                 selected: n.id === selectedId,
                 dimmed: focusSet !== null && !focusSet.nodes.has(n.id),

@@ -8,4 +8,4 @@ export {
   THRESHOLDS,
 } from './http-matcher.js';
 export { computeLinks, type LinkInput, linkWorkspace } from './linker.js';
-export { normalizePath } from './paths.js';
+export { normalizePath, WILDCARD } from './paths.js';

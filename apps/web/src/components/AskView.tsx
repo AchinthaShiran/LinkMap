@@ -446,6 +446,8 @@ function describeStep(step: Step): string {
       return `Listed calls from ${s('from_repository')} to ${s('to_repository')}`;
     case 'unresolved_calls':
       return 'Listed calls without a matching endpoint';
+    case 'outside_services':
+      return 'Listed databases and services outside the workspace';
     case 'read_file':
       return `Read ${s('repository')}/${s('path')}`;
     case 'find_in_files':

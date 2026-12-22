@@ -1714,7 +1714,60 @@ kbd {
   border-bottom: 1px solid var(--border);
 }
 
-.service-head h2 {
+.service-group + .service-group {
+  margin-top: 2rem;
+}
+
+.service-group-head {
+  margin: 0 0 0.6rem;
+  font-size: var(--t-body, 1rem);
+  font-weight: 700;
+}
+
+.service-group-head .muted {
+  font-weight: 400;
+  margin-left: 0.3rem;
+}
+
+.service-group-note {
+  margin: -0.3rem 0 0.8rem;
+  font-size: var(--t-small);
+  max-width: 44rem;
+}
+
+.service-suggest,
+.service-suggest-none {
+  margin: 0;
+  padding: 0.7rem 1.1rem;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--t-small);
+}
+
+.service-suggest-lead {
+  margin: 0 0 0.4rem;
+  color: var(--muted);
+}
+
+.service-suggest ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.service-suggest li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+.service-suggest .code {
+  overflow-wrap: anywhere;
+}
+
+.service-head h3 {
   margin: 0 0 0.35rem;
   font-size: 1rem;
 }

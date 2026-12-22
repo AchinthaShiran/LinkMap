@@ -1,86 +1,17 @@
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import { extname, join } from 'node:path';
-import type { ExternalService, ExternalUse, GraphView } from '@linkmap/api-contract';
+import type {
+  ExternalService,
+  ExternalUse,
+  GraphView,
+  ServiceCategory,
+} from '@linkmap/api-contract';
 import type { GraphEdge, GraphNode, GraphRepository } from '@linkmap/domain';
+import { walkProject } from '@linkmap/indexer';
 import { normalizePath } from '@linkmap/linker';
-
-/** Known services, matched by the module a file imports or the host it calls. */
-const CATALOGUE: { id: string; name: string; modules: string[]; hosts: RegExp }[] = [
-  {
-    id: 'vertex-ai',
-    name: 'Google Vertex AI',
-    modules: [
-      '@google-cloud/vertexai',
-      'vertexai',
-      'google.cloud.aiplatform',
-      'com.google.cloud.vertexai',
-    ],
-    hosts: /aiplatform\.googleapis\.com$/,
-  },
-  {
-    id: 'gemini',
-    name: 'Google Gemini API',
-    modules: [
-      '@google/genai',
-      '@google/generative-ai',
-      'google.genai',
-      'google.generativeai',
-      'com.google.ai.client.generativeai',
-      'com.google.genai',
-    ],
-    hosts: /generativelanguage\.googleapis\.com$/,
-  },
-  {
-    id: 'anthropic',
-    name: 'Claude API (Anthropic)',
-    modules: ['@anthropic-ai/sdk', 'anthropic', 'com.anthropic'],
-    hosts: /(^|\.)anthropic\.com$/,
-  },
-  { id: 'openai', name: 'OpenAI', modules: ['openai', 'com.openai'], hosts: /(^|\.)openai\.com$/ },
-  {
-    id: 'stripe',
-    name: 'Stripe',
-    modules: ['stripe', 'com.stripe', '@stripe/stripe-js'],
-    hosts: /(^|\.)stripe\.com$/,
-  },
-  {
-    id: 'firebase',
-    name: 'Firebase',
-    modules: ['firebase', 'firebase-admin', 'firebase_admin', 'com.google.firebase'],
-    hosts: /(firebaseio\.com|firebase\.googleapis\.com|firestore\.googleapis\.com)$/,
-  },
-  {
-    id: 'supabase',
-    name: 'Supabase',
-    modules: ['@supabase/supabase-js', 'supabase'],
-    hosts: /\.supabase\.co$/,
-  },
-  {
-    id: 'aws',
-    name: 'Amazon Web Services',
-    modules: ['@aws-sdk', 'aws-sdk', 'boto3', 'software.amazon.awssdk', 'com.amazonaws'],
-    hosts: /\.amazonaws\.com$/,
-  },
-  {
-    id: 'azure',
-    name: 'Microsoft Azure',
-    modules: ['@azure', 'azure', 'com.azure', 'com.microsoft.azure'],
-    hosts: /\.azure\.com$|\.windows\.net$/,
-  },
-  { id: 'twilio', name: 'Twilio', modules: ['twilio', 'com.twilio'], hosts: /(^|\.)twilio\.com$/ },
-  {
-    id: 'sendgrid',
-    name: 'SendGrid',
-    modules: ['@sendgrid', 'sendgrid', 'com.sendgrid'],
-    hosts: /(^|\.)sendgrid\.com$/,
-  },
-  {
-    id: 'google-cloud',
-    name: 'Google Cloud',
-    modules: ['@google-cloud', 'googleapis', 'google.cloud', 'com.google.cloud', 'com.google.api'],
-    hosts: /\.googleapis\.com$/,
-  },
-];
+import { serviceForHost, serviceForModule } from './catalogue.js';
+import { findConnections, isConfigFile } from './connections.js';
+import { unknownApis } from './unknown-apis.js';
 
 const SOURCE = new Set([
   '.ts',
@@ -102,16 +33,6 @@ const IMPORT_PATTERNS = [
   /^[ \t]*import\s+([\w.]+)/gm, // Python, Kotlin, Java
 ];
 
-function serviceForModule(module: string) {
-  return CATALOGUE.find((s) =>
-    s.modules.some((m) => module === m || module.startsWith(`${m}/`) || module.startsWith(`${m}.`)),
-  );
-}
-
-function serviceForHost(host: string) {
-  return CATALOGUE.find((s) => s.hosts.test(host));
-}
-
 /** Imports of known service libraries in one file's text. */
 export function sdkImports(text: string): { module: string; line: number }[] {
   const found = new Map<string, number>();
@@ -127,18 +48,52 @@ export function sdkImports(text: string): { module: string; line: number }[] {
 
 const caches = new WeakMap<GraphRepository, { key: string; services: ExternalService[] }>();
 
-/** Outside services the workspace calls, from absolute URLs and library imports. */
+const MAX_CONFIG_BYTES = 200_000;
+
+async function readSmall(file: string): Promise<string | undefined> {
+  try {
+    if ((await stat(file)).size > MAX_CONFIG_BYTES) return undefined;
+    return await readFile(file, 'utf8');
+  } catch {
+    return undefined; // Moved or deleted since the last scan.
+  }
+}
+
+/**
+ * Config files of a project: those git keeps, plus top-level .env files, which git usually
+ * ignores. Only the service, host, port and database name are kept from them, never
+ * credentials.
+ */
+async function configFiles(root: string): Promise<string[]> {
+  const files = new Set<string>();
+  try {
+    for (const p of await walkProject(root, isConfigFile)) files.add(p);
+    for (const name of await readdir(root)) if (name.startsWith('.env')) files.add(name);
+  } catch {
+    // Folder gone; the scan reports it.
+  }
+  return [...files];
+}
+
+/**
+ * What the workspace talks to outside its repositories: services (from URLs called and
+ * libraries imported), databases, caches and queues (also from connection strings, compose
+ * images and settings), and APIs whose code is not in the workspace.
+ */
 export async function externalServices(repo: GraphRepository): Promise<ExternalService[]> {
   const key = repo.changeMark();
   const cached = caches.get(repo);
   if (cached?.key === key) return cached.services;
 
   const ignored = new Set(repo.ignoredHosts().map((h) => h.toLowerCase()));
-  const byId = new Map<string, { name: string; hosts: Set<string>; uses: ExternalUse[] }>();
-  const entry = (id: string, name: string) => {
+  const byId = new Map<
+    string,
+    { name: string; category: ServiceCategory; hosts: Set<string>; uses: ExternalUse[] }
+  >();
+  const entry = (id: string, name: string, category: ServiceCategory = 'api') => {
     let e = byId.get(id);
     if (!e) {
-      e = { name, hosts: new Set(), uses: [] };
+      e = { name, category, hosts: new Set(), uses: [] };
       byId.set(id, e);
     }
     return e;
@@ -149,7 +104,7 @@ export async function externalServices(repo: GraphRepository): Promise<ExternalS
     const host = normalizePath(ref.url).externalHost?.toLowerCase();
     if (!host) continue;
     const known = serviceForHost(host);
-    const e = entry(known?.id ?? host, known?.name ?? host);
+    const e = entry(known?.id ?? host, known?.name ?? host, known?.category ?? 'api');
     e.hosts.add(host);
     const from = repo.getNode(ref.fromNodeId);
     e.uses.push({
@@ -162,6 +117,22 @@ export async function externalServices(repo: GraphRepository): Promise<ExternalS
     });
   }
 
+  /** Records connection strings, images and database settings found in a file. */
+  const addConnections = (projectId: string, path: string, text: string) => {
+    for (const c of findConnections(path, text)) {
+      const e = entry(c.service.id, c.service.name, c.service.category);
+      if (c.host) e.hosts.add(c.host.toLowerCase());
+      e.uses.push({ projectId, path, line: c.line, how: 'config', detail: c.detail });
+    }
+  };
+
+  for (const project of repo.listProjects()) {
+    for (const path of await configFiles(project.rootPath)) {
+      const text = await readSmall(join(project.rootPath, path));
+      if (text !== undefined) addConnections(project.id, path, text);
+    }
+  }
+
   for (const project of repo.listProjects()) {
     for (const path of repo.fileHashes(project.id).keys()) {
       if (!SOURCE.has(extname(path).toLowerCase())) continue;
@@ -171,10 +142,11 @@ export async function externalServices(repo: GraphRepository): Promise<ExternalS
       } catch {
         continue; // Moved or deleted since the last scan.
       }
+      addConnections(project.id, path, text);
       for (const { module, line } of sdkImports(text)) {
         const s = serviceForModule(module);
         if (!s) continue;
-        entry(s.id, s.name).uses.push({
+        entry(s.id, s.name, s.category).uses.push({
           projectId: project.id,
           path,
           line,
@@ -190,14 +162,16 @@ export async function externalServices(repo: GraphRepository): Promise<ExternalS
     return {
       id,
       name: e.name,
+      category: e.category,
       hosts,
       ignored: hosts.length > 0 && hosts.every((h) => ignored.has(h)),
       uses: e.uses.sort((a, b) => a.path.localeCompare(b.path) || a.line - b.line),
     };
   });
   services.sort((a, b) => b.uses.length - a.uses.length || a.name.localeCompare(b.name));
-  caches.set(repo, { key, services });
-  return services;
+  const all = [...services, ...(await unknownApis(repo))];
+  caches.set(repo, { key, services: all });
+  return all;
 }
 
 /** Node id for an outside service on the map. */
@@ -243,7 +217,14 @@ export function withServices(view: GraphView, services: readonly ExternalService
         kind: 'external_service',
         name: s.name,
         qualifiedName: s.hosts.join(', ') || s.name,
-        props: { hosts: s.hosts, uses: s.uses.length, ignored: s.ignored, serviceId: s.id },
+        props: {
+          hosts: s.hosts,
+          uses: s.uses.length,
+          ignored: s.ignored,
+          serviceId: s.id,
+          category: s.category,
+          ...(s.suggestions?.length ? { suggestions: s.suggestions.length } : {}),
+        },
       });
     }
   }

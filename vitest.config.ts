@@ -23,7 +23,7 @@ export default defineConfig({
           name: 'web',
           include: ['apps/web/test/**/*.test.{ts,tsx}'],
           environment: 'jsdom',
-          server: { deps: { inline: ['@testing-library/react', 'react', 'react-dom'] } },
+          server: { deps: { inline: true } },
         },
       },
     ],

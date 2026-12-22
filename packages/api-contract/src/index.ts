@@ -218,19 +218,52 @@ export interface ExternalUse {
   projectId: string;
   path: string;
   line: number;
-  /** "http" for a call to an absolute URL, "sdk" for an import of the service's library. */
-  how: 'http' | 'sdk';
-  /** The URL called, or the module imported. */
+  /**
+   * "http": a call to a URL; "sdk": an import of the service's library; "config": a connection
+   * string or image in a config file (credentials removed).
+   */
+  how: 'http' | 'sdk' | 'config';
+  /** The URL called, the module imported, or the connection (without credentials). */
   detail: string;
   /** The function or component making the call, when known. */
   from?: GraphNode;
 }
 
-/** An outside service the workspace's code calls, such as Google Vertex AI or Stripe. */
+export const SERVICE_CATEGORIES = [
+  'database',
+  'cache',
+  'queue',
+  'search',
+  'storage',
+  'ai',
+  'payments',
+  'messaging',
+  'cloud',
+  'api',
+  'unknown-api',
+] as const;
+export type ServiceCategory = (typeof SERVICE_CATEGORIES)[number];
+
+/** A folder that may hold the code behind an unknown API, with why it was suggested. */
+export interface ServiceSuggestion {
+  path: string;
+  name: string;
+  /** Plain reasons, e.g. "serves /api/payments" or "listens on port 4001". */
+  reasons: string[];
+  score: number;
+}
+
+/**
+ * Something the workspace's code talks to outside its own repositories: a service such as
+ * Stripe, a database or queue, or an API whose code is not in the workspace.
+ */
 export interface ExternalService {
   /** Stable key: the host for plain URLs, the catalogue id for known services. */
   id: string;
   name: string;
+  category: ServiceCategory;
+  /** For unknown APIs: folders on this computer that may hold the code, best first. */
+  suggestions?: ServiceSuggestion[];
   /** Hosts seen in calls to this service. */
   hosts: string[];
   /** True when calls to every host of this service are ignored in the review queue. */

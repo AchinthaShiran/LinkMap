@@ -9,6 +9,7 @@ const GROUPS: { title: string; when: string; tools: [string, string][] }[] = [
       ['search, get_node', 'Find a component, function or endpoint and its details'],
       ['impact, trace', 'What depends on something, and the route a call takes'],
       ['links_between, unresolved_calls', 'How two repositories connect, and calls with no match'],
+      ['outside_services', 'Databases, services and APIs the code reaches outside the workspace'],
     ],
   },
   {

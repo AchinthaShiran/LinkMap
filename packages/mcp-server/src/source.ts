@@ -9,6 +9,17 @@ export interface WorkspaceInfo {
   missing: boolean;
 }
 
+/** Something the code connects to outside the workspace: a database, a web service, an API. */
+export interface OutsideService {
+  name: string;
+  /** e.g. database, queue, ai, payments, api, unknown-api. */
+  category?: string;
+  hosts: string[];
+  uses: { path: string; line: number; how: string; detail: string }[];
+  /** For APIs whose code is not in the workspace: folders that may hold it. */
+  suggestions?: { name: string; path: string; reasons: string[] }[];
+}
+
 /**
  * Where the tools get their data. The daemon and the CLI pass an adapter over their
  * WorkspaceHub, so this package does not depend on either of them.
@@ -25,6 +36,8 @@ export interface WorkspaceSource {
   notes?(id: string): NoteStore;
   /** Whether agents may write notes here (reading is always allowed). Default: yes. */
   memoryWritable?(id: string): boolean;
+  /** Databases, services and unknown APIs the workspace's code connects to. */
+  services?(id: string): Promise<OutsideService[]>;
   /**
    * A link to this workspace in the running LinkMap web app, with the query (e.g.
    * "focus=<id>"); undefined when no LinkMap server is running.
