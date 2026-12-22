@@ -1,4 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 26">
+  <title>LinkMap</title>
   <rect width="26" height="26" rx="6" fill="#0b1220"/>
   <path d="M1 18 H9 L17 8 H25" fill="none" stroke="#2F62E0" stroke-width="3" stroke-linejoin="round"/>
   <path d="M1 8 H9 L17 18 H25" fill="none" stroke="#E69F00" stroke-width="3" stroke-linejoin="round"/>
