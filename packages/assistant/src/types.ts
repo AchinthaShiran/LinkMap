@@ -1,6 +1,10 @@
 /** Neutral types shared by every provider and the agent loop. No provider SDK types here. */
 
-export type ProviderId = 'anthropic' | 'vertex' | 'gemini' | 'ollama';
+/** Providers a user chooses between. Vertex AI serves both Claude and Gemini models. */
+export type ProviderId = 'anthropic' | 'vertex' | 'ollama';
+
+/** The code that talks to a model; Gemini models on Vertex AI have their own. */
+export type EngineId = ProviderId | 'gemini';
 
 export interface ToolSpec {
   name: string;
@@ -21,7 +25,7 @@ export interface ChatMessage {
    * The provider's own form of an assistant message (e.g. with thinking blocks), replayed
    * unchanged when the same provider continues the conversation.
    */
-  native?: { provider: ProviderId; content: unknown };
+  native?: { provider: EngineId; content: unknown };
 }
 
 export interface ModelTurn {
@@ -62,7 +66,7 @@ export interface ProviderStatus {
 
 /** A model provider. The agent loop and the UI only use this interface. */
 export interface ModelProvider {
-  readonly id: ProviderId;
+  readonly id: EngineId;
   readonly label: string;
   readonly model: string;
   status(): Promise<ProviderStatus>;

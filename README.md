@@ -153,12 +153,11 @@ The agent records its picks with `suggest_link`. They appear in the open Review 
 
 LinkMap's own AI features (Ask and AI link checks) work with:
 
-| Provider            | Configure with                                                                  |
-| ------------------- | ------------------------------------------------------------------------------- |
-| Claude API          | `ANTHROPIC_API_KEY`, or **Sign in with Claude Console** (uses `ant auth login`) |
-| Claude on Vertex AI | `ANTHROPIC_VERTEX_PROJECT_ID`, `CLOUD_ML_REGION`                                |
-| Gemini on Vertex AI | `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION`                                 |
-| Ollama (local)      | `OLLAMA_HOST`                                                                   |
+| Provider         | Configure with                                                                  |
+| ---------------- | ------------------------------------------------------------------------------- |
+| Claude API       | `ANTHROPIC_API_KEY`, or **Sign in with Claude Console** (uses `ant auth login`) |
+| Google Vertex AI | `ANTHROPIC_VERTEX_PROJECT_ID`, `CLOUD_ML_REGION` (`gemini-*` models run Gemini) |
+| Ollama (local)   | `OLLAMA_HOST`                                                                   |
 
 You can enter these values under _AI and agents_. LinkMap stores them in `~/.linkmap/secrets.json`, readable only by you, and never sends them back to the browser. An environment variable always takes precedence over a stored value.
 

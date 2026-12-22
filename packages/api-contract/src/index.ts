@@ -278,7 +278,7 @@ export interface ApiError {
 
 // ---- assistant ----
 
-export type AssistantProviderId = 'anthropic' | 'vertex' | 'gemini' | 'ollama';
+export type AssistantProviderId = 'anthropic' | 'vertex' | 'ollama';
 
 export interface AssistantSettings {
   provider: AssistantProviderId;
@@ -370,7 +370,7 @@ export interface AssistantInfo {
 }
 
 export const AssistantSettingsBody = z.object({
-  provider: z.enum(['anthropic', 'vertex', 'gemini', 'ollama']),
+  provider: z.enum(['anthropic', 'vertex', 'ollama']),
   models: z.record(z.string(), z.string().max(200)).default({}),
   allowEdits: z.array(z.string().max(64)).max(500).default([]),
   /** Omitted: kept as saved. */
@@ -380,7 +380,7 @@ export const AssistantSettingsBody = z.object({
   /** Omitted: the saved link-check settings are kept. */
   linkCheck: z
     .object({
-      provider: z.enum(['anthropic', 'vertex', 'gemini', 'ollama']),
+      provider: z.enum(['anthropic', 'vertex', 'ollama']),
       model: z.string().max(200),
       allow: z.array(z.string().max(64)).max(500),
       maxCallsPerRun: z.number().int().min(1).max(500),
@@ -410,7 +410,7 @@ export const ChatMessageSchema = z.object({
   role: z.enum(['user', 'assistant']),
   parts: z.array(ChatPart),
   native: z
-    .object({ provider: z.enum(['anthropic', 'vertex', 'gemini', 'ollama']), content: z.unknown() })
+    .object({ provider: z.enum(['anthropic', 'vertex', 'ollama']), content: z.unknown() })
     .optional(),
 });
 export type ChatMessage = z.infer<typeof ChatMessageSchema>;

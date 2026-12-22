@@ -169,14 +169,14 @@ describe('assistant routes', () => {
       models: { ollama: 'qwen3' },
       allowEdits: [wsId],
     });
-    expect(info.providers.map((p) => p.id)).toEqual(['anthropic', 'vertex', 'gemini', 'ollama']);
+    expect(info.providers.map((p) => p.id)).toEqual(['anthropic', 'vertex', 'ollama']);
     expect(info.mcpUrl).toBe(`http://${host}/api/v1/mcp`);
     expect(readFileSync(settings.file, 'utf8')).not.toContain('should-not-be-stored');
   });
 
   it('saves credentials without ever returning a secret', async () => {
     const res = await call('PUT', '/assistant/credentials', {
-      values: { ANTHROPIC_API_KEY: 'sk-test-abcd9876', GOOGLE_CLOUD_LOCATION: 'global' },
+      values: { ANTHROPIC_API_KEY: 'sk-test-abcd9876', CLOUD_ML_REGION: 'global' },
     });
     const text = await res.text();
     expect(res.status).toBe(200);
@@ -188,7 +188,7 @@ describe('assistant routes', () => {
       400,
     );
     await call('PUT', '/assistant/credentials', {
-      values: { ANTHROPIC_API_KEY: null, GOOGLE_CLOUD_LOCATION: null },
+      values: { ANTHROPIC_API_KEY: null, CLOUD_ML_REGION: null },
     });
   });
 

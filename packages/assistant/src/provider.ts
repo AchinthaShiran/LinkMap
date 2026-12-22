@@ -1,6 +1,6 @@
 import type { EnvVar } from './credentials.js';
 import { ANTHROPIC_DEFAULT_MODEL, AnthropicProvider } from './providers/anthropic.js';
-import { GEMINI_DEFAULT_MODEL, GeminiProvider } from './providers/gemini.js';
+import { GeminiProvider } from './providers/gemini.js';
 import { OllamaProvider } from './providers/ollama.js';
 import { VERTEX_DEFAULT_MODEL, VertexProvider } from './providers/vertex.js';
 import type { Env, ModelProvider, ProviderId } from './types.js';
@@ -43,26 +43,29 @@ registerProvider({
 });
 registerProvider({
   id: 'vertex',
-  label: 'Vertex AI',
+  label: 'Google Vertex AI',
   defaultModel: VERTEX_DEFAULT_MODEL,
   env: [
     { name: 'ANTHROPIC_VERTEX_PROJECT_ID', label: 'Google Cloud project', secret: false },
     { name: 'CLOUD_ML_REGION', label: 'Region', secret: false },
     KEY_FILE,
   ],
-  create: (model, env) => new VertexProvider(model, env),
+  // One Google Cloud setup for both model families: gemini-* models use Google's API,
+  // everything else is Claude on Vertex AI.
+  create: (model, env) =>
+    isGeminiModel(model)
+      ? new GeminiProvider(model, {
+          ...env,
+          GOOGLE_CLOUD_PROJECT: env.ANTHROPIC_VERTEX_PROJECT_ID ?? env.GOOGLE_CLOUD_PROJECT,
+          GOOGLE_CLOUD_LOCATION: env.CLOUD_ML_REGION ?? env.GOOGLE_CLOUD_LOCATION,
+        })
+      : new VertexProvider(model, env),
 });
-registerProvider({
-  id: 'gemini',
-  label: 'Gemini (Vertex AI)',
-  defaultModel: GEMINI_DEFAULT_MODEL,
-  env: [
-    { name: 'GOOGLE_CLOUD_PROJECT', label: 'Google Cloud project', secret: false },
-    { name: 'GOOGLE_CLOUD_LOCATION', label: 'Location', secret: false },
-    KEY_FILE,
-  ],
-  create: (model, env) => new GeminiProvider(model, env),
-});
+
+/** Gemini model names, e.g. gemini-2.5-pro. */
+export function isGeminiModel(model: string): boolean {
+  return /^gemini-/i.test(model.trim());
+}
 registerProvider({
   id: 'ollama',
   label: 'Ollama',

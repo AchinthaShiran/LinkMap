@@ -11,23 +11,23 @@ describe('credential store', () => {
 
   it('saves known values, masks secrets, and lets the environment win', () => {
     const s = store();
-    s.update({ ANTHROPIC_API_KEY: 'sk-ant-secret-1234', GOOGLE_CLOUD_PROJECT: 'proj-a' });
-    const vars = s.describe(knownEnvVars(), { GOOGLE_CLOUD_PROJECT: 'proj-env' });
+    s.update({ ANTHROPIC_API_KEY: 'sk-ant-secret-1234', ANTHROPIC_VERTEX_PROJECT_ID: 'proj-a' });
+    const vars = s.describe(knownEnvVars(), { ANTHROPIC_VERTEX_PROJECT_ID: 'proj-env' });
     expect(vars.find((v) => v.name === 'ANTHROPIC_API_KEY')).toMatchObject({
       source: 'linkmap',
       preview: '…1234',
     });
-    expect(vars.find((v) => v.name === 'GOOGLE_CLOUD_PROJECT')).toMatchObject({
+    expect(vars.find((v) => v.name === 'ANTHROPIC_VERTEX_PROJECT_ID')).toMatchObject({
       source: 'environment',
       preview: 'proj-env',
     });
     expect(vars.find((v) => v.name === 'OLLAMA_HOST')).toEqual(
       expect.objectContaining({ source: 'unset' }),
     );
-    expect(s.env({ GOOGLE_CLOUD_PROJECT: 'proj-env' }).ANTHROPIC_API_KEY).toBe(
+    expect(s.env({ ANTHROPIC_VERTEX_PROJECT_ID: 'proj-env' }).ANTHROPIC_API_KEY).toBe(
       'sk-ant-secret-1234',
     );
-    expect(s.env({ GOOGLE_CLOUD_PROJECT: 'proj-env' }).GOOGLE_CLOUD_PROJECT).toBe('proj-env');
+    expect(s.env({ ANTHROPIC_VERTEX_PROJECT_ID: 'proj-env' }).ANTHROPIC_VERTEX_PROJECT_ID).toBe('proj-env');
   });
 
   it('clears values and refuses unknown names and multi-line values', () => {
@@ -43,10 +43,11 @@ describe('credential store', () => {
   it('feeds saved values to the providers', async () => {
     const s = store();
     expect(
-      (await createProvider({ provider: 'gemini', model: '' }, s.env({})).status()).ready,
+      (await createProvider({ provider: 'vertex', model: 'gemini-2.5-pro' }, s.env({})).status())
+        .ready,
     ).toBe(false);
-    s.update({ GOOGLE_CLOUD_PROJECT: 'p', GOOGLE_CLOUD_LOCATION: 'global' });
-    const gemini = createProvider({ provider: 'gemini', model: '' }, s.env({}));
+    s.update({ ANTHROPIC_VERTEX_PROJECT_ID: 'p', CLOUD_ML_REGION: 'global' });
+    const gemini = createProvider({ provider: 'vertex', model: 'gemini-2.5-pro' }, s.env({}));
     expect(gemini.model).toBe('gemini-2.5-pro');
     expect((await gemini.status()).ready).toBe(true);
   });
