@@ -1,0 +1,35 @@
+name: Release
+
+# Push a tag like v0.1.0 to build the CLI tarball and attach it to a GitHub Release.
+# Publishing to npm is a separate, manual step (see docs/RELEASING.md).
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint && pnpm typecheck && pnpm test
+      - name: Check the tag matches package.json
+        run: |
+          version=$(node -p "require('./package.json').version")
+          [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "Tag $GITHUB_REF_NAME does not match version $version"; exit 1; }
+      - run: pnpm build:cli
+      - run: pnpm smoke:cli
+      - run: npm pack --pack-destination ../..
+        working-directory: dist/linkmap
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: linkmap-*.tgz
+          generate_release_notes: true

@@ -60,6 +60,7 @@ export interface ScanResponse {
   unchanged: number;
   removed: number;
   errors: { projectId: string; path: string; message: string }[];
+  syntaxErrors: { projectId: string; path: string }[];
   durationMs: number;
 }
 

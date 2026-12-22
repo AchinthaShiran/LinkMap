@@ -56,6 +56,18 @@ describe('Indexer', () => {
     expect(repo.findNodes({ name: 'ProductCard' })).toHaveLength(0);
   });
 
+  it('reports files with syntax errors but keeps what it could read', async () => {
+    await indexer.addProject(join(dir, 'web'));
+    await writeFile(
+      join(dir, 'web/src/broken.js'),
+      'export function ok() { return 1; }\nexport function ( {{{ <<<\n',
+    );
+    const summary = await indexer.indexAll();
+    expect(summary.syntaxErrors).toEqual([expect.objectContaining({ path: 'src/broken.js' })]);
+    expect(summary.errors).toEqual([]);
+    expect(repo.findNodes({ name: 'ok' })).toHaveLength(1);
+  });
+
   it('honours .gitignore', async () => {
     await writeFile(join(dir, 'web/.gitignore'), 'src/components/\n');
     await indexer.addProject(join(dir, 'web'));

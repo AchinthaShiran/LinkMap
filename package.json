@@ -1,5 +1,6 @@
 {
   "name": "linkmap",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@12.21.0",
@@ -14,13 +15,17 @@
     "format": "biome format --write .",
     "linkmap": "tsx apps/cli/src/main.ts",
     "build:web": "pnpm --filter @linkmap/web build",
-    "dev:web": "pnpm --filter @linkmap/web dev"
+    "dev:web": "pnpm --filter @linkmap/web dev",
+    "build:cli": "node scripts/build-cli.mjs",
+    "smoke:cli": "node scripts/smoke-cli.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
     "@types/node": "^22.20.8",
+    "esbuild": "0.28.2",
     "tsx": "^4.23.16",
     "typescript": "~5.9.3",
     "vitest": "^3.2.7"
-  }
+  },
+  "license": "Apache-2.0"
 }

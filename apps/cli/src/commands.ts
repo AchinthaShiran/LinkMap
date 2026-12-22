@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { basename, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { styleText } from 'node:util';
 import { startDaemon } from '@linkmap/daemon';
@@ -66,6 +66,10 @@ export async function scan(repo: GraphRepository, print: Print): Promise<void> {
     `Indexed ${summary.indexed} file(s), ${summary.unchanged} unchanged, ${summary.removed} removed in ${Date.now() - started} ms`,
   );
   for (const e of summary.errors) print(styleText('red', `  error ${e.path}: ${e.message}`));
+  for (const e of summary.syntaxErrors)
+    print(
+      styleText('yellow', `  syntax errors in ${e.path}: links from this file may be incomplete`),
+    );
   const http = links.edges.filter((e) => e.kind === 'http_calls');
   const by = (c: Confidence) => http.filter((e) => e.confidence === c).length;
   print(`${stats.nodes} nodes, ${stats.edges} edges across ${stats.projects} project(s)`);
@@ -211,7 +215,10 @@ export function projects(repo: GraphRepository, print: Print): void {
 }
 
 /** Web UI build shipped next to the CLI in the monorepo. */
-const WEB_ROOT = fileURLToPath(new URL('../../web/dist', import.meta.url));
+/** Bundle layout (./web beside linkmap.mjs, ADR-0005) first, then the workspace build. */
+const WEB_ROOT = [new URL('./web', import.meta.url), new URL('../../web/dist', import.meta.url)]
+  .map((u) => fileURLToPath(u))
+  .find((dir) => existsSync(join(dir, 'index.html')));
 
 export async function serve(repo: GraphRepository, port: number, print: Print): Promise<void> {
   if (!Number.isInteger(port) || port < 0 || port > 65535)
@@ -220,11 +227,11 @@ export async function serve(repo: GraphRepository, port: number, print: Print): 
     repository: repo,
     indexer: makeIndexer(repo),
     port,
-    webRoot: WEB_ROOT,
+    ...(WEB_ROOT ? { webRoot: WEB_ROOT } : {}),
   });
   print(`LinkMap is running at ${daemon.url}`);
   print(`Open this link (it contains your session key): ${daemon.openUrl}`);
-  if (!existsSync(WEB_ROOT))
+  if (!WEB_ROOT)
     print(
       styleText(
         'yellow',

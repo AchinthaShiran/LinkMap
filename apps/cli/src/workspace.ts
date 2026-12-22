@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import type { GraphNode, GraphRepository } from '@linkmap/domain';
 import { SqliteGraphRepository } from '@linkmap/graph-store';
@@ -38,6 +38,8 @@ export function openWorkspace(cwd: string, explicit?: string): SqliteGraphReposi
 export function createWorkspace(dir: string, name: string): SqliteGraphRepository {
   const repo = new SqliteGraphRepository(join(resolve(dir), WORKSPACE_DIR, DB_FILE));
   repo.createWorkspace(name);
+  // The workspace holds code excerpts; keep it out of git wherever it lives.
+  writeFileSync(join(resolve(dir), WORKSPACE_DIR, '.gitignore'), '*\n');
   return repo;
 }
 

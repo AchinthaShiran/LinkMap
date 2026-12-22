@@ -1,4 +1,6 @@
+import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 import Parser from 'web-tree-sitter';
 import type { SourceLanguage } from './plugin.js';
 
@@ -11,16 +13,24 @@ const GRAMMAR_FILES: Record<SourceLanguage, string> = {
   javascript: 'tree-sitter-wasms/out/tree-sitter-tsx.wasm',
 };
 
+/** In the distributed bundle the WASM files sit in ./wasm next to it (ADR-0005). */
+const BUNDLED_WASM = fileURLToPath(new URL('./wasm/', import.meta.url));
+const bundled = existsSync(BUNDLED_WASM);
+
+function wasmPath(packagePath: string): string {
+  return bundled ? BUNDLED_WASM + packagePath.split('/').pop() : require.resolve(packagePath);
+}
+
 let initialized: Promise<void> | undefined;
 const grammars = new Map<SourceLanguage, Promise<Parser.Language>>();
 
 export function loadGrammar(language: SourceLanguage): Promise<Parser.Language> {
-  initialized ??= Parser.init();
+  initialized ??= Parser.init(
+    bundled ? { locateFile: (name: string) => BUNDLED_WASM + name } : undefined,
+  );
   let grammar = grammars.get(language);
   if (!grammar) {
-    grammar = initialized.then(() =>
-      Parser.Language.load(require.resolve(GRAMMAR_FILES[language])),
-    );
+    grammar = initialized.then(() => Parser.Language.load(wasmPath(GRAMMAR_FILES[language])));
     grammars.set(language, grammar);
   }
   return grammar;
