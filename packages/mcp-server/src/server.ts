@@ -484,7 +484,7 @@ export function createLinkMapMcpServer(options: ServerOptions): McpServer {
     {
       title: 'Uncertain links',
       description:
-        'HTTP calls LinkMap could not settle: no match but plausible endpoints, or several endpoints scoring alike. Each comes with the code around the call and its candidate endpoints. Record your choice with suggest_link.',
+        'HTTP calls LinkMap could not settle: no match but plausible endpoints, several endpoints scoring alike, or no endpoint that looks like the call at all (find one with search and read_file). Each comes with the code around the call and its candidate endpoints. Record your choice with suggest_link.',
       inputSchema: {
         workspace: workspaceArg,
         include_answered: z
@@ -496,7 +496,10 @@ export function createLinkMapMcpServer(options: ServerOptions): McpServer {
     },
     ({ workspace, include_answered, limit }) => {
       const { info, repo } = pick(workspace);
-      const calls = uncertainCalls(repo, { includeAnswered: include_answered === true });
+      const calls = uncertainCalls(repo, {
+        includeAnswered: include_answered === true,
+        includeUnmatched: true,
+      });
       const rest = reviewBreakdown(repo, new Set(calls.map((c) => c.referenceId)));
       const footer = [rest, openLink(info.id, 'view=review')].filter(Boolean).join('\n');
       if (calls.length === 0) {
@@ -525,7 +528,9 @@ export function createLinkMapMcpServer(options: ServerOptions): McpServer {
           .string()
           .min(1)
           .max(64)
-          .describe('A candidate id from uncertain_links, or "none".'),
+          .describe(
+            'A candidate id from uncertain_links, or "none". For calls with no candidates, any endpoint id from search.',
+          ),
         confidence: z.enum(['high', 'medium', 'low']),
         reason: z.string().min(1).max(400),
       },
@@ -538,7 +543,7 @@ export function createLinkMapMcpServer(options: ServerOptions): McpServer {
           "AI link checks are turned off for this workspace. The user can turn them on in LinkMap's Assistant settings.",
         );
       }
-      const call = uncertainCalls(repo, { includeAnswered: true }).find(
+      const call = uncertainCalls(repo, { includeAnswered: true, includeUnmatched: true }).find(
         (c) => c.referenceId === reference,
       );
       if (!call)
@@ -546,7 +551,14 @@ export function createLinkMapMcpServer(options: ServerOptions): McpServer {
           `No uncertain call ${reference}. List them with uncertain_links.`,
         );
       const target = endpoint === 'none' ? null : endpoint;
-      if (target && !call.candidates.some((c) => c.id === target)) {
+      if (call.kind === 'unmatched') {
+        // Nothing resembled it, so any endpoint the agent found is allowed.
+        if (target && repo.getNode(target)?.kind !== 'endpoint') {
+          throw new FileAccessError(
+            `${endpoint} is not an endpoint. Find one with search (e.g. "POST /api/orders") and pass its id, or "none".`,
+          );
+        }
+      } else if (target && !call.candidates.some((c) => c.id === target)) {
         throw new FileAccessError(
           `${endpoint} is not a candidate for ${reference}. Choose one of: ${call.candidates.map((c) => c.id).join(', ')}, or none.`,
         );
@@ -760,15 +772,25 @@ function findNode(repo: GraphRepository, key: string): GraphNode {
 }
 
 /** The uncertain calls as text for an agent: code around each call and its candidates. */
+const KIND_NOTE: Record<UncertainCall['kind'], string> = {
+  unresolved: 'no exact match',
+  ambiguous: 'several endpoints score alike',
+  unmatched: 'no endpoint looks like it',
+};
+
 function renderCalls(calls: UncertainCall[], limit: number): string {
   const shown = calls.slice(0, limit);
   const body = shown
     .map((c) =>
       [
-        `reference ${c.referenceId} (${c.kind === 'unresolved' ? 'no match' : 'several endpoints score alike'})`,
+        `reference ${c.referenceId} (${KIND_NOTE[c.kind]})`,
         `  ${c.method ?? 'method unknown'} ${c.url} at ${c.where}`,
         ...c.context.split('\n').map((l) => `    ${l}`),
-        '  candidates:',
+        ...(c.kind === 'unmatched'
+          ? [
+              '  candidates: none look like it. Use search (e.g. the last path segment, or "POST /api/…") and read_file to find the endpoint it reaches, then suggest_link with that endpoint id. If the code is a third-party API or dead code, suggest "none".',
+            ]
+          : ['  candidates:']),
         ...c.candidates.map(
           (e) =>
             `  - ${e.id}: ${e.method} ${e.path} at ${e.where}${e.routeLine ? ` | ${e.routeLine}` : ''}`,

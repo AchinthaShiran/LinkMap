@@ -40,6 +40,7 @@ async function workspace() {
       '  const load = () => fetch(`/users/${id}`);',
       "  const report = () => fetch('/reports/today');",
       "  const ping = () => fetch('https://stats.example.com/hit');",
+      "  const odd = () => fetch('/zzz/nothing');",
       '  return <button onClick={load}>Load</button>;',
       '}',
     ].join('\n'),
@@ -113,6 +114,17 @@ describe('link check', () => {
       expect.arrayContaining(['/api/v1/users/:id', '/api/v2/users/:id']),
     );
     expect(users?.candidates[0]?.routeLine).toMatch(/^app\.get\('/);
+  });
+
+  it('offers calls with no candidates only when asked, as unmatched', () => {
+    expect(uncertainCalls(repo).some((c) => c.url === '/zzz/nothing')).toBe(false);
+    const odd = uncertainCalls(repo, { includeUnmatched: true }).find(
+      (c) => c.url === '/zzz/nothing',
+    );
+    expect(odd).toMatchObject({ kind: 'unmatched', candidates: [] });
+    expect(
+      uncertainCalls(repo, { includeUnmatched: true }).some((c) => c.url.includes('stats')),
+    ).toBe(false);
   });
 
   it('stores valid picks as AI links, drops invented ids, and does not ask again', async () => {

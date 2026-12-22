@@ -31,3 +31,4 @@ Graph layout drags through a live d3 simulation (LiveGraph): neighbours follow, 
 
 ## ide-approvals (2026-12-22)
 MCP replies carry text diagrams (trace, get_node, impact, links_between) and open-in-LinkMap links (daemon.json, owner-only). edit_file/create_file/decide_link ask in the client via MCP elicitation; declined stops, unanswered or unsupported waits in the new Approvals view. ADR-0017. 176 tests, typecheck, smoke pass; end-to-end checked with a stdio MCP client against a demo home.
+- pick-unmatched: agents can pick endpoints for calls with no candidates (MCP). Done.
