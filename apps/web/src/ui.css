@@ -3749,3 +3749,18 @@ kbd {
     transition: none;
   }
 }
+
+/* The floating Ask button sits in the bottom-right corner; the map legend ends before it. */
+.legend {
+  right: 8rem;
+}
+
+/* One line of text is exactly as tall as the send button, so the placeholder sits centred. */
+.ask-dock .composer-box {
+  align-items: flex-end;
+}
+
+.ask-dock .composer textarea {
+  min-height: 2rem;
+  padding-block: calc((2rem - 1.5em) / 2);
+}
