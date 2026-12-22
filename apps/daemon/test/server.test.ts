@@ -328,7 +328,12 @@ describe('daemon', () => {
       aiChecks: false,
       agentsMayWrite: true,
       remindAgents: true,
+      docComments: true,
     });
+    expect((await api('PUT', '/permissions', { docComments: false })).json()).toMatchObject({
+      docComments: false,
+    });
+    await api('PUT', '/permissions', { docComments: true });
     const changed = await api('PUT', '/permissions', { changeFiles: true, agentsMayWrite: false });
     expect(changed.json()).toMatchObject({ changeFiles: true, agentsMayWrite: false });
     // The same lists the memory page and the agents read.

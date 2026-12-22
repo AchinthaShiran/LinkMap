@@ -41,6 +41,8 @@ Everything runs on your computer. Your code is not uploaded anywhere unless you 
 
 LinkMap resolves URLs built from constants, template strings, base URLs and helper functions. When the HTTP method is an argument, as in `request('POST', '/api/orders')`, LinkMap reads it at each call site. Calls to absolute URLs on other hosts appear as **outside services**, not as broken links. So do databases and queues named in connection settings (`.env`, `application.properties`, `appsettings.json`, compose files, Django settings, Prisma schemas; passwords are never read into the map), and calls to routes that no repository in the workspace serves.
 
+LinkMap also keeps the docstring or doc comment written above each function, endpoint and component (JSDoc, Python docstrings, KDoc, Javadoc). It shows in the node's details, counts in search, and gives agents more context through `get_node`. Turn it off for a workspace in **Workspace settings**; the change applies from the next scan.
+
 Each link has a confidence level:
 
 - **Confirmed**: the call matches an endpoint exactly, or a person confirmed it.
@@ -102,7 +104,7 @@ linkmap serve                     # open the map in the browser
 | **Trace**              | The route between two pieces of code, stop by stop.                                                                                                                                                                        |
 | **Outside services**   | Databases, queues, external services, and APIs not in the workspace, grouped by kind. For an unknown API, add the suggested folder in one click.                                                                           |
 | **Approvals**          | Changes an agent asked to make when it could not ask you in its own chat.                                                                                                                                                  |
-| **Workspace settings** | What agents and LinkMap's AI may do in this workspace: change files, check uncertain links, save to memory, and the save reminder.                                                                                         |
+| **Workspace settings** | What agents and LinkMap's AI may do in this workspace (change files, check uncertain links, save to memory, the save reminder) and whether scans keep doc comments.                                                        |
 | **Ask**                | The **Ask** button in the corner of every workspace view opens a chat about the workspace, answered from the map and the code with the file behind each answer. Switch between the models you have set up from its header. |
 | **AI and agents**      | Claude Code and other agent connections, the model in LinkMap, and AI link check limits. Each section shows whether it is set up.                                                                                          |
 | **Audit trail**        | Every sign-in, change, agent tool call and AI check, filterable by who and what.                                                                                                                                           |

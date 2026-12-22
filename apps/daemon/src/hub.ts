@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import type { WorkspaceSummary } from '@linkmap/api-contract';
+import { SettingsStore } from '@linkmap/assistant';
 import type { GraphRepository } from '@linkmap/domain';
 import { SqliteGraphRepository } from '@linkmap/graph-store';
 import type { Indexer } from '@linkmap/indexer';
@@ -32,7 +33,14 @@ export class WorkspaceHub {
 
   constructor(
     readonly registry: WorkspaceRegistry = new WorkspaceRegistry(),
-    private readonly indexerFor: (repo: GraphRepository) => Indexer = makeIndexer,
+    private readonly indexerFor: (repo: GraphRepository, workspaceId: string) => Indexer = (
+      repo,
+      workspaceId,
+    ) =>
+      // Read at each scan, so the workspace's "doc comments" switch applies to the next one.
+      makeIndexer(repo, {
+        docComments: () => !new SettingsStore(registry.home).read().docsOff.includes(workspaceId),
+      }),
   ) {}
 
   get(id: string): WorkspaceHandle {
@@ -48,7 +56,7 @@ export class WorkspaceHub {
     const handle: WorkspaceHandle = {
       entry,
       repo,
-      indexer: this.indexerFor(repo),
+      indexer: this.indexerFor(repo, id),
       notes: new SqliteNoteStore(memoryPath(entry.path), { kind: 'workspace', id: entry.id }),
     };
     this.open.set(id, handle);

@@ -63,3 +63,8 @@ AI and agents: section list with live status, client picker for agents, one stic
 Discard and an unsaved-changes warning, duplicate credential forms removed. Per-workspace
 permissions (file changes, AI checks, memory saving, reminder) moved to a Workspace settings view
 backed by GET/PUT /w/:id/permissions. 230 tests.
+
+## docstrings (2026-12-22)
+
+Doc comments and docstrings kept as node metadata (props.doc), searchable, shown in the node
+panel and MCP get_node; per-workspace switch, on by default. ADR-0025. 241 tests.

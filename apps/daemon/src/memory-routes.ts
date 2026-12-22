@@ -118,6 +118,7 @@ export function registerPermissionRoutes(
       aiChecks: s.linkCheck.allow.includes(id),
       agentsMayWrite: !s.memoryReadOnly.includes(id),
       remindAgents: !s.memoryQuiet.includes(id),
+      docComments: !s.docsOff.includes(id),
     };
   };
   app.get('/permissions', async (req) => read(ws(req).entry.id));
@@ -137,6 +138,7 @@ export function registerPermissionRoutes(
       allowEdits: set(s.allowEdits, body.changeFiles),
       memoryReadOnly: set(s.memoryReadOnly, not(body.agentsMayWrite)),
       memoryQuiet: set(s.memoryQuiet, not(body.remindAgents)),
+      docsOff: set(s.docsOff, not(body.docComments)),
       linkCheck: { ...s.linkCheck, allow: set(s.linkCheck.allow, body.aiChecks) },
     });
     return read(id);

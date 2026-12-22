@@ -11,6 +11,7 @@ import {
   stableId,
 } from '@linkmap/domain';
 import type Parser from 'web-tree-sitter';
+import { docComment } from './doc-comment.js';
 import { redactSecrets } from './redact.js';
 
 interface Declared {
@@ -37,6 +38,8 @@ export class FactsBuilder {
     private readonly projectId: string,
     private readonly path: string,
     private readonly contentHash: string,
+    /** Whether to keep each declaration's doc comment in its props, as `doc`. */
+    private readonly docs = true,
   ) {
     this.fileNodeId = stableId(projectId, 'file', path);
     this.nodes.set(this.fileNodeId, {
@@ -79,8 +82,12 @@ export class FactsBuilder {
         name: input.name,
         qualifiedName: `${this.path}#${input.qualifiedName}`,
         location: this.location(input.syntax),
-        props: input.props ?? {},
+        props: { ...input.props },
       });
+      if (this.docs) {
+        const doc = docComment(input.syntax);
+        if (doc) this.setNodeProps(id, { doc });
+      }
       this.edges.push({ src: this.fileNodeId, dst: id, kind: 'contains' });
       this.declared.push({ id, start: input.syntax.startIndex, end: input.syntax.endIndex });
     }

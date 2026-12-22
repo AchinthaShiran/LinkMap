@@ -24,6 +24,9 @@ export const PLUGINS = [
 ];
 export const DETECTORS = [reactDetector, expressDetector, fastapiDetector, androidDetector];
 
-export function makeIndexer(repository: GraphRepository): Indexer {
-  return new Indexer({ repository, plugins: PLUGINS, detectors: DETECTORS });
+export function makeIndexer(
+  repository: GraphRepository,
+  options: { docComments?: () => boolean } = {},
+): Indexer {
+  return new Indexer({ repository, plugins: PLUGINS, detectors: DETECTORS, ...options });
 }

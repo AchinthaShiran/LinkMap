@@ -19,6 +19,11 @@ export interface IndexerOptions {
   plugins: readonly ExtractorPlugin[];
   detectors: readonly ProjectDetector[];
   onProgress?: (event: IndexProgress) => void;
+  /**
+   * Whether to keep doc comments and docstrings as node metadata. Read at each scan, so a
+   * setting change applies to the next one. Default: yes.
+   */
+  docComments?: () => boolean;
 }
 
 export type IndexProgress =
@@ -47,8 +52,9 @@ export class Indexer {
   }
 
   /** Stored per file: content plus the plugin set that produced its facts. */
-  private fileFingerprint(content: string): string {
-    return contentHash(`${this.pluginFingerprint}\u0000${content}`);
+  private fileFingerprint(content: string, docs: boolean): string {
+    // Turning doc comments on or off changes the facts, so it re-extracts every file.
+    return contentHash(`${this.pluginFingerprint}${docs ? '' : ',docs-off'}\u0000${content}`);
   }
 
   /** Registers a folder as a project. Re-adding the same folder updates it. */
@@ -89,6 +95,7 @@ export class Indexer {
     summary: IndexSummary = { indexed: 0, unchanged: 0, removed: 0, errors: [], syntaxErrors: [] },
   ): Promise<IndexSummary> {
     const { repository, plugins, detectors, onProgress } = this.options;
+    const docs = this.options.docComments?.() ?? true;
 
     // Types can change when dependencies change.
     const project = { ...stored, types: await detectProjectTypes(stored.rootPath, detectors) };
@@ -109,13 +116,13 @@ export class Indexer {
           continue;
         }
         const content = await readFile(full, 'utf8');
-        const fingerprint = this.fileFingerprint(content);
+        const fingerprint = this.fileFingerprint(content, docs);
         if (previousHash === fingerprint) {
           summary.unchanged++;
           onProgress?.({ type: 'file', projectId: project.id, path, status: 'unchanged' });
           continue;
         }
-        const facts = await extractFile(info, path, content, plugins);
+        const facts = await extractFile(info, path, content, plugins, { docs });
         if (facts) {
           repository.replaceFileFacts({ ...facts, contentHash: fingerprint });
           summary.indexed++;

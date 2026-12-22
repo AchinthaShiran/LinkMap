@@ -290,6 +290,8 @@ export interface AssistantSettings {
   memoryReadOnly: string[];
   /** Workspace ids where agents are not reminded to save memory. */
   memoryQuiet: string[];
+  /** Workspace ids where scans skip doc comments and docstrings. */
+  docsOff: string[];
   linkCheck: LinkCheckSettings;
 }
 
@@ -374,6 +376,7 @@ export const AssistantSettingsBody = z.object({
   /** Omitted: kept as saved. */
   memoryReadOnly: z.array(z.string().max(64)).max(500).optional(),
   memoryQuiet: z.array(z.string().max(64)).max(500).optional(),
+  docsOff: z.array(z.string().max(64)).max(500).optional(),
   /** Omitted: the saved link-check settings are kept. */
   linkCheck: z
     .object({
@@ -549,6 +552,7 @@ export const WorkspacePermissionsBody = z.object({
   aiChecks: z.boolean().optional(),
   agentsMayWrite: z.boolean().optional(),
   remindAgents: z.boolean().optional(),
+  docComments: z.boolean().optional(),
 });
 export type WorkspacePermissions = Required<z.infer<typeof WorkspacePermissionsBody>>;
 

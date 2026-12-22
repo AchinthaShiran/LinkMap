@@ -13,6 +13,8 @@ export interface AssistantSettings {
   memoryReadOnly: string[];
   /** Workspace ids where agents are not reminded to save memory before a session ends. */
   memoryQuiet: string[];
+  /** Workspace ids where scans skip doc comments and docstrings. */
+  docsOff: string[];
   linkCheck: LinkCheckSettings;
 }
 
@@ -43,6 +45,7 @@ export const DEFAULT_SETTINGS: AssistantSettings = {
   allowEdits: [],
   memoryReadOnly: [],
   memoryQuiet: [],
+  docsOff: [],
   linkCheck: DEFAULT_LINK_CHECK,
 };
 
@@ -97,6 +100,7 @@ export function normalize(raw: unknown): AssistantSettings {
     // `notesReadOnly` is the name before notes became memory.
     memoryReadOnly: ids(input.memoryReadOnly ?? input.notesReadOnly),
     memoryQuiet: ids(input.memoryQuiet),
+    docsOff: ids(input.docsOff),
     linkCheck: {
       provider: isProviderId(lc.provider) ? lc.provider : d.provider,
       model: typeof lc.model === 'string' && lc.model.length <= 200 ? lc.model.trim() : '',
