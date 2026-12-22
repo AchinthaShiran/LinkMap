@@ -1,3 +1,3 @@
-# devops — index
+# DevOps — index
 
-No decisions yet. Phase 5/6 for phase1-explorer pending.
+Features: [phase1-explorer](phase1-explorer.md)
