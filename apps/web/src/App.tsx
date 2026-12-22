@@ -242,7 +242,7 @@ function ProjectPanel(props: {
 
 function Legend() {
   return (
-    <div className="legend" aria-label="Legend">
+    <div className="legend">
       <span>
         <svg width="28" height="6" aria-hidden="true">
           <line x1="0" y1="3" x2="28" y2="3" stroke="#1d2a33" strokeWidth="3" />

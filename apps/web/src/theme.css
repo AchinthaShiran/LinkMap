@@ -72,7 +72,9 @@ input {
   *,
   *::before,
   *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: reduced motion must win */
     animation: none !important;
+    /* biome-ignore lint/complexity/noImportantStyles: reduced motion must win */
     transition: none !important;
   }
 }
@@ -154,10 +156,6 @@ input {
   cursor: pointer;
 }
 
-.link-button:hover .station-name {
-  text-decoration: underline;
-}
-
 /* ---- search ---- */
 
 .search {
@@ -171,10 +169,6 @@ input {
   border: 1px solid var(--rule);
   border-radius: var(--radius-control);
   background: var(--paper);
-}
-
-.search input:focus {
-  background: #fff;
 }
 
 .search-results {
@@ -194,11 +188,11 @@ input {
   overflow: auto;
 }
 
-.search-results li[aria-selected="true"] {
+.search-option[aria-selected="true"] {
   background: var(--paper);
 }
 
-.search-results button {
+.search-option {
   display: flex;
   width: 100%;
   gap: 0.6rem;
@@ -689,4 +683,14 @@ input {
   .topbar {
     flex-wrap: wrap;
   }
+}
+
+/* ---- interaction states (kept last so they override base rules) ---- */
+
+.link-button:hover .station-name {
+  text-decoration: underline;
+}
+
+.search input:focus {
+  background: #fff;
 }

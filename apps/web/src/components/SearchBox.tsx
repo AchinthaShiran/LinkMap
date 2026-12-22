@@ -75,25 +75,29 @@ export function SearchBox(props: { onSelect(node: GraphNode): void }) {
         }}
       />
       {open && deferred.length > 0 && (
-        <ul className="search-results" id={listId} role="listbox">
+        <div className="search-results" id={listId} role="listbox">
           {items.length === 0 && !results.isFetching && (
-            <li className="search-empty">Nothing matches “{deferred}”.</li>
+            <div className="search-empty">Nothing matches “{deferred}”.</div>
           )}
           {items.map((node, i) => (
-            <li key={node.id} id={`${listId}-${i}`} role="option" aria-selected={i === active}>
-              <button
-                type="button"
-                className="link-button"
-                tabIndex={-1}
-                onMouseDown={() => choose(node)}
-              >
-                <span className="station-name">{title(node)}</span>
-                <span className="muted">{KIND_LABEL[node.kind] ?? node.kind}</span>
-                <span className="muted code">{node.location?.path}</span>
-              </button>
-            </li>
+            <div
+              key={node.id}
+              id={`${listId}-${i}`}
+              role="option"
+              tabIndex={-1}
+              aria-selected={i === active}
+              className="link-button search-option"
+              onMouseDown={(e) => {
+                e.preventDefault();
+                choose(node);
+              }}
+            >
+              <span className="station-name">{title(node)}</span>
+              <span className="muted">{KIND_LABEL[node.kind] ?? node.kind}</span>
+              <span className="muted code">{node.location?.path}</span>
+            </div>
           ))}
-        </ul>
+        </div>
       )}
     </div>
   );

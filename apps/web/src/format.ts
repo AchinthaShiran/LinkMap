@@ -5,7 +5,7 @@ export const LINE_COLOURS = ['#0072B2', '#E69F00', '#009E73', '#CC79A7', '#56B4E
 
 export function lineColour(projectId: string, projects: readonly Project[]): string {
   const i = projects.findIndex((p) => p.id === projectId);
-  return LINE_COLOURS[(i < 0 ? 0 : i) % LINE_COLOURS.length] as string;
+  return LINE_COLOURS[Math.max(i, 0) % LINE_COLOURS.length] as string;
 }
 
 /** What a person would call the node: "POST /api/orders" rather than "POST /". */
