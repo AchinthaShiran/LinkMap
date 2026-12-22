@@ -15,7 +15,7 @@ import { createInterface } from 'node:readline';
 const HOME = resolve(process.env.LINKMAP_HOME || join(homedir(), '.linkmap'));
 const MCP_PATH = '/api/v1/mcp';
 const HELP =
-  'LinkMap is not running. Start it with `linkmap serve` (install it from the LinkMap README if the command is missing), then reconnect the linkmap MCP server with /mcp.';
+  'LinkMap is not running. Start it with `linkmap serve` (to install it, see https://github.com/AchinthaShiran/LinkMap), then reconnect the linkmap MCP server with /mcp.';
 
 /** The running server's address and key, or null. Read fresh, so a restart is picked up. */
 function server() {

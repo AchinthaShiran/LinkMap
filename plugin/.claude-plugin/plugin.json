@@ -3,7 +3,11 @@
   "displayName": "LinkMap",
   "version": "0.1.0",
   "description": "See how your repositories connect: search, trace and impact across frontends and backends, and review uncertain links, from the LinkMap running on your machine.",
-  "author": { "name": "Achintha Bandara" },
+  "author": {
+    "name": "Achintha Bandara"
+  },
   "license": "Apache-2.0",
-  "keywords": ["architecture", "dependencies", "api", "code-map", "mcp"]
+  "keywords": ["architecture", "dependencies", "api", "code-map", "mcp"],
+  "homepage": "https://github.com/AchinthaShiran/LinkMap",
+  "repository": "https://github.com/AchinthaShiran/LinkMap"
 }
