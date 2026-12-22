@@ -27,7 +27,7 @@ Everything runs on your computer. Your code is not uploaded anywhere unless you 
 - [Troubleshooting](#troubleshooting)
 - [Development](#development)
 - [Project layout](#project-layout)
-- [Writing a plugin](#writing-a-plugin)
+- [Writing a plugin](#writing-a-plugin) ([full guide](docs/PLUGINS.md))
 - [Contributing](#contributing)
 - [License](#license)
 
@@ -341,34 +341,13 @@ Design decisions are written down as ADRs in `.10x/adrs/`.
 
 ## Writing a plugin
 
-LinkMap's language and framework support lives in plugins built on `@linkmap/plugin-sdk`:
+Each language and framework LinkMap understands is a plugin built on `@linkmap/plugin-sdk`: a detector that recognises the project, and an extractor that declares endpoints or records calls. The linker matches them across repositories. Plugins only read code; they never run it.
 
-- a **`ProjectDetector`** recognises a project type from its files, for example `package.json` with `express`;
-- an **`ExtractorPlugin`** reads parsed files in two phases:
-  - `declare` records what a file defines: endpoints, components, functions;
-  - `reference` records what it calls: HTTP calls, imports.
-
-The linker then matches references to declarations across repositories.
-
-To add a framework:
-
-1. Copy the closest plugin in `packages/plugins/`.
-2. Add a small sample project under `fixtures/`.
-3. Add a golden test for the graph it should produce.
-4. Register the plugin in the CLI.
-
-Plugins only read code. They must never run it.
+The [plugin guide](docs/PLUGINS.md) walks through adding a framework from start to finish, with tests, a fixture and registration.
 
 ## Contributing
 
-Bug reports and pull requests are welcome on [GitHub](https://github.com/AchinthaShiran/LinkMap/issues).
-
-1. Open an issue first for anything larger than a small fix, so we can agree on the approach.
-2. Make your change on a branch, with tests. `pnpm test`, `pnpm typecheck` and `pnpm lint` must pass.
-3. Keep commits focused, with messages that say what changed and why.
-4. For a change to architecture or data flow, add an ADR in `.10x/adrs/`.
-
-When you report a bug, include your OS, your Node.js version, the LinkMap version and the steps to reproduce it. Do not attach the contents of `.linkmap/`, `~/.linkmap/` or your repositories: they can contain your code and keys.
+Contributions are welcome, especially support for more frameworks and languages. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, the checks a pull request must pass, and how to report bugs and security problems.
 
 ## License
 
