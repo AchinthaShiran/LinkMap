@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
-import { api } from '../api';
+import { api, refreshSignIn } from '../api';
 
 /** The owner account: who is signed in, password change and sign-out. */
 export function AccountPage() {
@@ -35,8 +35,7 @@ export function AccountPage() {
 
   const signOut = async () => {
     await api.signOut().catch(() => {});
-    client.clear();
-    void client.invalidateQueries({ queryKey: ['auth'] });
+    await refreshSignIn(client);
   };
 
   return (

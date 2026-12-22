@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
-import { api, whenSignedOut } from '../api';
+import { api, refreshSignIn, whenSignedOut } from '../api';
 import { Loading } from './Loading';
 import { Wordmark } from './Sidebar';
 
@@ -9,7 +9,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const client = useQueryClient();
   const status = useQuery({ queryKey: ['auth'], queryFn: api.authStatus, staleTime: Infinity });
   useEffect(() => {
-    whenSignedOut(() => void client.invalidateQueries({ queryKey: ['auth'] }));
+    whenSignedOut(() => void refreshSignIn(client));
   }, [client]);
 
   if (status.isPending) {
@@ -33,15 +33,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
     <SignIn
       create={!status.data.setUp}
       minPassword={status.data.minPassword}
-      onDone={() => {
-        client.clear();
-        void client.invalidateQueries({ queryKey: ['auth'] });
-      }}
+      onDone={() => refreshSignIn(client)}
     />
   );
 }
 
-function SignIn(props: { create: boolean; minPassword: number; onDone(): void }) {
+function SignIn(props: { create: boolean; minPassword: number; onDone(): Promise<unknown> }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -58,7 +55,7 @@ function SignIn(props: { create: boolean; minPassword: number; onDone(): void })
     setBusy(true);
     try {
       await (props.create ? api.setUp(username, password) : api.signIn(username, password));
-      props.onDone();
+      await props.onDone();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Sign-in failed.');
       setPassword('');

@@ -34,6 +34,18 @@ const PREFIX = '/api/v1';
 /** Sign-in lives in an HttpOnly cookie; this header marks requests as coming from the page. */
 const HEADERS = { 'x-linkmap': '1' };
 
+/**
+ * After signing in or out: drops everything loaded for the previous user and asks the server
+ * again who is signed in, which moves the app between the sign-in page and the app.
+ */
+export function refreshSignIn(client: {
+  removeQueries(filter: { predicate: (q: { queryKey: readonly unknown[] }) => boolean }): void;
+  refetchQueries(filter: { queryKey: unknown[] }): Promise<unknown>;
+}): Promise<unknown> {
+  client.removeQueries({ predicate: (q) => q.queryKey[0] !== 'auth' });
+  return client.refetchQueries({ queryKey: ['auth'] });
+}
+
 /** Called when the server says the sign-in ended, so the app can show the sign-in page. */
 let onSignedOut: () => void = () => {};
 export function whenSignedOut(handler: () => void): void {
