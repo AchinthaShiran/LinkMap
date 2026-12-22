@@ -1,0 +1,24 @@
+{
+  "http": [
+    "app:ShopApi.cancelOrder -> api:DELETE /api/orders/:orderId",
+    "app:ShopApi.createOrder -> api:POST /api/orders",
+    "app:ShopApi.createPaymentIntent -> api:POST /api/payments/intent",
+    "app:ShopApi.getOrder -> api:GET /api/orders/:id",
+    "app:ShopApi.getProduct -> api:GET /api/products/:id",
+    "app:ShopApi.listOrders -> api:GET /api/orders"
+  ],
+  "calls": [
+    "app:OrderRepository.cancel -> app:ShopApi.cancelOrder",
+    "app:OrderRepository.loadOrder -> app:ShopApi.getOrder",
+    "app:OrderRepository.loadOrders -> app:ShopApi.listOrders",
+    "app:OrderRepository.placeOrder -> app:ShopApi.createOrder",
+    "app:OrderRepository.placeOrder -> app:ShopApi.createPaymentIntent",
+    "app:OrderRepository.placeOrder -> app:ShopApi.track",
+    "app:OrdersScreen -> app:OrderRow",
+    "app:OrdersScreen -> app:OrdersViewModel.cancelOrder",
+    "app:OrdersScreen -> app:OrdersViewModel.refresh",
+    "app:OrdersViewModel.cancelOrder -> app:OrderRepository.cancel",
+    "app:OrdersViewModel.refresh -> app:OrderRepository.loadOrders"
+  ],
+  "unresolved": ["https://analytics.example.com/v1/events"]
+}

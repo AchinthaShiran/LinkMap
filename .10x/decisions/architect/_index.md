@@ -4,4 +4,5 @@
 - ADRs: 0002 storage/parser, 0003 per-file facts, 0004 HTTP matching.
 
 Features: [phase1-explorer](phase1-explorer.md)
+
 - [android-retrofit](android-retrofit.md) — Kotlin + Retrofit, ADR-0007

@@ -92,6 +92,7 @@ export const SUPPORTED_FRAMEWORKS = [
   { type: 'react-app', label: 'React (fetch, axios)', role: 'frontend' },
   { type: 'express-service', label: 'Express', role: 'backend' },
   { type: 'fastapi-service', label: 'FastAPI', role: 'backend' },
+  { type: 'retrofit-client', label: 'Android (Kotlin, Retrofit)', role: 'app' },
 ] as const;
 
 export interface WorkspaceResponse {

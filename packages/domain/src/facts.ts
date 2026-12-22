@@ -54,4 +54,11 @@ export interface SymbolReference extends ReferenceBase {
   name: string;
   /** Module specifier when the name was imported, e.g. "./OrderList". */
   importedFrom?: string;
+  /**
+   * 'project': when the name is not declared in the same file, link to the only callable with
+   * this name in the project. Used for languages without per-file imports, such as Kotlin.
+   */
+  scope?: 'project';
+  /** Declared type of the receiver in `x.f()`, used to choose between same-named methods. */
+  receiverType?: string;
 }

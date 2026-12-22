@@ -383,6 +383,12 @@ importers:
       '@linkmap/plugin-fw-react':
         specifier: workspace:*
         version: link:../plugins/fw-react
+      '@linkmap/plugin-fw-retrofit':
+        specifier: workspace:*
+        version: link:../plugins/fw-retrofit
+      '@linkmap/plugin-lang-kotlin':
+        specifier: workspace:*
+        version: link:../plugins/lang-kotlin
       '@linkmap/plugin-lang-python':
         specifier: workspace:*
         version: link:../plugins/lang-python
@@ -450,6 +456,35 @@ importers:
         specifier: workspace:*
         version: link:../lang-typescript
 
+  packages/plugins/fw-retrofit:
+    dependencies:
+      '@linkmap/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../plugin-sdk
+      web-tree-sitter:
+        specifier: 0.22.6
+        version: 0.22.6
+    devDependencies:
+      '@linkmap/domain':
+        specifier: workspace:*
+        version: link:../../domain
+      '@linkmap/plugin-lang-kotlin':
+        specifier: workspace:*
+        version: link:../lang-kotlin
+
+  packages/plugins/lang-kotlin:
+    dependencies:
+      '@linkmap/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../plugin-sdk
+      web-tree-sitter:
+        specifier: 0.22.6
+        version: 0.22.6
+    devDependencies:
+      '@linkmap/domain':
+        specifier: workspace:*
+        version: link:../../domain
+
   packages/plugins/lang-python:
     dependencies:
       '@linkmap/plugin-sdk':
@@ -496,6 +531,12 @@ importers:
       '@linkmap/plugin-fw-react':
         specifier: workspace:*
         version: link:../plugins/fw-react
+      '@linkmap/plugin-fw-retrofit':
+        specifier: workspace:*
+        version: link:../plugins/fw-retrofit
+      '@linkmap/plugin-lang-kotlin':
+        specifier: workspace:*
+        version: link:../plugins/lang-kotlin
       '@linkmap/plugin-lang-python':
         specifier: workspace:*
         version: link:../plugins/lang-python
