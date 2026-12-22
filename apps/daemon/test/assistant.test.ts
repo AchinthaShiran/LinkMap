@@ -24,6 +24,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { allowHostsFor, createServer, WorkspaceHub } from '../src/index.js';
 
 const TOKEN = 'test-token-0123456789';
+const MCP_KEY = 'k'.repeat(43);
 
 /** Plays back one scripted reply per model call. */
 let script: ((turn: ModelTurn) => ModelEvent[])[] = [];
@@ -98,6 +99,7 @@ describe('assistant routes', () => {
     app = await createServer({
       hub,
       token: TOKEN,
+      mcpKey: MCP_KEY,
       allowedHosts,
       assistant: {
         settings,
@@ -131,6 +133,12 @@ describe('assistant routes', () => {
       return client;
     };
     await expect(connect('wrong')).rejects.toThrow();
+    // The lasting MCP key opens the MCP endpoint and nothing else.
+    await (await connect(MCP_KEY)).close();
+    const other = await fetch(`${url}/api/v1/workspaces`, {
+      headers: { authorization: `Bearer ${MCP_KEY}` },
+    });
+    expect(other.status).toBe(401);
     const client = await connect(TOKEN);
     const result = await client.callTool({ name: 'list_workspaces', arguments: {} });
     expect(JSON.stringify(result.content)).toContain('shop');
@@ -352,11 +360,12 @@ describe('assistant routes', () => {
       'add',
       '--scope',
       'user',
+      '--transport',
+      'http',
       'linkmap',
-      '--',
-      'node',
-      'D:/linkmap/linkmap.mjs',
-      'mcp',
+      `${url}/api/v1/mcp`,
+      '--header',
+      `Authorization: Bearer ${MCP_KEY}`,
     ]);
   });
 

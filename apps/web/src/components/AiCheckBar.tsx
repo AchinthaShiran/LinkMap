@@ -67,7 +67,7 @@ export function AiCheckBar() {
           >
             Turn on AI checks
           </button>{' '}
-          for this workspace, or let Claude Code do it over MCP.
+          for this workspace, or let a coding agent do it over MCP.
         </p>
       </div>
     );

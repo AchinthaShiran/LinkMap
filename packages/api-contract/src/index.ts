@@ -313,6 +313,8 @@ export interface AssistantInfo {
   providers: AssistantProviderInfo[];
   /** URL of the MCP endpoint on this daemon (needs the session token). */
   mcpUrl: string;
+  /** Lasting key that opens only the MCP endpoint; null when the server runs without one. */
+  mcpKey: string | null;
   /** The running linkmap script, for an exact `linkmap mcp` command; null in development. */
   cliPath: string | null;
 }

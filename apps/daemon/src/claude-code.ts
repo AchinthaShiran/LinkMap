@@ -38,23 +38,30 @@ export function registerClaudeCode(
   app: FastifyInstance,
   cliPath: () => string | null,
   run: ClaudeRunner = runClaude,
+  /** The running server's MCP address and lasting key; when set, Claude Code connects over HTTP. */
+  http?: (host: string | undefined) => { url: string; key: string } | null,
 ): void {
   const route = `${API_PREFIX}/assistant/claude-code`;
 
   const status = async (): Promise<ClaudeCodeStatus> => {
     try {
       const result = await run(['mcp', 'get', 'linkmap']);
-      return { installed: true, connected: result.code === 0, canConnect: cliPath() !== null };
+      return {
+        installed: true,
+        connected: result.code === 0,
+        canConnect: cliPath() !== null || http !== undefined,
+      };
     } catch {
-      return { installed: false, connected: false, canConnect: cliPath() !== null };
+      return { installed: false, connected: false, canConnect: false };
     }
   };
 
   app.get(route, status);
 
-  app.post(route, async (_req, reply) => {
+  app.post(route, async (req, reply) => {
     const cli = cliPath();
-    if (!cli) {
+    const remote = http?.(req.headers.host) ?? null;
+    if (!cli && !remote) {
       return reply.code(409).send({
         error: 'not_packaged',
         message: 'Start LinkMap with the linkmap command to connect Claude Code from here.',
@@ -63,17 +70,22 @@ export function registerClaudeCode(
     try {
       // Replace an older entry, for example one pointing at a previous build.
       await run(['mcp', 'remove', '--scope', 'user', 'linkmap']);
-      const added = await run([
-        'mcp',
-        'add',
-        '--scope',
-        'user',
-        'linkmap',
-        '--',
-        'node',
-        cli,
-        'mcp',
-      ]);
+      const added = await run(
+        remote
+          ? [
+              'mcp',
+              'add',
+              '--scope',
+              'user',
+              '--transport',
+              'http',
+              'linkmap',
+              remote.url,
+              '--header',
+              `Authorization: Bearer ${remote.key}`,
+            ]
+          : ['mcp', 'add', '--scope', 'user', 'linkmap', '--', 'node', cli ?? '', 'mcp'],
+      );
       if (added.code !== 0) {
         return reply.code(500).send({
           error: 'claude_failed',

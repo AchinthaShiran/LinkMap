@@ -48,7 +48,7 @@ export function ApprovalsView() {
           <div className="empty-note">
             <h2>Nothing waiting</h2>
             <p className="muted">
-              When Claude Code wants to edit a file or settle a link, it asks you in the chat first.
+              When an agent wants to edit a file or settle a link, it asks you in the chat first.
               Anything left unanswered shows up here.
             </p>
           </div>

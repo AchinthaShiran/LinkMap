@@ -53,7 +53,7 @@ export function AssistantSettings() {
         </div>
       </div>
     );
-  const { providers, mcpUrl, cliPath } = info.data;
+  const { providers, mcpUrl, mcpKey, cliPath } = info.data;
   const chosen = providers.find((p) => p.id === draft.provider);
   const dirty = JSON.stringify(draft) !== JSON.stringify(info.data.settings);
 
@@ -81,6 +81,14 @@ export function AssistantSettings() {
     null,
     2,
   );
+
+  const auth = `Bearer ${mcpKey ?? sessionStorage.getItem('linkmap.token') ?? ''}`;
+  const httpConfig = JSON.stringify(
+    { mcpServers: { linkmap: { type: 'http', url: mcpUrl, headers: { Authorization: auth } } } },
+    null,
+    2,
+  );
+  const claudeHttp = `claude mcp add --scope user --transport http linkmap ${mcpUrl} --header "Authorization: ${auth}"`;
 
   const ready = chosen?.ready ?? false;
   const saveBar = (
@@ -141,15 +149,24 @@ export function AssistantSettings() {
           </section>
         ) : track === 'mcp' ? (
           <section aria-labelledby="tab-mcp">
+            <Snippet
+              label="Any agent: add this to its MCP config (.mcp.json, Cursor, VS Code, Windsurf)"
+              text={httpConfig}
+              note={
+                mcpKey
+                  ? 'Start LinkMap first (linkmap serve). Agents then talk to this running server, so updates and settings apply without restarting the agent. The key only opens the MCP endpoint and stays the same across restarts; keep it private.'
+                  : 'This key changes each time LinkMap starts. Start LinkMap with linkmap serve for a lasting one.'
+              }
+            />
+            <Snippet label="Claude Code, from a terminal" text={claudeHttp} />
             <McpGuide />
             <details className="more-clients">
-              <summary>Set up another app, or set it up by hand</summary>
-              <Snippet label="Claude Code, by hand" text={`claude mcp add linkmap -- ${command}`} />
-              <Snippet label="Claude Desktop and other clients (stdio)" text={desktop} />
+              <summary>Run LinkMap inside the agent instead (stdio)</summary>
+              <Snippet label="Claude Code" text={`claude mcp add linkmap -- ${command}`} />
               <Snippet
-                label="Over HTTP, while this LinkMap runs"
-                text={`${mcpUrl}\nAuthorization: Bearer ${sessionStorage.getItem('linkmap.token') ?? ''}`}
-                note="The key changes each time LinkMap starts, so prefer a command for agents you keep."
+                label="Other clients"
+                text={desktop}
+                note="The agent starts its own copy of LinkMap, which keeps the code it started with until the agent restarts."
               />
             </details>
           </section>
@@ -432,11 +449,12 @@ function ClaudeCodeSetup(props: { allowed: boolean; onAllow(): void }) {
       </li>
       <li className="guide-step" data-state={connected && props.allowed ? 'current' : 'todo'}>
         <span className="n">3</span>
-        <h2>Ask Claude Code to review</h2>
+        <h2>Ask your agent to review</h2>
         <div className="body">
           <span>
-            Paste this request into any Claude Code chat. Claude fetches the links waiting for a
-            check and records a pick for each; the picks show up in the review queue as it works.
+            Paste this request into the chat of any agent connected to LinkMap. It fetches the links
+            waiting for a check and records a pick for each; the picks show up in the review queue
+            as it works.
           </span>
           <blockquote className="request">{reviewRequest()}</blockquote>
           <div className="status-line">

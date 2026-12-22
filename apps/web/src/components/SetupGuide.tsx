@@ -167,7 +167,7 @@ export function SetupGuide(props: {
                       className="button quiet"
                       onClick={() => navigate({ page: 'settings' })}
                     >
-                      Connect AI or Claude Code
+                      Connect AI or an agent
                     </button>
                   </div>
                 </>

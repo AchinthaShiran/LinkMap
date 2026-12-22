@@ -1,4 +1,5 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { API_PREFIX } from '@linkmap/api-contract';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 export function generateToken(): string {
@@ -11,8 +12,15 @@ export function generateToken(): string {
  * - Origin, when sent, must be that same address (blocks other websites).
  * - API calls must carry the per-session bearer token.
  */
-export function createGuard(options: { token: string; allowedHosts: () => string[] }) {
+export function createGuard(options: {
+  token: string;
+  allowedHosts: () => string[];
+  /** A lasting key that opens /api/mcp only, for MCP client configs. */
+  mcpKey?: string;
+}) {
   const expected = Buffer.from(options.token);
+  const mcpKey = options.mcpKey ? Buffer.from(options.mcpKey) : null;
+  const same = (a: Buffer, b: Buffer) => a.length === b.length && timingSafeEqual(a, b);
 
   return async function guard(request: FastifyRequest, reply: FastifyReply): Promise<void> {
     const allowed = options.allowedHosts();
@@ -28,7 +36,12 @@ export function createGuard(options: { token: string; allowedHosts: () => string
 
     const header = request.headers.authorization ?? '';
     const given = Buffer.from(header.startsWith('Bearer ') ? header.slice(7) : '');
-    if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
+    const path = request.url.split('?')[0];
+    const mcpOnly =
+      mcpKey &&
+      (path === `${API_PREFIX}/mcp` || path === `${API_PREFIX}/mcp/`) &&
+      same(given, mcpKey);
+    if (!same(given, expected) && !mcpOnly) {
       return deny(reply, 401, 'unauthorized', 'Missing or invalid session token.');
     }
   };

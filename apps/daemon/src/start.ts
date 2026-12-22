@@ -1,6 +1,7 @@
 import type { AddressInfo } from 'node:net';
 import { removeDaemonFile, writeDaemonFile } from './daemon-file.js';
 import type { WorkspaceHub } from './hub.js';
+import { readOrCreateMcpKey } from './mcp-key.js';
 import { generateToken } from './security.js';
 import { allowHostsFor, createServer } from './server.js';
 
@@ -21,7 +22,8 @@ export async function startDaemon(options: {
 }): Promise<RunningDaemon> {
   const token = generateToken();
   const allowedHosts: string[] = [];
-  const app = await createServer({ ...options, token, allowedHosts });
+  const mcpKey = readOrCreateMcpKey(options.hub.registry.home);
+  const app = await createServer({ ...options, token, mcpKey, allowedHosts });
   await app.listen({ host: '127.0.0.1', port: options.port ?? 0 });
   const { port } = app.server.address() as AddressInfo;
   allowedHosts.push(...allowHostsFor(port));
