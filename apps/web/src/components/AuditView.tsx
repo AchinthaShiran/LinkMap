@@ -1,5 +1,5 @@
 import type { AuditEntry } from '@linkmap/api-contract';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../api';
 import { timeAgo } from '../format';
@@ -91,6 +91,7 @@ export function AuditView() {
           Every sign-in, every change you or an agent made, every file an agent read and every AI
           check with its token count. Passwords and keys are never recorded.
         </p>
+        <AuditKeeping actor={actor} action={action} />
         <div className="audit-filters">
           <label>
             Who
@@ -200,5 +201,63 @@ function AuditRow(props: { entry: AuditEntry; open: boolean; onToggle(): void })
         </tr>
       )}
     </>
+  );
+}
+
+const KEEP_LABEL: Record<number, string> = {
+  30: '30 days',
+  90: '90 days',
+  365: '1 year',
+  0: 'Forever',
+};
+
+/** How long entries are kept, and downloads of what the filters show. */
+function AuditKeeping(props: { actor: string; action: string }) {
+  const client = useQueryClient();
+  const settings = useQuery({ queryKey: ['audit-settings'], queryFn: api.auditSettings });
+  const save = useMutation({
+    mutationFn: api.setAuditRetention,
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ['audit-settings'] });
+      void client.invalidateQueries({ queryKey: ['audit'] });
+    },
+  });
+  const query = { actor: props.actor, action: props.action };
+  return (
+    <div className="audit-keeping">
+      <label>
+        Keep entries for
+        <select
+          value={settings.data?.retentionDays ?? 90}
+          disabled={!settings.data || save.isPending}
+          onChange={(e) => {
+            const days = Number(e.target.value);
+            const shorter =
+              days !== 0 &&
+              (settings.data?.retentionDays === 0 || days < (settings.data?.retentionDays ?? 90));
+            if (shorter && !window.confirm(`Delete entries older than ${KEEP_LABEL[days]} now?`))
+              return;
+            save.mutate(days);
+          }}
+        >
+          {(settings.data?.choices ?? [30, 90, 365, 0]).map((d) => (
+            <option key={d} value={d}>
+              {KEEP_LABEL[d] ?? `${d} days`}
+            </option>
+          ))}
+        </select>
+      </label>
+      {settings.data && (
+        <span className="muted">{settings.data.entries.toLocaleString()} entries stored</span>
+      )}
+      <span className="spacer" />
+      <a className="button quiet small" href={api.auditExportUrl('csv', query)} download>
+        Download CSV
+      </a>
+      <a className="button quiet small" href={api.auditExportUrl('json', query)} download>
+        Download JSON
+      </a>
+      {save.error && <p className="form-error">{save.error.message}</p>}
+    </div>
   );
 }

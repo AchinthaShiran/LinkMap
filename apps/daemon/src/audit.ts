@@ -27,8 +27,12 @@ export interface AuditQuery {
   /** Matches the action's start, e.g. "auth." or "mcp.read". */
   action?: string;
   workspace?: string;
+  /** Highest limit allowed; exports raise it. */
+  max?: number;
 }
 
+export const DEFAULT_RETENTION_DAYS = 90;
+export const RETENTION_CHOICES = [30, 90, 365, 0] as const;
 const SECRET_KEYS = /pass(word)?|secret|token|key|authorization|cookie|credential/i;
 const MAX_TEXT = 500;
 
@@ -50,7 +54,8 @@ export function redact(value: unknown, depth = 0): unknown {
 
 /**
  * The audit trail: one SQLite file in the LinkMap home, shared by `linkmap serve` and
- * `linkmap mcp`. Entries are only ever added; nothing in LinkMap updates or deletes them.
+ * `linkmap mcp`. Entries are never edited. They are deleted only when older than the
+ * retention period the owner chose (default 90 days; "forever" keeps everything).
  */
 export class AuditLog {
   private readonly db: DatabaseSync;
@@ -74,7 +79,38 @@ export class AuditLog {
       );
       CREATE INDEX IF NOT EXISTS audit_action ON audit(action);
       CREATE INDEX IF NOT EXISTS audit_workspace ON audit(workspace, id);
+      CREATE INDEX IF NOT EXISTS audit_at ON audit(at);
+      CREATE TABLE IF NOT EXISTS audit_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     `);
+  }
+
+  /** Days entries are kept; 0 keeps them forever. Default 90. */
+  retentionDays(): number {
+    const row = this.db
+      .prepare("SELECT value FROM audit_meta WHERE key = 'retention_days'")
+      .get() as { value: string } | undefined;
+    return row ? Number(row.value) : DEFAULT_RETENTION_DAYS;
+  }
+
+  setRetentionDays(days: number): void {
+    this.db
+      .prepare(
+        "INSERT INTO audit_meta (key, value) VALUES ('retention_days', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+      )
+      .run(String(days));
+  }
+
+  /** Deletes entries older than the retention period; returns how many went. */
+  prune(now = new Date()): number {
+    const days = this.retentionDays();
+    if (days <= 0) return 0;
+    const cutoff = new Date(now.getTime() - days * 86_400_000).toISOString();
+    const result = this.db.prepare('DELETE FROM audit WHERE at < ?').run(cutoff);
+    return Number(result.changes);
+  }
+
+  count(): number {
+    return Number((this.db.prepare('SELECT COUNT(*) AS n FROM audit').get() as { n: number }).n);
   }
 
   record(entry: AuditInput): void {
@@ -117,7 +153,7 @@ export class AuditLog {
       where.push('workspace = ?');
       args.push(query.workspace);
     }
-    const limit = Math.min(Math.max(query.limit ?? 100, 1), 500);
+    const limit = Math.min(Math.max(query.limit ?? 100, 1), query.max ?? 500);
     const rows = this.db
       .prepare(
         `SELECT * FROM audit ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY id DESC LIMIT ${limit}`,
@@ -169,4 +205,21 @@ export function auditToolCall(
     ok: call.ok,
     detail: { args: call.args, ...(call.error ? { error: call.error } : {}) },
   });
+}
+
+/** CSV for spreadsheets: one row per entry, details as JSON in the last column. */
+export function toCsv(entries: AuditEntry[]): string {
+  const cell = (v: unknown) => {
+    const text = v === null || v === undefined ? '' : typeof v === 'string' ? v : JSON.stringify(v);
+    // Leading =, +, - or @ would run as a formula in a spreadsheet.
+    const safe = /^[=+\-@]/.test(text) ? `'${text}` : text;
+    return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+  };
+  const head = 'id,time,actor_kind,actor,action,workspace,target,ok,detail';
+  const rows = entries.map((e) =>
+    [e.id, e.at, e.actorKind, e.actor, e.action, e.workspace, e.target, e.ok, e.detail]
+      .map(cell)
+      .join(','),
+  );
+  return `${[head, ...rows].join('\r\n')}\r\n`;
 }

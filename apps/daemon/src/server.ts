@@ -49,7 +49,7 @@ import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import { ZodError, type z } from 'zod';
 import { AccountStore } from './account.js';
 import { type AssistantOptions, registerAssistant } from './assistant.js';
-import { type AuditActorKind, AuditLog } from './audit.js';
+import { type AuditActorKind, AuditLog, RETENTION_CHOICES, toCsv } from './audit.js';
 import { registerAuth } from './auth.js';
 import { registerChanges } from './changes.js';
 import { externalServices, withServices } from './external.js';
@@ -352,17 +352,59 @@ export async function createServer(options: DaemonOptions): Promise<FastifyInsta
     });
   });
 
-  app.get(`${API_PREFIX}/audit`, async (req) => {
-    const q = req.query as Record<string, string | undefined>;
+  const auditQuery = (q: Record<string, string | undefined>) => {
     const kinds: AuditActorKind[] = ['owner', 'agent', 'ai', 'system'];
-    return audit.list({
-      limit: q.limit ? Number(q.limit) : 100,
+    return {
       before: q.before ? Number(q.before) : undefined,
       actorKind: kinds.find((k) => k === q.actor),
       action: q.action || undefined,
       workspace: q.workspace || undefined,
-    });
+    };
+  };
+
+  app.get(`${API_PREFIX}/audit`, async (req) => {
+    const q = req.query as Record<string, string | undefined>;
+    return audit.list({ ...auditQuery(q), limit: q.limit ? Number(q.limit) : 100 });
   });
+
+  // Up to 50,000 entries matching the same filters, as CSV or JSON, newest first.
+  app.get(`${API_PREFIX}/audit/export`, async (req, reply) => {
+    const q = req.query as Record<string, string | undefined>;
+    const entries = audit.list({ ...auditQuery(q), limit: 50_000, max: 50_000 });
+    const csv = q.format !== 'json';
+    const day = new Date().toISOString().slice(0, 10);
+    return reply
+      .header('content-type', csv ? 'text/csv; charset=utf-8' : 'application/json; charset=utf-8')
+      .header(
+        'content-disposition',
+        `attachment; filename="linkmap-audit-${day}.${csv ? 'csv' : 'json'}"`,
+      )
+      .send(csv ? toCsv(entries) : JSON.stringify(entries, null, 2));
+  });
+
+  app.get(`${API_PREFIX}/audit/settings`, async () => ({
+    retentionDays: audit.retentionDays(),
+    choices: RETENTION_CHOICES,
+    entries: audit.count(),
+  }));
+
+  app.put(`${API_PREFIX}/audit/settings`, async (req, reply) => {
+    const days = Number((req.body as { retentionDays?: unknown })?.retentionDays);
+    if (!(RETENTION_CHOICES as readonly number[]).includes(days)) {
+      return reply
+        .code(400)
+        .send({ error: 'invalid', message: 'Choose 30, 90 or 365 days, or 0 to keep everything.' });
+    }
+    audit.setRetentionDays(days);
+    const removed = audit.prune();
+    return { retentionDays: days, removed, entries: audit.count() };
+  });
+
+  // Old entries go on start and once a day after.
+  audit.prune();
+  const pruning = setInterval(() => audit.prune(), 86_400_000);
+  pruning.unref();
+  app.addHook('onClose', async () => clearInterval(pruning));
 
   await registerAssistant(app, hub, { ...options.assistant, mcpKey: options.mcpKey, audit });
   registerChanges(app, hub);
