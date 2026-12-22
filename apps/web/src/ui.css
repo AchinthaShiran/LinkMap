@@ -3239,6 +3239,8 @@ kbd {
 
 .sidebar .sidebar-section .lines {
   flex: 1 1 auto;
+  /* Rows stay together at the top; the leftover height stays empty below them. */
+  align-content: start;
   min-height: 0;
   margin-top: 0.3rem;
   overflow-y: auto;
