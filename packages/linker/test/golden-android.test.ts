@@ -4,7 +4,9 @@ import type { GraphNode } from '@linkmap/domain';
 import { SqliteGraphRepository } from '@linkmap/graph-store';
 import { Indexer } from '@linkmap/indexer';
 import { expressDetector, expressPlugin } from '@linkmap/plugin-fw-express';
+import { jvmHttpPlugin } from '@linkmap/plugin-fw-jvm-http';
 import { androidDetector, retrofitPlugin } from '@linkmap/plugin-fw-retrofit';
+import { javaPlugin } from '@linkmap/plugin-lang-java';
 import { kotlinPlugin } from '@linkmap/plugin-lang-kotlin';
 import { typescriptPlugin } from '@linkmap/plugin-lang-typescript';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -16,7 +18,7 @@ const expected = JSON.parse(
   readFileSync(join(FIXTURES, 'android/expected-links.json'), 'utf8'),
 ) as { http: string[]; calls: string[]; unresolved: string[] };
 
-describe('golden graph: android (Kotlin + Retrofit -> Express)', () => {
+describe('golden graph: android (Kotlin, Java -> Express)', () => {
   const repo = new SqliteGraphRepository(':memory:');
   const names = new Map<string, string>();
 
@@ -24,7 +26,14 @@ describe('golden graph: android (Kotlin + Retrofit -> Express)', () => {
     repo.createWorkspace('android');
     const indexer = new Indexer({
       repository: repo,
-      plugins: [typescriptPlugin, expressPlugin, kotlinPlugin, retrofitPlugin],
+      plugins: [
+        typescriptPlugin,
+        expressPlugin,
+        kotlinPlugin,
+        javaPlugin,
+        retrofitPlugin,
+        jvmHttpPlugin,
+      ],
       detectors: [expressDetector, androidDetector],
     });
     for (const [name, path] of [
@@ -57,10 +66,10 @@ describe('golden graph: android (Kotlin + Retrofit -> Express)', () => {
 
   it('detects the Android app', () => {
     const app = repo.listProjects().find((p) => p.name === 'app');
-    expect(app?.types).toEqual(['android-app', 'kotlin', 'retrofit-client']);
+    expect(app?.types).toEqual(['android-app', 'jvm', 'retrofit-client']);
   });
 
-  it('matches every Retrofit method to its endpoint and nothing else', () => {
+  it('matches every HTTP call to its endpoint and nothing else', () => {
     expect(edges('http_calls', 'app')).toEqual([...expected.http].sort());
   });
 

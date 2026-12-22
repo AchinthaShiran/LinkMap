@@ -10,6 +10,7 @@ export function languageFor(path: string): SourceLanguage | undefined {
   if (/\.(js|jsx|mjs|cjs)$/.test(path)) return 'javascript';
   if (/\.py$/.test(path)) return 'python';
   if (/\.kt$/.test(path)) return 'kotlin';
+  if (/\.java$/.test(path)) return 'java';
   return undefined;
 }
 
