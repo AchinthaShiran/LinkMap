@@ -1,6 +1,6 @@
 /** Neutral types shared by every provider and the agent loop. No provider SDK types here. */
 
-export type ProviderId = 'anthropic' | 'vertex' | 'ollama';
+export type ProviderId = 'anthropic' | 'vertex' | 'gemini' | 'ollama';
 
 export interface ToolSpec {
   name: string;

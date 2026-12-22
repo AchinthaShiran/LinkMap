@@ -5,10 +5,13 @@ import {
   AssistantSettingsBody,
   ChatBody,
   type ChatEvent,
+  CredentialsBody,
 } from '@linkmap/api-contract';
 import {
   type ChatMessage,
+  CredentialStore,
   createProvider as defaultCreateProvider,
+  knownEnvVars,
   type ModelProvider,
   mcpToolHost,
   type ProviderChoice,
@@ -26,6 +29,7 @@ import { type WorkspaceHub, WorkspaceMissing } from './hub.js';
 
 export interface AssistantOptions {
   settings?: SettingsStore;
+  credentials?: CredentialStore;
   /** Swappable for tests. */
   createProvider?: (choice: ProviderChoice) => ModelProvider;
 }
@@ -74,7 +78,10 @@ export async function registerAssistant(
   options: AssistantOptions = {},
 ): Promise<void> {
   const settings = options.settings ?? new SettingsStore(hub.registry.home);
-  const makeProvider = options.createProvider ?? ((choice) => defaultCreateProvider(choice));
+  const credentials = options.credentials ?? new CredentialStore(hub.registry.home, knownEnvVars);
+  // Built per request, so saved values take effect without a restart.
+  const makeProvider =
+    options.createProvider ?? ((choice) => defaultCreateProvider(choice, credentials.env()));
 
   // ---- MCP over Streamable HTTP, behind the same token and host checks as the API ----
   // Stateless: a fresh server and transport per request, as the SDK recommends without sessions.
@@ -118,13 +125,20 @@ export async function registerAssistant(
           provider: p.id,
           model: current.models[p.id] ?? '',
         }).status();
-        return { id: p.id, label: p.label, defaultModel: p.defaultModel, env: p.env, ...status };
+        return {
+          id: p.id,
+          label: p.label,
+          defaultModel: p.defaultModel,
+          env: credentials.describe(p.env),
+          ...status,
+        };
       }),
     );
     return {
       settings: current,
       providers: list,
       mcpUrl: `http://${host ?? '127.0.0.1'}${API_PREFIX}/mcp`,
+      cliPath: /linkmap\.mjs$/.test(process.argv[1] ?? '') ? (process.argv[1] as string) : null,
     };
   };
 
@@ -134,6 +148,16 @@ export async function registerAssistant(
     const body = AssistantSettingsBody.parse(req.body);
     const known = new Set(hub.registry.list().map((e) => e.id));
     settings.write({ ...body, allowEdits: body.allowEdits.filter((id) => known.has(id)) });
+    return info(req.headers.host);
+  });
+
+  app.put(`${API_PREFIX}/assistant/credentials`, async (req) => {
+    const body = CredentialsBody.parse(req.body);
+    try {
+      credentials.update(body.values);
+    } catch (error) {
+      throw Object.assign(new Error((error as Error).message), { statusCode: 400 });
+    }
     return info(req.headers.host);
   });
 

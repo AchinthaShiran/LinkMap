@@ -185,7 +185,7 @@ export interface ApiError {
 
 // ---- assistant ----
 
-export type AssistantProviderId = 'anthropic' | 'vertex' | 'ollama';
+export type AssistantProviderId = 'anthropic' | 'vertex' | 'gemini' | 'ollama';
 
 export interface AssistantSettings {
   provider: AssistantProviderId;
@@ -195,12 +195,22 @@ export interface AssistantSettings {
   allowEdits: string[];
 }
 
+export interface AssistantEnvVar {
+  name: string;
+  label: string;
+  secret: boolean;
+  /** The real environment wins over a value saved in LinkMap. */
+  source: 'environment' | 'linkmap' | 'unset';
+  /** The value for non-secrets; the last four characters for secrets. */
+  preview?: string;
+}
+
 export interface AssistantProviderInfo {
   id: AssistantProviderId;
   label: string;
   defaultModel: string;
-  /** Environment variables this provider reads. Values are never sent. */
-  env: string[];
+  /** Variables this provider reads and where each comes from. Secret values are never sent. */
+  env: AssistantEnvVar[];
   ready: boolean;
   summary: string;
   problems: string[];
@@ -211,12 +221,19 @@ export interface AssistantInfo {
   providers: AssistantProviderInfo[];
   /** URL of the MCP endpoint on this daemon (needs the session token). */
   mcpUrl: string;
+  /** The running linkmap script, for an exact `linkmap mcp` command; null in development. */
+  cliPath: string | null;
 }
 
 export const AssistantSettingsBody = z.object({
-  provider: z.enum(['anthropic', 'vertex', 'ollama']),
+  provider: z.enum(['anthropic', 'vertex', 'gemini', 'ollama']),
   models: z.record(z.string(), z.string().max(200)).default({}),
   allowEdits: z.array(z.string().max(64)).max(500).default([]),
+});
+
+/** Values to save in LinkMap; null or an empty string clears one. */
+export const CredentialsBody = z.object({
+  values: z.record(z.string().regex(/^[A-Z][A-Z0-9_]{1,63}$/), z.string().max(8192).nullable()),
 });
 
 const ChatPart = z.discriminatedUnion('type', [
@@ -234,7 +251,7 @@ export const ChatMessageSchema = z.object({
   role: z.enum(['user', 'assistant']),
   parts: z.array(ChatPart),
   native: z
-    .object({ provider: z.enum(['anthropic', 'vertex', 'ollama']), content: z.unknown() })
+    .object({ provider: z.enum(['anthropic', 'vertex', 'gemini', 'ollama']), content: z.unknown() })
     .optional(),
 });
 export type ChatMessage = z.infer<typeof ChatMessageSchema>;

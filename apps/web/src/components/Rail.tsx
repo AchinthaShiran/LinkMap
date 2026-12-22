@@ -5,7 +5,7 @@ import { useWorkspace } from '../api';
 import { lineColour } from '../format';
 import { FolderPicker } from './FolderPicker';
 
-export type View = 'map' | 'review';
+export type View = 'map' | 'review' | 'ask';
 
 export function Rail(props: {
   workspace: WorkspaceResponse;
@@ -40,6 +40,14 @@ export function Rail(props: {
         >
           Links to check
           <span className={`count ${reviewCount > 0 ? 'attention' : ''}`}>{reviewCount}</span>
+        </button>
+        <button
+          type="button"
+          className="link-button"
+          aria-current={props.view === 'ask' ? 'page' : undefined}
+          onClick={() => props.onView('ask')}
+        >
+          Ask
         </button>
       </div>
 

@@ -1268,3 +1268,486 @@ a.wordmark {
 .search input:focus {
   background: #fff;
 }
+
+/* ---- assistant: Ask ---- */
+
+/* Author display rules would otherwise beat the hidden attribute. */
+.map[hidden],
+.ask[hidden] {
+  display: none;
+}
+
+.ask {
+  grid-column: 2 / -1;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-height: 0;
+  min-width: 0;
+}
+
+.ask-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  padding: 1rem clamp(1rem, 4vw, 2.5rem) 0.75rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.ask-head h1 {
+  font-size: var(--t-h2);
+}
+
+.ask-head .spacer {
+  flex: 1;
+}
+
+.ask-log {
+  overflow: auto;
+  padding: 1.5rem clamp(1rem, 4vw, 2.5rem) 2rem;
+}
+
+.ask-log > * {
+  max-width: 46rem;
+}
+
+.ask-empty {
+  display: grid;
+  gap: 1rem;
+}
+
+.ask-empty > p {
+  max-width: 36rem;
+  color: var(--pencil);
+}
+
+.starters {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.starter {
+  border: 1px solid var(--rule);
+  background: var(--paper-raised);
+  border-radius: var(--radius-control);
+  padding: 0.45rem 0.75rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.starter:hover {
+  border-color: var(--ink);
+}
+
+.ask-setup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  margin-bottom: 1.5rem;
+  border-left: 4px solid var(--signal);
+  background: var(--paper-raised);
+}
+
+.ask-setup p {
+  flex: 1 1 20rem;
+}
+
+/* Each exchange reads like an entry in a log: the question set large, the answer below. */
+.turn.user {
+  padding-top: 1.25rem;
+  margin-top: 1.25rem;
+  border-top: 1px solid var(--rule);
+}
+
+.turn.user:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.turn.user p {
+  font-size: var(--t-h3);
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: pre-wrap;
+}
+
+.turn.assistant {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+/* Lookups are stops on a short line, drawn like the stations on the map. */
+.route {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 1.25rem;
+  position: relative;
+  display: grid;
+  gap: 0.3rem;
+  font-size: var(--t-small);
+  color: var(--pencil);
+}
+
+.route::before {
+  content: "";
+  position: absolute;
+  left: 0.35rem;
+  top: 0.45rem;
+  bottom: 0.45rem;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--focus);
+}
+
+.stop {
+  position: relative;
+}
+
+.stop::before {
+  content: "";
+  position: absolute;
+  left: -1.2rem;
+  top: 0.3rem;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid var(--ink);
+}
+
+.stop.running::before {
+  border-color: var(--focus);
+  animation: stop-wait 1s ease-in-out infinite alternate;
+}
+
+.stop.failed::before {
+  border-color: var(--signal);
+}
+
+.stop-note {
+  color: var(--signal);
+}
+
+@keyframes stop-wait {
+  to {
+    background: var(--focus);
+  }
+}
+
+.thinking,
+.notice {
+  font-size: var(--t-small);
+}
+
+.notice {
+  color: var(--pencil);
+  border-left: 3px solid var(--rule);
+  padding-left: 0.6rem;
+}
+
+.md {
+  display: grid;
+  gap: 0.6rem;
+  line-height: 1.6;
+}
+
+.md ul,
+.md ol {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.md li + li {
+  margin-top: 0.2rem;
+}
+
+.md-heading {
+  font-weight: 700;
+}
+
+.md code {
+  background: var(--paper-raised);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  padding: 0 0.25em;
+}
+
+.md pre,
+.diff,
+.snippet pre {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  overflow: auto;
+  background: #fff;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  font: var(--t-small) / 1.55 var(--font-code);
+}
+
+.md pre code {
+  background: none;
+  border: 0;
+  padding: 0;
+  font-size: inherit;
+}
+
+.proposal {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.75rem 0 0.25rem;
+  border-top: 2px solid var(--ink);
+}
+
+.proposal-title code {
+  overflow-wrap: anywhere;
+}
+
+.diff span {
+  display: block;
+  white-space: pre;
+}
+
+.diff .del {
+  background: #fbe3d6;
+  color: #7a2e0b;
+}
+
+.diff .add {
+  background: #d6f0e6;
+  color: #0b5a40;
+}
+
+.proposal-done {
+  color: #0b5a40;
+  font-size: var(--t-small);
+}
+
+.composer {
+  display: flex;
+  gap: 0.75rem;
+  align-items: end;
+  padding: 0.75rem clamp(1rem, 4vw, 2.5rem) 1rem;
+  border-top: 1px solid var(--rule);
+  background: var(--paper-raised);
+}
+
+.composer textarea {
+  flex: 1;
+  max-width: 46rem;
+  resize: vertical;
+  min-height: 2.75rem;
+  max-height: 12rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  background: #fff;
+  font: inherit;
+  color: inherit;
+}
+
+.composer textarea:focus-visible {
+  border-color: var(--focus);
+}
+
+.topbar-link[aria-current="page"] {
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+
+/* ---- assistant: settings ---- */
+
+.settings {
+  overflow: auto;
+  padding: 3rem clamp(1.25rem, 6vw, 5rem) 4rem;
+  display: grid;
+  gap: 2.25rem;
+  align-content: start;
+}
+
+.settings > * {
+  max-width: 44rem;
+}
+
+.settings h1 {
+  font-size: 2rem;
+  letter-spacing: -0.01em;
+}
+
+.settings .lede {
+  margin-top: -1.5rem;
+  color: var(--pencil);
+}
+
+.settings section {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.settings h2 {
+  font-size: var(--t-h2);
+}
+
+.providers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.75rem;
+}
+
+.provider {
+  display: grid;
+  align-content: start;
+  gap: 0.35rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  background: var(--paper-raised);
+  cursor: pointer;
+}
+
+.provider.chosen {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+
+.provider input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.provider:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.provider-name {
+  font-weight: 700;
+}
+
+.provider-state {
+  font-size: var(--t-small);
+  color: var(--signal);
+}
+
+.provider-state.ready {
+  color: #0b5a40;
+}
+
+.provider-problems {
+  margin: 0;
+  padding-left: 1rem;
+  font-size: var(--t-small);
+}
+
+.provider-env {
+  font-size: var(--t-small);
+  color: var(--pencil);
+}
+
+.field {
+  display: grid;
+  gap: 0.3rem;
+  max-width: 24rem;
+}
+
+.field input {
+  padding: 0.4rem 0.55rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  background: #fff;
+  font-family: var(--font-code);
+  font-size: var(--t-small);
+}
+
+.field .muted {
+  font-size: var(--t-small);
+}
+
+.edit-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.edit-list label {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+  cursor: pointer;
+}
+
+.settings-save {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.snippet {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.snippet-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--t-small);
+  font-weight: 700;
+}
+
+.snippet-head .link-button {
+  color: var(--focus);
+  font-weight: 400;
+}
+
+.snippet pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 900px) {
+  .ask {
+    grid-column: auto;
+    min-height: 80vh;
+  }
+}
+
+.credentials {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  background: var(--paper-raised);
+}
+
+.credentials h3 {
+  font-size: var(--t-body);
+}
+
+.credentials .field {
+  max-width: none;
+}
+
+.field-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.field-row input {
+  flex: 1;
+  max-width: 28rem;
+}
+
+.field input:disabled {
+  background: var(--paper);
+  color: var(--pencil);
+}

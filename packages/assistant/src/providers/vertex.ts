@@ -1,4 +1,5 @@
 import { AnthropicVertex } from '@anthropic-ai/vertex-sdk';
+import { GoogleAuth } from 'google-auth-library';
 import type { Env, ProviderStatus } from '../types.js';
 import { AnthropicSdkProvider, type MessagesClient } from './anthropic-sdk-provider.js';
 
@@ -39,6 +40,15 @@ export class VertexProvider extends AnthropicSdkProvider {
     this.sdk ??= new AnthropicVertex({
       projectId: this.env.ANTHROPIC_VERTEX_PROJECT_ID ?? null,
       region: this.env.CLOUD_ML_REGION ?? null,
+      // A key file saved in LinkMap is not in process.env, so hand it to the auth client.
+      ...(this.env.GOOGLE_APPLICATION_CREDENTIALS
+        ? {
+            googleAuth: new GoogleAuth({
+              keyFilename: this.env.GOOGLE_APPLICATION_CREDENTIALS,
+              scopes: ['https://www.googleapis.com/auth/cloud-platform'],
+            }),
+          }
+        : {}),
     });
     return this.sdk as unknown as MessagesClient;
   }

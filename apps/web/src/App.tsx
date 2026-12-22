@@ -16,6 +16,8 @@ import {
   type WorkspaceContextValue,
   workspaceApi,
 } from './api';
+import { AskView } from './components/AskView';
+import { AssistantSettings } from './components/AssistantSettings';
 import { Home } from './components/Home';
 import { ImpactPanel } from './components/ImpactPanel';
 import { LinksPanel } from './components/LinksPanel';
@@ -42,6 +44,14 @@ interface Route {
 
 export function App() {
   const location = useLocation();
+  if (location.page === 'settings') {
+    return (
+      <div className="shell home-shell">
+        <Topbar />
+        <AssistantSettings />
+      </div>
+    );
+  }
   return location.page === 'home' ? (
     <div className="shell home-shell">
       <Topbar />
@@ -172,7 +182,9 @@ function WorkspacePage() {
         onAdded={() => void refresh()}
       />
 
-      <main className="map" aria-label="Map">
+      <AskView hidden={view !== 'ask'} workspaceName={data.name} />
+
+      <main className="map" aria-label="Map" hidden={view === 'ask'}>
         {projects.length === 0 ? (
           <div className="map-empty">
             <h1>Add the repositories of {data.name}</h1>
@@ -230,7 +242,7 @@ function WorkspacePage() {
         )}
       </main>
 
-      {(view === 'review' || panel) && (
+      {view !== 'ask' && (view === 'review' || panel) && (
         <aside className="panel" aria-label="Details">
           {view === 'review' ? (
             <ReviewPanel onSelect={select} />
@@ -308,6 +320,15 @@ function Topbar(props: { current?: string; children?: React.ReactNode }) {
         </label>
       )}
       {props.children}
+      {props.current === undefined && <span className="spacer" />}
+      <button
+        type="button"
+        className="link-button topbar-link"
+        aria-current={location.page === 'settings' ? 'page' : undefined}
+        onClick={() => navigate({ page: 'settings' })}
+      >
+        Assistant
+      </button>
     </header>
   );
 }
