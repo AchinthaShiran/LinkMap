@@ -113,8 +113,12 @@ describe('daemon', () => {
 
   it('builds a system view with cross-project edges', async () => {
     const view = (await api('GET', '/graph')).json<GraphView>();
-    expect(view.nodes.map((n) => n.kind)).toEqual(['project', 'project']);
-    expect(view.edges).toMatchObject([{ kind: 'http_calls', count: 6 }]);
+    expect(view.nodes.map((n) => n.kind)).toEqual(['project', 'project', 'external_service']);
+    // The web app's analytics call shows as a line to an outside service.
+    expect(view.edges).toMatchObject([
+      { kind: 'http_calls', count: 6 },
+      { kind: 'http_calls', dst: 'service:analytics.example.com', count: 1 },
+    ]);
 
     const [line] = view.edges;
     const links = (await api('GET', `/links?from=${line!.src}&to=${line!.dst}`)).json<

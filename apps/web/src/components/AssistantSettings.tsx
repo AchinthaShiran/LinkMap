@@ -6,6 +6,7 @@ import type {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
+import { reviewRequest } from '../review-request';
 import { McpGuide } from './McpGuide';
 
 type Tab = 'claude-code' | 'model' | 'checks' | 'edits' | 'mcp';
@@ -414,22 +415,23 @@ function ClaudeCodeSetup(props: { allowed: boolean; onAllow(): void }) {
         <h2>Ask Claude Code to review</h2>
         <div className="body">
           <span>
-            In Claude Code, run this command. It hands Claude the links waiting for a check and the
-            steps to settle them. Its picks show up in the review queue as it works.
+            Paste this request into any Claude Code chat. Claude fetches the links waiting for a
+            check and records a pick for each; the picks show up in the review queue as it works.
           </span>
+          <blockquote className="request">{reviewRequest()}</blockquote>
           <div className="status-line">
-            <code>/mcp__linkmap__review_links</code>
             <button
               type="button"
               className="button quiet small"
               onClick={() =>
-                void navigator.clipboard
-                  .writeText('/mcp__linkmap__review_links')
-                  .then(() => setCopied(true))
+                void navigator.clipboard.writeText(reviewRequest()).then(() => setCopied(true))
               }
             >
-              {copied ? 'Copied' : 'Copy'}
+              {copied ? 'Copied' : 'Copy request'}
             </button>
+            <span className="muted">
+              In the terminal you can also type <code>/mcp__linkmap__review_links</code>.
+            </span>
           </div>
         </div>
       </li>

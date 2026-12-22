@@ -22,3 +22,6 @@ Done: Graph (force) layout, hover tracing, toolbar filters, depth, layout memory
 
 ## review-context (2026-12-22)
 Outside services view (/external), repository tags in review, settings tabs, review code box fix. ADR-0015. 171 tests, typecheck, smoke pass.
+
+## pro-ui (2026-12-22)
+Outside services on the map, home and sidebar redesign, plain-language Claude Code request. ADR-0016. 171 tests, typecheck, smoke pass.

@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
-import type { ExternalService, ExternalUse } from '@linkmap/api-contract';
-import type { GraphRepository } from '@linkmap/domain';
+import type { ExternalService, ExternalUse, GraphView } from '@linkmap/api-contract';
+import type { GraphEdge, GraphNode, GraphRepository } from '@linkmap/domain';
 import { normalizePath } from '@linkmap/linker';
 
 /** Known services, matched by the module a file imports or the host it calls. */
@@ -198,4 +198,56 @@ export async function externalServices(repo: GraphRepository): Promise<ExternalS
   services.sort((a, b) => b.uses.length - a.uses.length || a.name.localeCompare(b.name));
   caches.set(repo, { key, services });
   return services;
+}
+
+/** Node id for an outside service on the map. */
+export const serviceNodeId = (id: string) => `service:${id}`;
+
+/**
+ * Adds outside services to a map view, linked from whatever the view shows: the calling
+ * function or component when it is on the map, otherwise its repository.
+ */
+export function withServices(view: GraphView, services: readonly ExternalService[]): GraphView {
+  const shown = new Set(view.nodes.map((n) => n.id));
+  const nodes: GraphNode[] = [];
+  const edges = new Map<string, GraphEdge & { count: number }>();
+  for (const s of services) {
+    const dst = serviceNodeId(s.id);
+    for (const use of s.uses) {
+      const src =
+        (use.from && shown.has(use.from.id) && use.from.id) ||
+        view.nodes.find(
+          (n) =>
+            n.kind !== 'project' &&
+            n.projectId === use.projectId &&
+            n.location?.path === use.path,
+        )?.id ||
+        (shown.has(use.projectId) ? use.projectId : undefined);
+      if (!src) continue;
+      const key = `${src}>${dst}`;
+      const edge = edges.get(key);
+      if (edge) edge.count++;
+      else
+        edges.set(key, {
+          id: key,
+          src,
+          dst,
+          kind: 'http_calls',
+          confidence: 'detected',
+          props: { external: true },
+          count: 1,
+        });
+    }
+    if ([...edges.values()].some((e) => e.dst === dst)) {
+      nodes.push({
+        id: dst,
+        projectId: 'external',
+        kind: 'external_service',
+        name: s.name,
+        qualifiedName: s.hosts.join(', ') || s.name,
+        props: { hosts: s.hosts, uses: s.uses.length, ignored: s.ignored, serviceId: s.id },
+      });
+    }
+  }
+  return { ...view, nodes: [...view.nodes, ...nodes], edges: [...view.edges, ...edges.values()] };
 }

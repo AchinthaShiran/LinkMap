@@ -8,6 +8,7 @@ import { type ThemeChoice, useTheme } from '../theme';
 import { FolderPicker } from './FolderPicker';
 import { Icon, type IconName } from './Icon';
 import { describeTypes, type View } from './Rail';
+import { RepoAvatar } from './RepoAvatar';
 
 interface WorkspaceNav {
   workspace: WorkspaceResponse;
@@ -137,9 +138,9 @@ function WorkspaceSection({ nav }: { nav: WorkspaceNav }) {
                   aria-current={nav.selectedProjectId === p.id ? 'true' : undefined}
                   onClick={() => nav.onSelectProject(p.id)}
                 >
-                  <span className="line-swatch" aria-hidden="true" />
-                  <span>
-                    {p.name}
+                  <RepoAvatar name={p.name} colour={lineColour(p.id, workspace.projects)} />
+                  <span className="repo-text">
+                    <span className="repo-name">{p.name}</span>
                     <span className="meta">{describeTypes(p.types)}</span>
                   </span>
                 </button>

@@ -94,6 +94,17 @@ const Station = memo(function Station({ data }: NodeProps<StationNode>) {
 const nodeTypes = { station: Station, bubble: Bubble };
 const edgeTypes = { floating: Floating };
 
+/** Outside services share one neutral colour: they belong to no repository. */
+const SERVICE_COLOUR = '#8b93a7';
+
+function serviceDetail(node: GraphNode): string {
+  const hosts = (node.props.hosts as string[] | undefined) ?? [];
+  const uses = Number(node.props.uses ?? 0);
+  const host = hosts[0];
+  if (host && host !== node.name) return host;
+  return `Used in ${uses} ${uses === 1 ? 'place' : 'places'}`;
+}
+
 const measureContext = document.createElement('canvas').getContext('2d');
 function textWidth(text: string, font: string): number {
   if (!measureContext) return text.length * 8;
@@ -106,7 +117,11 @@ function stationSize(node: GraphNode): { width: number; height: number } {
   const project = node.kind === 'project';
   const name = textWidth(title(node), `700 ${project ? 15 : 13}px "Atkinson Hyperlegible"`);
   const sub = textWidth(
-    project ? 'express-service' : (node.location?.path ?? ''),
+    project
+      ? 'express-service'
+      : node.kind === 'external_service'
+        ? serviceDetail(node)
+        : (node.location?.path ?? ''),
     '11px "JetBrains Mono"',
   );
   const chrome = project
@@ -245,7 +260,10 @@ export function MapCanvas({
               style: positions ? undefined : { visibility: 'hidden' as const },
               data: {
                 node: n,
-                ring: lineColour(n.projectId, projects),
+                ring:
+                  n.kind === 'external_service'
+                    ? SERVICE_COLOUR
+                    : lineColour(n.projectId, projects),
                 selected: n.id === selectedId,
                 dimmed: focusSet !== null && !focusSet.nodes.has(n.id),
                 lit: hovered !== null && (focusSet?.nodes.has(n.id) ?? false),
@@ -260,7 +278,10 @@ export function MapCanvas({
               style: positions ? undefined : { visibility: 'hidden' as const },
               data: {
                 node: n,
-                colour: lineColour(n.projectId, projects),
+                colour:
+                  n.kind === 'external_service'
+                    ? SERVICE_COLOUR
+                    : lineColour(n.projectId, projects),
                 selected: n.id === selectedId,
                 dimmed: focusSet !== null && !focusSet.nodes.has(n.id),
                 lit: hovered !== null && (focusSet?.nodes.has(n.id) ?? false),
@@ -271,7 +292,9 @@ export function MapCanvas({
                     ? connected.has(n.id)
                       ? describeTypes((n.props.types as string[] | undefined) ?? [])
                       : 'No links to other repositories'
-                    : n.location && shortWhere(n).replace(/:\d+$/, ''),
+                    : n.kind === 'external_service'
+                      ? serviceDetail(n)
+                      : n.location && shortWhere(n).replace(/:\d+$/, ''),
               },
               draggable: false,
               connectable: false,
@@ -294,10 +317,12 @@ export function MapCanvas({
   const edges = useMemo<Edge[]>(() => {
     const byId = new Map(view.nodes.map((n) => [n.id, n]));
     return view.edges.map((e) => {
+      const outside = byId.get(e.dst)?.kind === 'external_service';
       const crossesLines = byId.get(e.src)?.projectId !== byId.get(e.dst)?.projectId;
       // Lines between repositories show the link's state; lines inside one keep its colour.
-      const colour =
-        e.confidence === 'confirmed'
+      const colour = outside
+        ? SERVICE_COLOUR
+        : e.confidence === 'confirmed'
           ? 'var(--ok)'
           : e.confidence === 'inferred'
             ? 'var(--warn)'
@@ -323,7 +348,7 @@ export function MapCanvas({
             colour,
             width: Math.max(1.5, width - 0.5),
             between,
-            ...(e.confidence === 'inferred' ? { dash: '6 5' } : {}),
+            ...(e.confidence === 'inferred' ? { dash: '6 5' } : outside ? { dash: '2 4' } : {}),
           },
         };
         return floating as Edge;
@@ -338,7 +363,7 @@ export function MapCanvas({
         style: {
           stroke: colour,
           strokeWidth: (e.confidence === 'confirmed' ? 4 : crossesLines ? 3 : 2) + (lit ? 1 : 0),
-          strokeDasharray: e.confidence === 'inferred' ? '6 5' : undefined,
+          strokeDasharray: e.confidence === 'inferred' ? '6 5' : outside ? '2 4' : undefined,
           opacity: dimmed ? 0.12 : 1,
           transition: 'opacity 120ms ease',
         },

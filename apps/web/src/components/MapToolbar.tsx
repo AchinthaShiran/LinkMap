@@ -12,6 +12,7 @@ const KINDS: { kind: string; label: string }[] = [
   { kind: 'component', label: 'Components' },
   { kind: 'function', label: 'Functions' },
   { kind: 'endpoint', label: 'Endpoints' },
+  { kind: 'external_service', label: 'Outside services' },
 ];
 
 /** Applies the toolbar filter. Repositories and the focused item always stay. */

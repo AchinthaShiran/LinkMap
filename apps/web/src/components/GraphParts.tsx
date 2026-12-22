@@ -28,6 +28,7 @@ export const KIND_COLOUR: Record<string, string> = {
   endpoint: '#e0913a',
   class: '#a46fd6',
   project: '#64748b',
+  external_service: '#3d4557',
 };
 
 export function radius(node: GraphNode): number {
