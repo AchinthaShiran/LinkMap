@@ -1,0 +1,11 @@
+{
+  "http": [
+    { "from": "web:src/api/orders.js#listOrders", "to": "api:GET /api/orders" },
+    { "from": "web:src/api/orders.js#getOrder", "to": "api:GET /api/orders/:id" },
+    { "from": "web:src/api/orders.js#createOrder", "to": "api:POST /api/orders" },
+    { "from": "web:src/api/orders.js#cancelOrder", "to": "api:DELETE /api/orders/:orderId" },
+    { "from": "web:src/pages/Checkout.jsx#pay", "to": "api:POST /api/payments/intent" },
+    { "from": "web:src/components/ProductCard.jsx#ProductCard", "to": "api:GET /api/products/:id" }
+  ],
+  "unresolved": ["https://analytics.example.com/v1/events"]
+}
