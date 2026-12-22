@@ -35,7 +35,7 @@ export function composeExpressPaths(index: NodeIndex): Map<string, string[]> {
       if (node.projectId !== projectId) continue;
       const mountFile = node.location?.path ?? '';
       for (const mount of info.mounts) {
-        if (!mountTargets(mount, mountFile, file, routerVar)) continue;
+        if (!mountTargets(projectId, mount, mountFile, file, routerVar)) continue;
         for (const parent of prefixes(projectId, mountFile, mount.mountedOn, depth + 1)) {
           result.push(joinPaths(parent, mount.prefix));
         }
@@ -45,9 +45,14 @@ export function composeExpressPaths(index: NodeIndex): Map<string, string[]> {
     return result.length > 0 ? result : ['/'];
   }
 
-  function mountTargets(mount: ExpressMount, mountFile: string, file: string, routerVar: string) {
+  function mountTargets(
+    projectId: string,
+    mount: ExpressMount,
+    mountFile: string,
+    file: string,
+    routerVar: string,
+  ) {
     if (!mount.importedFrom) return mountFile === file && mount.router === routerVar;
-    const projectId = files.find((f) => f.node.location?.path === mountFile)?.node.projectId ?? '';
     if (index.resolveModule(projectId, mountFile, mount.importedFrom) !== file) return false;
     const target = files.find(
       (f) => f.node.projectId === projectId && f.node.location?.path === file,
