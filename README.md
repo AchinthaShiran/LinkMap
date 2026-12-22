@@ -1,5 +1,7 @@
 # LinkMap
 
+Website: [linkmap.taprobanastudios.com](https://linkmap.taprobanastudios.com/)
+
 LinkMap maps how your repositories connect. It reads your code and finds which frontend calls reach which backend endpoints and which handlers serve them, across separate repositories. Every link comes with its evidence: the file and line on both ends.
 
 Everything runs on your computer. Your code is not uploaded anywhere unless you turn on an AI feature and choose a cloud model.
