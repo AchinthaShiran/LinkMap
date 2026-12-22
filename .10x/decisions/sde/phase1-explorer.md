@@ -15,6 +15,7 @@ Tech debt:
 Bugs found and fixed: cross-project express mount collision; CLI `add` resolved paths against process cwd; plugin upgrades did not re-extract unchanged files.
 
 ## Delivery and follow-ups (2026-12-22)
+
 - scripts/build-cli.mjs, scripts/smoke-cli.mjs; parser and CLI look for bundled assets next to the bundle first.
 - `linkmap --version` (reads package.json beside the bundle or the repo root).
 - Scan reports files with syntax errors (`IndexSummary.syntaxErrors`, also in the API's ScanResponse).

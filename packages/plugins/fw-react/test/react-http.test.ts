@@ -45,6 +45,17 @@ describe('fw-react http calls', () => {
     ]);
   });
 
+  it('finds awaited calls with type arguments', async () => {
+    const calls = await httpCalls(`
+      export async function load() {
+        const res = await api.post<{ content: Block[] }>('/api/v1/plan/items/content', { a: 1 });
+        return res.content;
+      }`);
+    expect(calls).toMatchObject([
+      { from: 'load', method: 'POST', url: '/api/v1/plan/items/content' },
+    ]);
+  });
+
   it('ignores member calls that do not look like HTTP', async () => {
     expect(await httpCalls(`const m = new Map(); m.get(key);`)).toEqual([]);
   });
@@ -53,5 +64,63 @@ describe('fw-react http calls', () => {
     expect(
       reactHttpPlugin.appliesTo({ id: 'x', name: 'x', rootPath: '/', types: ['express-service'] }),
     ).toBe(false);
+  });
+});
+
+describe('HTTP wrappers', () => {
+  async function run(source: string, path = 'src/api/client.ts') {
+    const facts = await extractSource({
+      source,
+      path,
+      types: ['react-app'],
+      plugins: [typescriptPlugin, reactHttpPlugin],
+    });
+    const names = new Map(facts.nodes.map((n) => [n.id, n.name]));
+    return {
+      facts,
+      calls: facts.references
+        .filter((r): r is HttpCallReference => r.type === 'http')
+        .map((r) => ({ from: names.get(r.fromNodeId), method: r.method, url: r.url, via: r.via })),
+    };
+  }
+
+  it('marks wrappers, follows chains and reports their call sites instead of the inner fetch', async () => {
+    const { facts, calls } = await run(`
+      const BASE_URL = import.meta.env.VITE_API_URL;
+      export async function apiFetch(path: string, options: RequestInit = {}) {
+        return fetch(\`\${BASE_URL}\${path}\`, { ...options });
+      }
+      export async function request<T>(path: string, options = {}) {
+        const res = await apiFetch(path, options);
+        return res.json() as Promise<T>;
+      }
+      export const loadUsage = () => request('/api/v1/usage');
+      export const wipe = () => apiFetch('/api/v1/account/data', { method: 'DELETE' });
+      const label = (path: string) => path.toUpperCase();
+      label('/not/a/call');`);
+    const wrappers = facts.nodes.filter((n) => n.props.httpWrapper).map((n) => n.name);
+    expect(wrappers.sort()).toEqual(['apiFetch', 'request']);
+    expect(calls).toEqual([
+      { from: 'loadUsage', method: 'GET', url: '/api/v1/usage', via: undefined },
+      { from: 'wipe', method: 'DELETE', url: '/api/v1/account/data', via: undefined },
+    ]);
+  });
+
+  it('reports calls to imported functions as conditional on them being wrappers', async () => {
+    const { calls } = await run(
+      `import { apiFetch } from './client';
+       import { format } from 'date-fns';
+       export const analyze = (form) => apiFetch('/api/v1/interview-prep/analyze', { method: 'POST', body: form });
+       format('/2024/01');`,
+      'src/api/jobsApi.ts',
+    );
+    expect(calls).toEqual([
+      {
+        from: 'analyze',
+        method: 'POST',
+        url: '/api/v1/interview-prep/analyze',
+        via: { name: 'apiFetch', importedFrom: './client' },
+      },
+    ]);
   });
 });

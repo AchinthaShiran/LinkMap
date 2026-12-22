@@ -6,4 +6,5 @@ export { REDACTED, redactSecrets } from './redact.js';
 export { extractFile, extractSource, languageFor } from './run.js';
 
 /** Bump when shared extraction behaviour changes (e.g. snippet redaction) to force re-extraction. */
-export const SDK_VERSION = '3';
+export const SDK_VERSION = '4';
+export * from './py-eval.js';

@@ -1,14 +1,20 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import type { GraphView, NodeDetail, ReviewItem, WorkspaceResponse } from '@linkmap/api-contract';
+import type {
+  FolderInspection,
+  FolderListing,
+  GraphView,
+  NodeDetail,
+  ReviewItem,
+  WorkspaceResponse,
+  WorkspaceSummary,
+} from '@linkmap/api-contract';
 import type { GraphNode } from '@linkmap/domain';
-import { SqliteGraphRepository } from '@linkmap/graph-store';
-import { Indexer } from '@linkmap/indexer';
-import { expressDetector, expressPlugin } from '@linkmap/plugin-fw-express';
-import { reactDetector, reactHttpPlugin } from '@linkmap/plugin-fw-react';
-import { typescriptPlugin } from '@linkmap/plugin-lang-typescript';
+import { WorkspaceRegistry } from '@linkmap/workspaces';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { allowHostsFor, createServer } from '../src/index.js';
+import { allowHostsFor, createServer, WorkspaceHub } from '../src/index.js';
 
 const FIXTURE = resolve(import.meta.dirname, '../../../fixtures/shop');
 const TOKEN = 'test-token-0123456789';
@@ -16,35 +22,43 @@ const HOST = '127.0.0.1:4820';
 
 describe('daemon', () => {
   let app: FastifyInstance;
-  const repo = new SqliteGraphRepository(':memory:');
+  let shopId: string;
+  const hub = new WorkspaceHub(new WorkspaceRegistry(mkdtempSync(join(tmpdir(), 'linkmap-hub-'))));
 
-  const api = (method: 'GET' | 'POST' | 'DELETE', url: string, body?: unknown, headers = {}) =>
+  const raw = (method: 'GET' | 'POST' | 'DELETE', url: string, body?: unknown, headers = {}) =>
     app.inject({
       method,
       url: `/api/v1${url}`,
       headers: { host: HOST, authorization: `Bearer ${TOKEN}`, ...headers },
       ...(body === undefined ? {} : { payload: body as object }),
     });
+  /** Calls a route of the shop workspace; '/workspace' is the workspace itself. */
+  const api = (method: 'GET' | 'POST' | 'DELETE', url: string, body?: unknown, headers = {}) =>
+    raw(method, `/w/${shopId}${url === '/workspace' ? '/' : url}`, body, headers);
 
   beforeAll(async () => {
-    repo.createWorkspace('shop');
-    const indexer = new Indexer({
-      repository: repo,
-      plugins: [typescriptPlugin, reactHttpPlugin, expressPlugin],
-      detectors: [reactDetector, expressDetector],
-    });
-    app = await createServer({
-      repository: repo,
-      indexer,
-      token: TOKEN,
-      allowedHosts: allowHostsFor(4820),
-    });
+    app = await createServer({ hub, token: TOKEN, allowedHosts: allowHostsFor(4820) });
+    const created = await raw('POST', '/workspaces', { name: 'shop' });
+    expect(created.statusCode).toBe(201);
+    shopId = created.json<WorkspaceSummary>().id;
     for (const name of ['web', 'api']) {
       expect((await api('POST', '/projects', { path: join(FIXTURE, name) })).statusCode).toBe(201);
     }
     expect((await api('POST', '/scan')).json()).toMatchObject({ indexed: 12, errors: [] });
   });
   afterAll(() => app.close());
+
+  it('ignores a whole external host and can undo it', async () => {
+    const before = (await api('GET', '/review')).json<ReviewItem[]>();
+    expect(before.map((i) => i.host)).toEqual(['analytics.example.com']);
+    await api('POST', '/ignored-hosts', { host: 'analytics.example.com' });
+    expect((await api('GET', '/review')).json()).toEqual([]);
+    expect((await api('GET', '/workspace')).json<WorkspaceResponse>().ignoredHosts).toEqual([
+      'analytics.example.com',
+    ]);
+    await api('POST', '/ignored-hosts', { host: 'analytics.example.com', ignored: false });
+    expect((await api('GET', '/review')).json()).toHaveLength(1);
+  });
 
   describe('security', () => {
     it('rejects requests without the token', async () => {
@@ -131,5 +145,51 @@ describe('daemon', () => {
 
   it('returns 404 for unknown nodes', async () => {
     expect((await api('GET', '/nodes/nope')).statusCode).toBe(404);
+  });
+
+  describe('workspaces', () => {
+    it('lists workspaces with what needs checking', async () => {
+      const list = (await raw('GET', '/workspaces')).json<WorkspaceSummary[]>();
+      expect(list).toMatchObject([{ id: shopId, name: 'shop', managed: true, missing: false }]);
+      expect(list[0]?.stats?.lastIndexedAt).toBeTruthy();
+    });
+
+    it('keeps workspaces apart', async () => {
+      const other = (await raw('POST', '/workspaces', { name: 'other' })).json<WorkspaceSummary>();
+      const search = await raw('GET', `/w/${other.id}/search?q=orders`);
+      expect(search.json()).toEqual([]);
+      expect((await raw('GET', `/w/${other.id}/graph`)).json<GraphView>().nodes).toEqual([]);
+      expect((await raw('DELETE', `/workspaces/${other.id}`)).statusCode).toBe(204);
+      expect((await raw('GET', `/w/${other.id}/`)).statusCode).toBe(404);
+    });
+
+    it('rejects blank names and unknown ids', async () => {
+      expect((await raw('POST', '/workspaces', { name: '  ' })).statusCode).toBe(400);
+      expect((await raw('DELETE', '/workspaces/nope')).statusCode).toBe(404);
+    });
+  });
+
+  describe('folders', () => {
+    it('lists sub-folders and marks git repositories', async () => {
+      const listing = (
+        await raw('GET', `/folders?path=${encodeURIComponent(FIXTURE)}`)
+      ).json<FolderListing>();
+      expect(listing.folders.map((f) => f.name)).toEqual(['api', 'web']);
+      expect(listing.parent).toBeTruthy();
+      const top = (await raw('GET', '/folders')).json<FolderListing>();
+      expect(top.path).toBeNull();
+      expect(top.folders.length).toBeGreaterThan(0);
+    });
+
+    it('previews what a folder would be detected as', async () => {
+      const info = (
+        await raw('GET', `/folders/inspect?path=${encodeURIComponent(join(FIXTURE, 'api'))}`)
+      ).json<FolderInspection>();
+      expect(info).toMatchObject({ name: 'api', types: ['express-service', 'node'] });
+    });
+
+    it('requires the token', async () => {
+      expect((await raw('GET', '/folders', undefined, { authorization: '' })).statusCode).toBe(401);
+    });
   });
 });

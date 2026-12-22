@@ -14,8 +14,10 @@ import {
   type UserDecision,
 } from '@linkmap/domain';
 import { composeExpressPaths } from './express-routes.js';
+import { composeFastapiPaths } from './fastapi-routes.js';
 import { type EndpointTarget, matchHttpCall, THRESHOLDS } from './http-matcher.js';
 import { NodeIndex } from './node-index.js';
+import { normalizePath } from './paths.js';
 
 const HTTP_PRODUCER = 'linker/http@1';
 const SYMBOL_PRODUCER = 'linker/symbol@1';
@@ -24,6 +26,8 @@ export interface LinkInput {
   nodes: readonly GraphNode[];
   references: readonly Reference[];
   decisions: ReadonlyMap<string, UserDecision>;
+  /** Lower-case external hosts whose calls are dropped (neither linked nor unresolved). */
+  ignoredHosts?: ReadonlySet<string>;
   now?: string;
 }
 
@@ -33,7 +37,7 @@ export function computeLinks(input: LinkInput): LinkResult {
   const index = new NodeIndex(input.nodes);
   const result = new LinkBuilder(now);
 
-  const fullPaths = composeExpressPaths(index);
+  const fullPaths = new Map([...composeExpressPaths(index), ...composeFastapiPaths(index)]);
   const endpoints: EndpointTarget[] = [];
   for (const node of index.endpoints) {
     const paths = fullPaths.get(node.id) ?? [String(node.props.localPath ?? node.name)];
@@ -45,7 +49,8 @@ export function computeLinks(input: LinkInput): LinkResult {
 
   for (const ref of input.references) {
     if (ref.type === 'symbol') linkSymbol(ref, index, result);
-    else linkHttp(ref, endpoints, input.decisions.get(ref.id), result);
+    else if (!isIgnoredHost(ref, input.ignoredHosts) && viaWrapper(ref, index))
+      linkHttp(ref, endpoints, input.decisions.get(ref.id), result);
   }
   return result.build();
 }
@@ -56,9 +61,32 @@ export function linkWorkspace(repository: GraphRepository): LinkResult {
     nodes: repository.findNodes({}),
     references: repository.allReferences(),
     decisions: repository.decisions(),
+    ignoredHosts: new Set(repository.ignoredHosts()),
   });
   repository.replaceLinks(links);
   return links;
+}
+
+const MAX_CANDIDATES = 5;
+
+/**
+ * Calls such as `apiFetch('/api/x')` only count when `apiFetch` resolves to a function marked
+ * as an HTTP wrapper. Anything else (a helper that happens to take a path) is dropped quietly.
+ */
+function viaWrapper(ref: HttpCallReference, index: NodeIndex): boolean {
+  if (!ref.via) return true;
+  const { projectId, path } = ref.location;
+  const file = ref.via.importedFrom
+    ? index.resolveModule(projectId, path, ref.via.importedFrom)
+    : path;
+  if (!file) return false;
+  return index.callableIn(projectId, file, ref.via.name)?.props.httpWrapper === true;
+}
+
+function isIgnoredHost(ref: HttpCallReference, hosts: ReadonlySet<string> | undefined): boolean {
+  if (!hosts?.size) return false;
+  const host = normalizePath(ref.url).externalHost?.toLowerCase();
+  return host !== undefined && hosts.has(host);
 }
 
 function linkSymbol(ref: SymbolReference, index: NodeIndex, out: LinkBuilder): void {
@@ -142,7 +170,8 @@ function linkHttp(
     props: { method: ref.method, url: ref.url, path: best.target.path },
   });
   if (confidence === 'inferred') {
-    for (const m of matches) {
+    // A handful is enough to choose from; long lists hide the right answer.
+    for (const m of matches.slice(0, MAX_CANDIDATES)) {
       out.candidates.push({
         referenceId: ref.id,
         targetNodeId: m.target.nodeId,

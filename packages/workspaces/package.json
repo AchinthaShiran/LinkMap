@@ -1,0 +1,19 @@
+{
+  "name": "@linkmap/workspaces",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@linkmap/domain": "workspace:*",
+    "@linkmap/graph-store": "workspace:*",
+    "@linkmap/indexer": "workspace:*",
+    "@linkmap/plugin-fw-express": "workspace:*",
+    "@linkmap/plugin-fw-fastapi": "workspace:*",
+    "@linkmap/plugin-lang-python": "workspace:*",
+    "@linkmap/plugin-fw-react": "workspace:*",
+    "@linkmap/plugin-lang-typescript": "workspace:*"
+  }
+}

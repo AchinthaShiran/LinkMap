@@ -1,0 +1,19 @@
+{
+  "endpoints": [
+    "GET /api/v1/chat/sessions",
+    "GET /api/v1/chat/starter-queries",
+    "GET /api/v1/users/me",
+    "GET /healthz",
+    "POST /api/v1/chat/{session_id}/messages",
+    "POST /api/v1/inference/query"
+  ],
+  "http": [
+    { "from": "web:src/api/client.js#listSessions", "to": "api:GET /api/v1/chat/sessions" },
+    { "from": "web:src/api/client.js#sendMessage", "to": "api:POST /api/v1/chat/{session_id}/messages" },
+    { "from": "web:src/api/client.js#fetchStarterQueries", "to": "api:GET /api/v1/chat/starter-queries" },
+    { "from": "web:src/api/client.js#getProfile", "to": "api:GET /api/v1/users/me" },
+    { "from": "web:src/api/client.js#queryPlan", "to": "api:POST /api/v1/inference/query" },
+    { "from": "web:src/pages/Chat.jsx#health", "to": "api:GET /healthz" }
+  ],
+  "unresolved": ["https://telemetry.example.net/collect"]
+}

@@ -1,6 +1,7 @@
 import type { GraphNode, Project } from '@linkmap/api-contract';
 import { useQuery } from '@tanstack/react-query';
-import { api } from '../api';
+import { useState } from 'react';
+import { useWorkspace } from '../api';
 import { CONFIDENCE_HELP, title } from '../format';
 
 export function ImpactPanel(props: {
@@ -9,9 +10,11 @@ export function ImpactPanel(props: {
   onSelect(node: GraphNode): void;
   onClose(): void;
 }) {
+  const ws = useWorkspace();
+  const [copied, setCopied] = useState(false);
   const impact = useQuery({
-    queryKey: ['impact', props.nodeId],
-    queryFn: () => api.impact(props.nodeId),
+    queryKey: ws.key('impact', props.nodeId),
+    queryFn: () => ws.api.impact(props.nodeId),
   });
 
   if (impact.isPending) return <p className="muted">Working out what depends on this…</p>;
@@ -37,6 +40,19 @@ export function ImpactPanel(props: {
         <button type="button" className="button quiet" onClick={props.onClose}>
           Back to details
         </button>
+        {items.length > 0 && (
+          <button
+            type="button"
+            className="button quiet"
+            onClick={() =>
+              void navigator.clipboard
+                .writeText(impactMarkdown(title(node), groups))
+                .then(() => setCopied(true))
+            }
+          >
+            {copied ? 'Copied' : 'Copy as Markdown'}
+          </button>
+        )}
       </div>
       {groups.map(({ project, items: list }) => (
         <section key={project.id} className="impact-group">
@@ -70,4 +86,24 @@ export function ImpactPanel(props: {
       ))}
     </>
   );
+}
+
+/** A checklist for a pull request description, grouped by repository. */
+function impactMarkdown(
+  changed: string,
+  groups: { project: Project; items: { node: GraphNode; depth: number; confidence: string }[] }[],
+): string {
+  const lines = [`### What depends on \`${changed}\``, ''];
+  for (const { project, items } of groups) {
+    lines.push(`**${project.name}** (${items.length})`, '');
+    for (const item of [...items].sort((a, b) => a.depth - b.depth)) {
+      const where = item.node.location
+        ? ` — \`${item.node.location.path}:${item.node.location.startLine}\``
+        : '';
+      const how = item.depth === 1 ? 'direct' : `${item.depth} steps away`;
+      lines.push(`- [ ] ${title(item.node)}${where} (${how}, ${item.confidence})`);
+    }
+    lines.push('');
+  }
+  return lines.join('\n');
 }

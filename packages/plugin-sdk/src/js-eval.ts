@@ -98,6 +98,17 @@ export function evaluateString(
       const inner = node.namedChildren[0];
       return inner ? evaluateString(inner, constants, depth + 1) : undefined;
     }
+    case 'ternary_expression': {
+      // `${fresh ? '?fresh=true' : ''}` only changes the query string, not the path.
+      const branches = ['consequence', 'alternative'].map((f) => {
+        const branch = node.childForFieldName(f);
+        return branch ? evaluateString(branch, constants, depth + 1) : undefined;
+      });
+      const queryOnly = branches.every(
+        (b) => b !== undefined && b.baseHint === undefined && /^([?#]|$)/.test(b.value),
+      );
+      return { value: queryOnly ? '' : DYNAMIC };
+    }
     case 'call_expression':
     case 'subscript_expression':
     case 'number':
@@ -161,4 +172,16 @@ export function collectImports(root: Parser.SyntaxNode): Map<string, string> {
     }
   }
   return imports;
+}
+
+/**
+ * The function being called. tree-sitter parses `await api.post<T>(url)` with the await around
+ * the callee (`(await api.post)<T>(url)`), so unwrap it.
+ */
+export function calleeOf(call: Parser.SyntaxNode): Parser.SyntaxNode | null {
+  const fn = call.childForFieldName('function');
+  if (fn?.type === 'await_expression' && call.childForFieldName('type_arguments')) {
+    return fn.namedChildren[0] ?? null;
+  }
+  return fn;
 }

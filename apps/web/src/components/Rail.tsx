@@ -1,8 +1,9 @@
-import type { WorkspaceResponse } from '@linkmap/api-contract';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { SUPPORTED_FRAMEWORKS, type WorkspaceResponse } from '@linkmap/api-contract';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { api } from '../api';
+import { useWorkspace } from '../api';
 import { lineColour } from '../format';
+import { FolderPicker } from './FolderPicker';
 
 export type View = 'map' | 'review';
 
@@ -10,38 +11,18 @@ export function Rail(props: {
   workspace: WorkspaceResponse;
   view: View;
   onView(view: View): void;
+  selectedProjectId: string | null;
+  onSelectProject(projectId: string): void;
+  onAdded(): void;
 }) {
+  const ws = useWorkspace();
   const { workspace } = props;
-  const review = useQuery({ queryKey: ['review'], queryFn: api.review });
+  const review = useQuery({ queryKey: ws.key('review'), queryFn: ws.api.review });
   const reviewCount = review.data?.length ?? 0;
+  const [adding, setAdding] = useState(false);
 
   return (
     <nav className="rail" aria-label="Workspace">
-      <section>
-        <h2>Repositories</h2>
-        {workspace.projects.length === 0 ? (
-          <p className="muted">None yet.</p>
-        ) : (
-          <ul className="lines">
-            {workspace.projects.map((p) => (
-              <li
-                key={p.id}
-                className="line"
-                style={{ '--line': lineColour(p.id, workspace.projects) } as React.CSSProperties}
-              >
-                <span className="line-swatch" aria-hidden="true" />
-                <span>
-                  {p.name}
-                  <span className="meta">
-                    {p.types.filter((t) => t !== 'node').join(', ') || 'no framework detected'}
-                  </span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
       <div className="rail-nav">
         <button
           type="button"
@@ -62,47 +43,61 @@ export function Rail(props: {
         </button>
       </div>
 
-      <AddProject />
+      <section>
+        <h2>Repositories</h2>
+        {workspace.projects.length === 0 ? (
+          <p className="muted">None yet.</p>
+        ) : (
+          <ul className="lines">
+            {workspace.projects.map((p) => (
+              <li
+                key={p.id}
+                className="line"
+                style={{ '--line': lineColour(p.id, workspace.projects) } as React.CSSProperties}
+              >
+                <button
+                  type="button"
+                  className="line-button"
+                  aria-current={props.selectedProjectId === p.id ? 'true' : undefined}
+                  onClick={() => props.onSelectProject(p.id)}
+                >
+                  <span className="line-swatch" aria-hidden="true" />
+                  <span>
+                    {p.name}
+                    <span className="meta">{describeTypes(p.types)}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <button type="button" className="button quiet add-repo" onClick={() => setAdding(true)}>
+          Add a repository
+        </button>
+      </section>
+
+      {adding && (
+        <FolderPicker
+          workspaceName={workspace.name}
+          existing={workspace.projects.map((p) => p.rootPath)}
+          onClose={() => setAdding(false)}
+          onAdded={() => {
+            setAdding(false);
+            props.onAdded();
+          }}
+        />
+      )}
     </nav>
   );
 }
 
-function AddProject() {
-  const client = useQueryClient();
-  const [path, setPath] = useState('');
-  const add = useMutation({
-    mutationFn: async (p: string) => {
-      await api.addProject(p);
-      return api.scan();
-    },
-    onSuccess: () => {
-      setPath('');
-      return client.invalidateQueries();
-    },
-  });
-
-  return (
-    <form
-      className="add-project"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (path.trim()) add.mutate(path.trim());
-      }}
-    >
-      <label htmlFor="add-path">
-        <h2>Add a repository</h2>
-      </label>
-      <input
-        id="add-path"
-        placeholder="D:\code\my-service"
-        value={path}
-        onChange={(e) => setPath(e.target.value)}
-        spellCheck={false}
-      />
-      <button type="submit" className="button quiet" disabled={add.isPending || !path.trim()}>
-        {add.isPending ? 'Adding and scanning…' : 'Add and scan'}
-      </button>
-      {add.isError && <p className="form-error">{add.error.message}</p>}
-    </form>
+/** "React frontend", "FastAPI backend", or a plain note when nothing was recognised. */
+export function describeTypes(types: readonly string[]): string {
+  const known = SUPPORTED_FRAMEWORKS.filter((f) => types.includes(f.type)).map(
+    (f) => `${f.label.replace(/ \(.*\)$/, '')} ${f.role}`,
   );
+  if (known.length > 0) return known.join(', ');
+  if (types.includes('python')) return 'Python, no web framework found';
+  if (types.includes('node')) return 'Node.js, no web framework found';
+  return 'No supported framework found';
 }

@@ -223,6 +223,9 @@ importers:
       '@linkmap/plugin-lang-typescript':
         specifier: workspace:*
         version: link:../../packages/plugins/lang-typescript
+      '@linkmap/workspaces':
+        specifier: workspace:*
+        version: link:../../packages/workspaces
 
   apps/daemon:
     dependencies:
@@ -238,12 +241,18 @@ importers:
       '@linkmap/graph-engine':
         specifier: workspace:*
         version: link:../../packages/graph-engine
+      '@linkmap/graph-store':
+        specifier: workspace:*
+        version: link:../../packages/graph-store
       '@linkmap/indexer':
         specifier: workspace:*
         version: link:../../packages/indexer
       '@linkmap/linker':
         specifier: workspace:*
         version: link:../../packages/linker
+      '@linkmap/workspaces':
+        specifier: workspace:*
+        version: link:../../packages/workspaces
       fastify:
         specifier: ^5.12.10
         version: 5.12.10
@@ -251,9 +260,6 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
-      '@linkmap/graph-store':
-        specifier: workspace:*
-        version: link:../../packages/graph-store
       '@linkmap/plugin-fw-express':
         specifier: workspace:*
         version: link:../../packages/plugins/fw-express
@@ -371,9 +377,15 @@ importers:
       '@linkmap/plugin-fw-express':
         specifier: workspace:*
         version: link:../plugins/fw-express
+      '@linkmap/plugin-fw-fastapi':
+        specifier: workspace:*
+        version: link:../plugins/fw-fastapi
       '@linkmap/plugin-fw-react':
         specifier: workspace:*
         version: link:../plugins/fw-react
+      '@linkmap/plugin-lang-python':
+        specifier: workspace:*
+        version: link:../plugins/lang-python
       '@linkmap/plugin-lang-typescript':
         specifier: workspace:*
         version: link:../plugins/lang-typescript
@@ -406,6 +418,22 @@ importers:
         specifier: workspace:*
         version: link:../lang-typescript
 
+  packages/plugins/fw-fastapi:
+    dependencies:
+      '@linkmap/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../plugin-sdk
+      web-tree-sitter:
+        specifier: 0.22.6
+        version: 0.22.6
+    devDependencies:
+      '@linkmap/domain':
+        specifier: workspace:*
+        version: link:../../domain
+      '@linkmap/plugin-lang-python':
+        specifier: workspace:*
+        version: link:../lang-python
+
   packages/plugins/fw-react:
     dependencies:
       '@linkmap/plugin-sdk':
@@ -422,6 +450,19 @@ importers:
         specifier: workspace:*
         version: link:../lang-typescript
 
+  packages/plugins/lang-python:
+    dependencies:
+      '@linkmap/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../plugin-sdk
+      web-tree-sitter:
+        specifier: 0.22.6
+        version: 0.22.6
+    devDependencies:
+      '@linkmap/domain':
+        specifier: workspace:*
+        version: link:../../domain
+
   packages/plugins/lang-typescript:
     dependencies:
       '@linkmap/plugin-sdk':
@@ -434,6 +475,33 @@ importers:
       '@linkmap/domain':
         specifier: workspace:*
         version: link:../../domain
+
+  packages/workspaces:
+    dependencies:
+      '@linkmap/domain':
+        specifier: workspace:*
+        version: link:../domain
+      '@linkmap/graph-store':
+        specifier: workspace:*
+        version: link:../graph-store
+      '@linkmap/indexer':
+        specifier: workspace:*
+        version: link:../indexer
+      '@linkmap/plugin-fw-express':
+        specifier: workspace:*
+        version: link:../plugins/fw-express
+      '@linkmap/plugin-fw-fastapi':
+        specifier: workspace:*
+        version: link:../plugins/fw-fastapi
+      '@linkmap/plugin-fw-react':
+        specifier: workspace:*
+        version: link:../plugins/fw-react
+      '@linkmap/plugin-lang-python':
+        specifier: workspace:*
+        version: link:../plugins/lang-python
+      '@linkmap/plugin-lang-typescript':
+        specifier: workspace:*
+        version: link:../plugins/lang-typescript
 
 packages:
 

@@ -17,7 +17,8 @@ Usage:
   linkmap review                      Unresolved and inferred links
   linkmap link <reference-id> <node>  Confirm a link
   linkmap reject <reference-id>       Reject a suggested link
-  linkmap serve [--port <n>]          Start the local web UI
+  linkmap workspaces                  List your workspaces
+  linkmap serve [--port <n>]          Open the web UI for all workspaces
 
 <node> is a name (OrderList), a qualified name (src/api/orders.js#listOrders),
 an endpoint ("GET /api/orders/:id") or an id.
@@ -69,6 +70,15 @@ export async function run(argv: string[], cwd: string, print: Print): Promise<nu
       commands.init(values.workspace ?? cwd, values.name, print);
       return 0;
     }
+    if (command === 'workspaces') {
+      commands.workspaces(print);
+      return 0;
+    }
+    if (command === 'serve') {
+      // The daemon runs until the process exits.
+      await commands.serve(cwd, values.workspace, values.port ? Number(values.port) : 4820, print);
+      return await new Promise<number>(() => {});
+    }
     const repo = openWorkspace(cwd, values.workspace);
     try {
       const need = (n: number, usage: string) => {
@@ -107,11 +117,6 @@ export async function run(argv: string[], cwd: string, print: Print): Promise<nu
           need(2, 'link <reference-id> <node>');
           commands.decide(repo, args[0] as string, args.slice(1).join(' '), print);
           break;
-        case 'serve': {
-          // The daemon owns the repository until the process exits.
-          await commands.serve(repo, values.port ? Number(values.port) : 4820, print);
-          return await new Promise<number>(() => {});
-        }
         case 'reject':
           need(1, 'reject <reference-id>');
           commands.decide(repo, args[0] as string, null, print);

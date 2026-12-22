@@ -4,6 +4,7 @@ import {
   type ExtractorPlugin,
   evaluateString,
   hasDependency,
+  isTestPath,
   type PackageJson,
   type ProjectDetector,
 } from '@linkmap/plugin-sdk';
@@ -35,11 +36,13 @@ export interface ExpressMount {
  */
 export const expressPlugin: ExtractorPlugin = {
   name: 'fw-express',
-  version: '1',
+  version: '2',
   phase: 'declare',
   languages: ['typescript', 'tsx', 'javascript'],
   appliesTo: (project) => project.types.includes('express-service'),
   extract(ctx) {
+    // Tests spin up throwaway apps; their routes are not part of the system.
+    if (isTestPath(ctx.file.path)) return;
     const root = ctx.file.tree.rootNode;
     const constants = collectConstants(root);
     const imports = collectImports(root);

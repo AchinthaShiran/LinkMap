@@ -57,6 +57,10 @@ export interface GraphRepository {
   saveDecision(decision: UserDecision): void;
   decisions(): Map<string, UserDecision>;
 
+  /** External hosts whose calls are not worth reviewing, e.g. analytics. */
+  ignoredHosts(): string[];
+  setHostIgnored(host: string, ignored: boolean): void;
+
   stats(): GraphStats;
   close(): void;
 }
@@ -84,5 +88,9 @@ export interface GraphStats {
   nodes: number;
   edges: number;
   byConfidence: Partial<Record<Confidence, number>>;
+  /** Links whose two ends sit in different repositories. */
+  crossProject: number;
   unresolved: number;
+  /** When any file was last indexed; undefined before the first scan. */
+  lastIndexedAt?: string;
 }

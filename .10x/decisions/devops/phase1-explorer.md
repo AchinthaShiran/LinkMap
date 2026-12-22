@@ -7,6 +7,7 @@
 - Not yet: release packaging (bundled CLI build), which is after Phase 1 verification.
 
 ## Delivery (2026-12-22)
+
 - Packaging per ADR-0005: `pnpm build:cli` -> `dist/linkmap/` (entry `linkmap.mjs`, bundle `cli.mjs`, `wasm/`, `web/`, generated package.json). Zero runtime dependencies; tarball 4.4 MB.
 - `pnpm smoke:cli` packs the tarball, installs it into an empty temp folder and runs init/add/scan/show on fixtures/shop. Runs in CI on all four matrix jobs.
 - Release: `.github/workflows/release.yml` on `v*` tags: checks, tag/version match, build, smoke, GitHub Release with the tarball. npm publish stays manual (docs/RELEASING.md).
