@@ -1,0 +1,15 @@
+{
+  "name": "@linkmap/graph-engine",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@linkmap/domain": "workspace:*"
+  },
+  "devDependencies": {
+    "@linkmap/graph-store": "workspace:*"
+  }
+}

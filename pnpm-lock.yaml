@@ -193,6 +193,16 @@ importers:
 
   packages/domain: {}
 
+  packages/graph-engine:
+    dependencies:
+      '@linkmap/domain':
+        specifier: workspace:*
+        version: link:../domain
+    devDependencies:
+      '@linkmap/graph-store':
+        specifier: workspace:*
+        version: link:../graph-store
+
   packages/graph-store:
     dependencies:
       '@linkmap/domain':
