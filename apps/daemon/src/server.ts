@@ -61,6 +61,8 @@ import { createGuard } from './security.js';
 export interface DaemonOptions {
   hub: WorkspaceHub;
   token: string;
+  /** Lasting key for MCP clients; opens /api/mcp only. */
+  mcpKey?: string;
   /** Built web UI to serve at /. Optional so the API can run alone (tests, dev). */
   webRoot?: string;
   /** Hosts accepted in the Host header, e.g. "127.0.0.1:4820". Set after listen. */
@@ -78,7 +80,10 @@ export async function createServer(options: DaemonOptions): Promise<FastifyInsta
   const app = Fastify({ logger: options.logger ?? false, bodyLimit: 64 * 1024 });
   const allowedHosts = options.allowedHosts ?? [];
 
-  app.addHook('onRequest', createGuard({ token: options.token, allowedHosts: () => allowedHosts }));
+  app.addHook(
+    'onRequest',
+    createGuard({ token: options.token, mcpKey: options.mcpKey, allowedHosts: () => allowedHosts }),
+  );
   app.addHook('onSend', async (_req, reply) => {
     reply.header('X-Content-Type-Options', 'nosniff');
     reply.header('Referrer-Policy', 'no-referrer');
@@ -309,7 +314,7 @@ export async function createServer(options: DaemonOptions): Promise<FastifyInsta
     { prefix: `${API_PREFIX}/w/:ws` },
   );
 
-  await registerAssistant(app, hub, options.assistant);
+  await registerAssistant(app, hub, { ...options.assistant, mcpKey: options.mcpKey });
   registerChanges(app, hub);
 
   // ---- web UI ----

@@ -32,6 +32,8 @@ import { type WorkspaceHub, WorkspaceMissing } from './hub.js';
 import { registerLinkCheck } from './link-check.js';
 
 export interface AssistantOptions {
+  /** Lasting MCP key, so Claude Code can be pointed at this running server. */
+  mcpKey?: string;
   settings?: SettingsStore;
   credentials?: CredentialStore;
   /** Swappable for tests. */
@@ -153,6 +155,7 @@ export async function registerAssistant(
       settings: current,
       providers: list,
       mcpUrl: `http://${host ?? '127.0.0.1'}${API_PREFIX}/mcp`,
+      mcpKey: options.mcpKey ?? null,
       cliPath: cliPath(),
     };
   };
@@ -185,7 +188,17 @@ export async function registerAssistant(
 
   registerLinkCheck(app, hub, settings, makeProvider);
   registerConsoleLogin(app, options.launch);
-  registerClaudeCode(app, cliPath, options.claude);
+  registerClaudeCode(
+    app,
+    cliPath,
+    options.claude,
+    options.mcpKey
+      ? (host) => ({
+          url: `http://${host ?? '127.0.0.1:4820'}${API_PREFIX}/mcp`,
+          key: options.mcpKey as string,
+        })
+      : undefined,
+  );
 
   // ---- chat ----
 

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useWorkspace } from '../api';
 import { title } from '../format';
-import { reviewRequest } from '../review-request';
+import { type ReviewMix, reviewRequest } from '../review-request';
 import { AiCheckBar } from './AiCheckBar';
 import { Icon } from './Icon';
 import { RepoTag } from './RepoTag';
@@ -132,7 +132,15 @@ export function ReviewQueue(props: {
             <span style={{ width: `${total === 0 ? 100 : (done / total) * 100}%` }} />
           </div>
         </div>
-        <ClaudeCodeHandoff workspaceName={props.workspaceName} />
+        <ClaudeCodeHandoff
+          workspaceName={props.workspaceName}
+          mix={{
+            likely: items.filter((i) => !i.host && i.status === 'inferred').length,
+            unmatched: items.filter((i) => !i.host && i.status !== 'inferred').length,
+            outside: items.filter((i) => i.host).length,
+            hosts: [...new Set(items.flatMap((i) => (i.host ? [i.host] : [])))],
+          }}
+        />
       </div>
 
       {review.isPending ? (
@@ -369,14 +377,14 @@ function OtherEndpoint(props: { onPick(node: GraphNode): void }) {
 }
 
 /** Copies the Claude Code slash command that reviews these links with the user's own plan. */
-function ClaudeCodeHandoff({ workspaceName }: { workspaceName: string }) {
+function ClaudeCodeHandoff({ workspaceName, mix }: { workspaceName: string; mix: ReviewMix }) {
   const [copied, setCopied] = useState(false);
-  const command = reviewRequest(workspaceName);
+  const command = reviewRequest(workspaceName, mix);
   return (
     <button
       type="button"
       className="button quiet small"
-      title="Copies a request for Claude Code. Paste it into any Claude Code chat after connecting LinkMap in AI and agents."
+      title="Copies a request for your coding agent (Claude Code, Cursor, Copilot or any MCP client). Paste it into its chat after connecting LinkMap in AI and agents."
       onClick={() =>
         void navigator.clipboard.writeText(command).then(() => {
           setCopied(true);
@@ -385,7 +393,7 @@ function ClaudeCodeHandoff({ workspaceName }: { workspaceName: string }) {
       }
     >
       <Icon name="sparkle" size={14} />
-      {copied ? 'Copied. Paste it into Claude Code' : 'Review in Claude Code'}
+      {copied ? 'Copied. Paste it into your agent' : 'Review with an agent'}
     </button>
   );
 }
