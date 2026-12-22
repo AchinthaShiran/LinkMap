@@ -11,6 +11,7 @@ import {
   stableId,
 } from '@linkmap/domain';
 import type Parser from 'web-tree-sitter';
+import { redactSecrets } from './redact.js';
 
 interface Declared {
   id: string;
@@ -160,7 +161,7 @@ export class FactsBuilder {
 }
 
 function snippet(text: string): string {
-  const oneLine = text.replace(/\s+/g, ' ').trim();
+  const oneLine = redactSecrets(text.replace(/\s+/g, ' ').trim());
   return oneLine.length > MAX_SNIPPET ? `${oneLine.slice(0, MAX_SNIPPET - 1)}…` : oneLine;
 }
 

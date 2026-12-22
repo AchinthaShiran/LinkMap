@@ -7,6 +7,7 @@ import {
   languageFor,
   type ProjectDetector,
   type ProjectInfo,
+  SDK_VERSION,
 } from '@linkmap/plugin-sdk';
 import { detectProjectTypes, walkProject } from './discover.js';
 
@@ -37,10 +38,10 @@ export class Indexer {
   private readonly pluginFingerprint: string;
 
   constructor(private readonly options: IndexerOptions) {
-    this.pluginFingerprint = options.plugins
-      .map((p) => `${p.name}@${p.version}`)
-      .sort()
-      .join(',');
+    this.pluginFingerprint = [
+      `sdk@${SDK_VERSION}`,
+      ...options.plugins.map((p) => `${p.name}@${p.version}`).sort(),
+    ].join(',');
   }
 
   /** Stored per file: content plus the plugin set that produced its facts. */
