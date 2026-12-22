@@ -86,6 +86,7 @@ export const api = {
   assistant: () => call<AssistantInfo>('GET', '/assistant'),
   saveCredentials: (values: Record<string, string | null>) =>
     call<AssistantInfo>('PUT', '/assistant/credentials', { values }),
+  consoleLogin: () => call<{ started: boolean }>('POST', '/assistant/console-login'),
   saveAssistant: (settings: AssistantSettings) =>
     call<AssistantInfo>('PUT', '/assistant', settings),
 };

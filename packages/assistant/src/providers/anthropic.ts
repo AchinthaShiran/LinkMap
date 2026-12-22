@@ -30,9 +30,7 @@ export class AnthropicProvider extends AnthropicSdkProvider {
     return {
       ready: false,
       summary: 'No Claude API key found',
-      problems: [
-        'Enter an API key below, or sign in with `ant auth login` (Claude Console, billed as API usage).',
-      ],
+      problems: ['Sign in with Claude Console below (billed as API usage), or enter an API key.'],
     };
   }
 

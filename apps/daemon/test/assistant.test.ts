@@ -43,6 +43,13 @@ const fakeProvider = (): ModelProvider => ({
   },
 });
 
+const launched: string[][] = [];
+let antInstalled = true;
+const launch = async (command: string, args: string[]) => {
+  if (!antInstalled) throw Object.assign(new Error('spawn ant ENOENT'), { code: 'ENOENT' });
+  launched.push([command, ...args]);
+};
+
 describe('assistant routes', () => {
   let app: FastifyInstance;
   let url: string;
@@ -82,7 +89,7 @@ describe('assistant routes', () => {
       hub,
       token: TOKEN,
       allowedHosts,
-      assistant: { settings, createProvider: fakeProvider },
+      assistant: { settings, createProvider: fakeProvider, launch },
     });
     await app.listen({ host: '127.0.0.1', port: 0 });
     const { port } = app.server.address() as AddressInfo;
@@ -275,6 +282,17 @@ describe('assistant routes', () => {
       allowEdits: [],
       linkCheck: { ...linkCheck, allow: [] },
     });
+  });
+
+  it('starts the Claude Console sign-in, and says when ant is missing', async () => {
+    const ok = await call('POST', '/assistant/console-login');
+    expect(ok.status).toBe(200);
+    expect(launched).toEqual([['ant', 'auth', 'login']]);
+    antInstalled = false;
+    const missing = await call('POST', '/assistant/console-login');
+    expect(missing.status).toBe(404);
+    expect(((await missing.json()) as { error: string }).error).toBe('ant_missing');
+    antInstalled = true;
   });
 
   it('explains a provider that is not set up', async () => {
