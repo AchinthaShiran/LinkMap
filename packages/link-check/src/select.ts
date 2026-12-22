@@ -21,7 +21,8 @@ export interface CandidateEndpoint {
 
 export interface UncertainCall {
   referenceId: string;
-  kind: 'unresolved' | 'ambiguous';
+  /** `unmatched`: no endpoint looks like it; whoever answers must search for one. */
+  kind: 'unresolved' | 'ambiguous' | 'unmatched';
   method?: string;
   url: string;
   /** "project/file:line" of the call. */
@@ -36,6 +37,11 @@ export interface UncertainCall {
 export interface SelectOptions {
   /** Include calls that already have an answer for the same input (MCP agents may re-check). */
   includeAnswered?: boolean;
+  /**
+   * Also include calls no endpoint resembles (empty candidates). Only for agents that can
+   * search the workspace; a single model call has nothing to choose from.
+   */
+  includeUnmatched?: boolean;
 }
 
 /**
@@ -58,11 +64,11 @@ export function uncertainCalls(
       const node = repo.getNode(id);
       return node ? [describeEndpoint(node, projects)] : [];
     });
-    if (candidates.length === 0) return;
+    if (candidates.length === 0 && !(options.includeUnmatched && kind === 'unresolved')) return;
     const project = projects.get(ref.location.projectId);
     const call = {
       referenceId: ref.id,
-      kind,
+      kind: candidates.length === 0 ? ('unmatched' as const) : kind,
       ...(ref.method ? { method: ref.method } : {}),
       url: ref.url,
       where: `${project?.name ?? '?'}/${ref.location.path}:${ref.location.startLine}`,
