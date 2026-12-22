@@ -817,16 +817,6 @@ a.wordmark {
   text-decoration: none;
 }
 
-.switcher select {
-  padding: 0.3rem 1.8rem 0.3rem 0.6rem;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-control);
-  background: var(--paper);
-  font: inherit;
-  font-weight: 700;
-  max-width: 14rem;
-}
-
 .scan-status {
   font-size: var(--t-small);
   text-align: right;

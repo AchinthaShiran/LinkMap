@@ -22,6 +22,13 @@ describe('outside_services', () => {
     return client;
   };
 
+  it('tells every client when to use LinkMap', async () => {
+    const text = (await connect(base)).getInstructions() ?? '';
+    expect(text).toContain('### When to use it');
+    expect(text).toContain('call impact on it');
+    expect(text).toContain('memory_brief');
+  });
+
   it('is offered only when the source can list services', async () => {
     const { tools } = await (await connect(base)).listTools();
     expect(tools.map((t) => t.name)).not.toContain('outside_services');

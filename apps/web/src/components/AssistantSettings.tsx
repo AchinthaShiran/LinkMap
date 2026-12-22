@@ -164,9 +164,9 @@ export function AssistantSettings() {
               note="Then open Copilot Chat in Agent mode; LinkMap's tools appear under the tools button."
             />
             <Snippet
-              label="So every agent uses workspace memory: add this to CLAUDE.md, AGENTS.md or .github/copilot-instructions.md"
+              label="When and how agents should use LinkMap: add this to CLAUDE.md, AGENTS.md or .github/copilot-instructions.md"
               text={AGENT_INSTRUCTIONS}
-              note="The Claude Code plugin does this for you: it loads memory when a session starts and asks Claude to save what it learned before a session that changed code ends."
+              note="LinkMap already sends these instructions to every agent that connects. Clients that ignore MCP instructions, such as some Copilot setups, need them in their instructions file. The Claude Code plugin also loads memory when a session starts."
             />
             <McpGuide />
             <details className="more-clients">

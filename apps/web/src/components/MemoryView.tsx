@@ -28,6 +28,8 @@ export function MemoryView(props: { onOpenNode(node: GraphNode): void }) {
   const [forgotten, setForgotten] = useState(false);
   const [writing, setWriting] = useState(false);
   const linked = new URLSearchParams(window.location.search).get('note');
+  /** The open entry; undefined until the user picks one, so a linked entry starts open. */
+  const [openId, setOpenId] = useState<string | null | undefined>(undefined);
 
   // Search as you type, after a short pause.
   useEffect(() => {
@@ -145,6 +147,10 @@ export function MemoryView(props: { onOpenNode(node: GraphNode): void }) {
                 key={n.id}
                 note={n}
                 highlighted={n.id === linked}
+                expanded={n.id === (openId === undefined ? linked : openId)}
+                onToggle={() =>
+                  setOpenId((now) => ((now === undefined ? linked : now) === n.id ? null : n.id))
+                }
                 onOpenNode={props.onOpenNode}
               />
             ))}
@@ -155,9 +161,20 @@ export function MemoryView(props: { onOpenNode(node: GraphNode): void }) {
   );
 }
 
+/** The body as one line of plain text, for the collapsed row. */
+function summary(body: string): string {
+  return body
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/[#>*_`[\]]|\(https?:[^)]*\)/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function NoteItem(props: {
   note: NoteDto;
   highlighted: boolean;
+  expanded: boolean;
+  onToggle(): void;
   onOpenNode(node: GraphNode): void;
 }) {
   const { note } = props;
@@ -180,83 +197,106 @@ function NoteItem(props: {
       </li>
     );
   }
+  const short = summary(note.body);
+  const when = new Date(note.updatedAt).toLocaleDateString();
   return (
     <li
       id={`note-${note.id}`}
-      className={`note kind-${note.kind}${props.highlighted ? ' highlighted' : ''}`}
+      className={`note kind-${note.kind}${props.highlighted ? ' highlighted' : ''}${props.expanded ? ' open' : ''}`}
     >
-      <div className="note-kind">
-        {KIND_LABEL[note.kind]}
-        {note.pinned && <span className="note-pin">Pinned</span>}
-      </div>
-      <article className="note-main">
-        <h2>{note.title}</h2>
-        {note.body && <Markdown text={note.body} />}
-        {note.stale && <p className="note-stale">{note.stale}</p>}
-        {note.anchors.length > 0 && (
-          <div className="note-anchors">
-            <span className="muted">About</span>
-            {note.anchors.map((a) => (
-              <button
-                key={a.nodeId}
-                type="button"
-                className="link-button code"
-                onClick={() => open.mutate(a.nodeId)}
-              >
-                {a.label ?? a.nodeId}
-              </button>
-            ))}
-          </div>
-        )}
-        <footer className="note-foot">
-          <span>
-            {note.author === 'you' ? 'You' : note.author},{' '}
-            {new Date(note.updatedAt).toLocaleString()}
-          </span>
-          {note.tags.map((t) => (
-            <span key={t} className="note-tag">
-              {t}
+      <button
+        type="button"
+        className="note-row"
+        aria-expanded={props.expanded}
+        aria-controls={`note-body-${note.id}`}
+        onClick={props.onToggle}
+      >
+        <span className="note-kind">
+          {KIND_LABEL[note.kind]}
+          {note.pinned && <span className="note-pin">Pinned</span>}
+        </span>
+        <span className="note-summary">
+          <span className="note-title">{note.title}</span>
+          {!props.expanded && short && <span className="note-excerpt">{short}</span>}
+        </span>
+        <span className="note-when">
+          {note.stale && (
+            <span className="note-stale-dot" title={note.stale}>
+              May be out of date
             </span>
-          ))}
-          {note.why && <span className="muted">matched {note.why.join(', ')}</span>}
-          <span className="note-actions">
-            {note.archived ? (
-              <button
-                type="button"
-                className="button quiet small"
-                onClick={() => change.mutate({ archived: false })}
-              >
-                Restore
-              </button>
-            ) : (
-              <>
+          )}
+          {when}
+        </span>
+      </button>
+      {props.expanded && (
+        <article className="note-main" id={`note-body-${note.id}`}>
+          {note.body && <Markdown text={note.body} />}
+          {note.stale && <p className="note-stale">{note.stale}</p>}
+          {note.anchors.length > 0 && (
+            <div className="note-anchors">
+              <span className="muted">About</span>
+              {note.anchors.map((a) => (
+                <button
+                  key={a.nodeId}
+                  type="button"
+                  className="link-button code"
+                  onClick={() => open.mutate(a.nodeId)}
+                >
+                  {a.label ?? a.nodeId}
+                </button>
+              ))}
+            </div>
+          )}
+          <footer className="note-foot">
+            <span>
+              {note.author === 'you' ? 'You' : note.author},{' '}
+              {new Date(note.updatedAt).toLocaleString()}
+            </span>
+            {note.tags.map((t) => (
+              <span key={t} className="note-tag">
+                {t}
+              </span>
+            ))}
+            {note.why && <span className="muted">matched {note.why.join(', ')}</span>}
+            <span className="note-actions">
+              {note.archived ? (
                 <button
                   type="button"
                   className="button quiet small"
-                  onClick={() => change.mutate({ pinned: !note.pinned })}
+                  onClick={() => change.mutate({ archived: false })}
                 >
-                  {note.pinned ? 'Unpin' : 'Pin'}
+                  Restore
                 </button>
-                <button
-                  type="button"
-                  className="button quiet small"
-                  onClick={() => setEditing(true)}
-                >
-                  Edit
-                </button>
-                <button
-                  type="button"
-                  className="button quiet small"
-                  onClick={() => change.mutate({ archived: true })}
-                >
-                  Forget
-                </button>
-              </>
-            )}
-          </span>
-        </footer>
-        {change.isError && <p className="notice error">{change.error.message}</p>}
-      </article>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="button quiet small"
+                    onClick={() => change.mutate({ pinned: !note.pinned })}
+                  >
+                    {note.pinned ? 'Unpin' : 'Pin'}
+                  </button>
+                  <button
+                    type="button"
+                    className="button quiet small"
+                    onClick={() => setEditing(true)}
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    className="button quiet small"
+                    onClick={() => change.mutate({ archived: true })}
+                  >
+                    Forget
+                  </button>
+                </>
+              )}
+            </span>
+          </footer>
+          {change.isError && <p className="notice error">{change.error.message}</p>}
+        </article>
+      )}
     </li>
   );
 }

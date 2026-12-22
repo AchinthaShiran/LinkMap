@@ -7,6 +7,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@linkmap/api-contract": "workspace:*",
     "@linkmap/domain": "workspace:*",
     "@linkmap/graph-engine": "workspace:*",
     "@linkmap/indexer": "workspace:*",
