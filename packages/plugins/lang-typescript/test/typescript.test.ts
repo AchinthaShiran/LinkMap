@@ -24,3 +24,15 @@ describe('lang-typescript', () => {
     expect(renders).toMatchObject({ name: 'OrderRow', importedFrom: './OrderRow' });
   });
 });
+
+describe('lang-typescript JSX handlers', () => {
+  it('treats onX={fn} as a call from the component', async () => {
+    const facts = await extractSource({
+      plugins: [typescriptPlugin],
+      source: `export function Checkout() { function pay() {} return <button onClick={pay} title={x} />; }`,
+    });
+    const checkout = facts.nodes.find((n) => n.name === 'Checkout')!;
+    const calls = facts.references.filter((r) => r.type === 'symbol' && r.kind === 'calls');
+    expect(calls).toMatchObject([{ name: 'pay', fromNodeId: checkout.id }]);
+  });
+});

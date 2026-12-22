@@ -191,6 +191,33 @@ importers:
         specifier: ^3.2.7
         version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
 
+  apps/cli:
+    dependencies:
+      '@linkmap/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      '@linkmap/graph-engine':
+        specifier: workspace:*
+        version: link:../../packages/graph-engine
+      '@linkmap/graph-store':
+        specifier: workspace:*
+        version: link:../../packages/graph-store
+      '@linkmap/indexer':
+        specifier: workspace:*
+        version: link:../../packages/indexer
+      '@linkmap/linker':
+        specifier: workspace:*
+        version: link:../../packages/linker
+      '@linkmap/plugin-fw-express':
+        specifier: workspace:*
+        version: link:../../packages/plugins/fw-express
+      '@linkmap/plugin-fw-react':
+        specifier: workspace:*
+        version: link:../../packages/plugins/fw-react
+      '@linkmap/plugin-lang-typescript':
+        specifier: workspace:*
+        version: link:../../packages/plugins/lang-typescript
+
   packages/domain: {}
 
   packages/graph-engine:

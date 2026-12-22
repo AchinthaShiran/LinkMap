@@ -63,3 +63,21 @@ describe('Indexer', () => {
     expect(summary.indexed).toBe(3);
   });
 });
+
+describe('Indexer plugin versions', () => {
+  it('re-extracts unchanged files when a plugin version changes', async () => {
+    const repo = new SqliteGraphRepository(':memory:');
+    repo.createWorkspace('w');
+    const make = (version: string) =>
+      new Indexer({
+        repository: repo,
+        plugins: [{ ...typescriptPlugin, version }],
+        detectors: [],
+      });
+    await make('1').addProject(join(FIXTURE, 'web'));
+    expect((await make('1').indexAll()).indexed).toBe(5);
+    expect((await make('1').indexAll()).unchanged).toBe(5);
+    expect((await make('2').indexAll()).indexed).toBe(5);
+    repo.close();
+  });
+});

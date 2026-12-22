@@ -33,7 +33,20 @@ export interface IndexSummary {
 }
 
 export class Indexer {
-  constructor(private readonly options: IndexerOptions) {}
+  /** Changes whenever a plugin is added, removed or bumped, forcing re-extraction. */
+  private readonly pluginFingerprint: string;
+
+  constructor(private readonly options: IndexerOptions) {
+    this.pluginFingerprint = options.plugins
+      .map((p) => `${p.name}@${p.version}`)
+      .sort()
+      .join(',');
+  }
+
+  /** Stored per file: content plus the plugin set that produced its facts. */
+  private fileFingerprint(content: string): string {
+    return contentHash(`${this.pluginFingerprint}\u0000${content}`);
+  }
 
   /** Registers a folder as a project. Re-adding the same folder updates it. */
   async addProject(rootPath: string, name?: string): Promise<Project> {
@@ -87,14 +100,15 @@ export class Indexer {
           continue;
         }
         const content = await readFile(full, 'utf8');
-        if (previousHash === contentHash(content)) {
+        const fingerprint = this.fileFingerprint(content);
+        if (previousHash === fingerprint) {
           summary.unchanged++;
           onProgress?.({ type: 'file', projectId: project.id, path, status: 'unchanged' });
           continue;
         }
         const facts = await extractFile(info, path, content, plugins);
         if (facts) {
-          repository.replaceFileFacts(facts);
+          repository.replaceFileFacts({ ...facts, contentHash: fingerprint });
           summary.indexed++;
           onProgress?.({ type: 'file', projectId: project.id, path, status: 'indexed' });
         }

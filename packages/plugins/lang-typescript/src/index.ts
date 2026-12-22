@@ -1,7 +1,7 @@
 import { collectImports, type ExtractionContext, type ExtractorPlugin } from '@linkmap/plugin-sdk';
 import type Parser from 'web-tree-sitter';
 
-const PRODUCER = 'lang-typescript@1';
+const PRODUCER = 'lang-typescript@2';
 
 const FUNCTION_VALUES = new Set(['arrow_function', 'function_expression', 'function']);
 const JSX_TYPES = ['jsx_element', 'jsx_self_closing_element', 'jsx_fragment'];
@@ -12,7 +12,7 @@ const JSX_TYPES = ['jsx_element', 'jsx_self_closing_element', 'jsx_fragment'];
  */
 export const typescriptPlugin: ExtractorPlugin = {
   name: 'lang-typescript',
-  version: '1',
+  version: '2',
   phase: 'declare',
   languages: ['typescript', 'tsx', 'javascript'],
   appliesTo: () => true,
@@ -56,6 +56,20 @@ export const typescriptPlugin: ExtractorPlugin = {
       ctx.facts.symbolRef(call, PRODUCER, {
         kind: 'calls',
         name: callee.text,
+        ...(importedFrom ? { importedFrom } : {}),
+      });
+    }
+
+    // Handlers passed to JSX (onClick={pay}) run on events: treat them as calls.
+    for (const attr of root.descendantsOfType('jsx_attribute')) {
+      const value = attr.namedChildren.at(-1);
+      const handler = value?.type === 'jsx_expression' ? value.namedChildren[0] : undefined;
+      if (handler?.type !== 'identifier' || !/^on[A-Z]/.test(attr.namedChildren[0]?.text ?? ''))
+        continue;
+      const importedFrom = imports.get(handler.text);
+      ctx.facts.symbolRef(handler, PRODUCER, {
+        kind: 'calls',
+        name: handler.text,
         ...(importedFrom ? { importedFrom } : {}),
       });
     }
