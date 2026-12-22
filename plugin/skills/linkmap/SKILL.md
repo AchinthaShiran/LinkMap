@@ -16,6 +16,7 @@ LinkMap has already indexed the user's repositories and linked frontend calls to
 - How A reaches B: `trace`.
 - Calls between two repositories: `links_between`.
 - The code itself: `read_file`, `find_in_files`.
+- What earlier sessions learned: `recall`, and `context_for` before a change. Save durable findings with `remember` (see the workspace-notes skill).
 
 Workspaces are separate systems. When the user has more than one, pass `workspace` (name or id); `list_workspaces` lists them.
 

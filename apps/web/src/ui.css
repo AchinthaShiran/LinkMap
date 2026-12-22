@@ -2474,3 +2474,185 @@ kbd {
 .audit-keeping .spacer {
   flex: 1;
 }
+
+/* ---- notes ---- */
+
+.notes-agents {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  font-size: var(--t-small);
+  color: var(--muted);
+}
+
+.notes-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 1.25rem;
+}
+
+.notes-search {
+  flex: 1 1 18rem;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.notes-forgotten {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: var(--t-small);
+}
+
+.note-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--border);
+}
+
+/* A ledger: the kind in a narrow margin column, tinted, so the list scans by kind. */
+.note {
+  --kind: var(--muted);
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  gap: 1.25rem;
+  padding: 1.1rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.note.kind-decision {
+  --kind: var(--accent);
+}
+
+.note.kind-convention {
+  --kind: var(--ok);
+}
+
+.note.kind-gotcha {
+  --kind: var(--bad);
+}
+
+.note.kind-task {
+  --kind: var(--warn);
+}
+
+.note.highlighted {
+  background: var(--accent-soft);
+}
+
+.note-kind {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding-left: 0.6rem;
+  border-left: 3px solid var(--kind);
+  color: var(--kind);
+  font-size: var(--t-small);
+  font-weight: 600;
+}
+
+.note-pin {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.note-main h2 {
+  margin: 0 0 0.4rem;
+  font-size: var(--t-h3);
+  line-height: 1.35;
+}
+
+.note-stale {
+  margin: 0.5rem 0 0;
+  padding: 0.35rem 0.6rem;
+  border-radius: var(--radius-control);
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: var(--t-small);
+}
+
+.note-anchors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.6rem;
+  margin-top: 0.6rem;
+  font-size: var(--t-small);
+}
+
+.note-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+  margin-top: 0.7rem;
+  color: var(--muted);
+  font-size: var(--t-small);
+}
+
+.note-tag {
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.note-actions {
+  display: flex;
+  gap: 0.25rem;
+  margin-left: auto;
+}
+
+.note-form {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-box);
+  background: var(--surface);
+}
+
+.note-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.note-form-row .grow {
+  flex: 1 1 16rem;
+}
+
+.note-form textarea,
+.note-form select {
+  padding: 0.4rem 0.55rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.note-form-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+@media (max-width: 40rem) {
+  .note {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+
+  .note-kind {
+    flex-direction: row;
+  }
+}

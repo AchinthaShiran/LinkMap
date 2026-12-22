@@ -253,6 +253,8 @@ export interface AssistantSettings {
   models: Partial<Record<AssistantProviderId, string>>;
   /** Workspace ids where the assistant may change files. */
   allowEdits: string[];
+  /** Workspace ids where agents may read notes but not write them. */
+  notesReadOnly: string[];
   linkCheck: LinkCheckSettings;
 }
 
@@ -334,6 +336,8 @@ export const AssistantSettingsBody = z.object({
   provider: z.enum(['anthropic', 'vertex', 'gemini', 'ollama']),
   models: z.record(z.string(), z.string().max(200)).default({}),
   allowEdits: z.array(z.string().max(64)).max(500).default([]),
+  /** Omitted: kept as saved. */
+  notesReadOnly: z.array(z.string().max(64)).max(500).optional(),
   /** Omitted: the saved link-check settings are kept. */
   linkCheck: z
     .object({
@@ -439,3 +443,61 @@ export interface AuditEntry {
   ok: boolean;
   detail: Record<string, unknown> | null;
 }
+
+// ---- notes (shared memory for agents) ----
+
+export const NOTE_KIND_VALUES = [
+  'decision',
+  'convention',
+  'gotcha',
+  'summary',
+  'task',
+  'fact',
+] as const;
+export type NoteKindValue = (typeof NOTE_KIND_VALUES)[number];
+
+export interface NoteDto {
+  id: string;
+  kind: NoteKindValue;
+  title: string;
+  body: string;
+  tags: string[];
+  anchors: { nodeId: string; label?: string }[];
+  author: string;
+  createdAt: string;
+  updatedAt: string;
+  pinned: boolean;
+  archived: boolean;
+  /** Set when linked code changed or left the map after the note was written. */
+  stale?: string;
+  /** Search only: why it matched. */
+  why?: string[];
+}
+
+export interface NotesResponse {
+  notes: NoteDto[];
+  /** Whether agents may write notes in this workspace. */
+  agentsMayWrite: boolean;
+}
+
+export const NoteBody = z.object({
+  kind: z.enum(NOTE_KIND_VALUES),
+  title: z.string().min(1).max(200),
+  body: z.string().max(8000).default(''),
+  tags: z.array(z.string().max(40)).max(12).default([]),
+  anchors: z
+    .array(z.object({ nodeId: z.string().max(200), label: z.string().max(200).optional() }))
+    .max(20)
+    .default([]),
+  pinned: z.boolean().default(false),
+});
+
+export const NotePatchBody = NoteBody.partial().extend({ archived: z.boolean().optional() });
+
+export const NotesQuery = z.object({
+  q: z.string().max(500).optional(),
+  kind: z.enum(NOTE_KIND_VALUES).optional(),
+  archived: z.enum(['0', '1']).optional(),
+});
+
+export const NotesSettingsBody = z.object({ agentsMayWrite: z.boolean() });

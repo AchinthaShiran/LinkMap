@@ -20,6 +20,7 @@ Everything runs on your computer. Your code is not uploaded anywhere unless you 
 - [Command line](#command-line)
 - [Reviewing uncertain links](#reviewing-uncertain-links)
 - [AI assistant and providers](#ai-assistant-and-providers)
+- [Shared notes for agents](#shared-notes-for-agents)
 - [Connecting agents over MCP](#connecting-agents-over-mcp)
 - [Security model](#security-model)
 - [Where LinkMap keeps data](#where-linkmap-keeps-data)
@@ -162,6 +163,17 @@ AI features are off until you choose a provider. With Ollama, nothing leaves you
 
 The assistant can propose file edits, but only in workspaces where you allow edits. Each edit is shown as a diff and written only when you apply it.
 
+## Shared notes for agents
+
+An agent's context ends with its session. Each workspace keeps notes that outlast it: decisions and their reasons, conventions, gotchas, and summaries of investigations. Agents read them at the start of a task and before changing code, and save what they learn. You can read, write, pin, edit and forget notes on the **Notes** page.
+
+- **Linked to code:** a note can name the endpoints, components or files it is about. It then comes up when an agent works on that code or the code around it. When that code changes or leaves the map, the note is flagged as possibly out of date.
+- **Search:** finding a note combines three signals. Full-text search matches exact names such as `OrderController` or `/api/orders`. Vector search matches similar wording. The code graph ranks notes about nearby code higher. The vectors come from a local embedder, so search works offline and with no AI provider set up.
+- **Small results:** results give each note's title, a short excerpt and its id, so a recall doesn't fill the agent's context.
+- **Control:** agents may write notes by default. Switch that off for a workspace on the Notes page. Forgotten notes can be restored. Text that looks like a key or password is removed before a note is stored, and every agent read and write is in the audit trail.
+
+Notes are kept per workspace today. The store and search are built so notes shared across workspaces can be added later.
+
 ## Connecting agents over MCP
 
 LinkMap serves the map to coding agents through the [Model Context Protocol](https://modelcontextprotocol.io). Tools:
@@ -171,6 +183,7 @@ LinkMap serves the map to coding agents through the [Model Context Protocol](htt
 | Explore                   | `list_workspaces`, `list_repositories`, `search`, `get_node`, `impact`, `trace`, `links_between`, `unresolved_calls` |
 | Code                      | `read_file`, `find_in_files`                                                                                         |
 | Review                    | `uncertain_links`, `suggest_link`, `decide_link`                                                                     |
+| Notes                     | `recall`, `context_for`, `remember`, `update_note`, `forget`                                                         |
 | Edit (only where allowed) | `edit_file`, `create_file`                                                                                           |
 
 Replies include small text diagrams and an **Open in LinkMap** link to the same view in the browser. Before an agent edits a file or settles a link, LinkMap asks you in the agent's chat if the client supports it. Otherwise the request waits on the **Approvals** page.
@@ -188,7 +201,7 @@ From a local clone, use `/plugin marketplace add /path/to/linkmap` instead.
 
 - **How it connects:** the plugin runs a small bridge with no dependencies (`plugin/bridge/linkmap-bridge.mjs`). It finds your running LinkMap through `~/.linkmap` and passes Claude Code's calls to it. Claude Code always talks to the current LinkMap, under your settings, and its calls appear in the audit trail under its own name.
 - **If LinkMap is not running:** the bridge starts `linkmap mcp` itself when the command is installed. Otherwise it tells you how to start LinkMap.
-- **What else it adds:** a `linkmap` skill, so Claude reaches for trace and impact before changing code across repositories, and `/linkmap:review-links` to work through the review list.
+- **What else it adds:** a `linkmap` skill, so Claude reaches for trace and impact before changing code across repositories, a `workspace-notes` skill, so Claude recalls notes at the start of a task and saves what it learns, and `/linkmap:review-links` to work through the review list.
 
 ### Connect any agent to the running server (HTTP)
 
@@ -247,6 +260,7 @@ LinkMap keeps its files in `~/.linkmap`, or in the folder set by `LINKMAP_HOME`:
 | ----------------------------------------- | -------------------------------------------------------------- |
 | `workspaces.json`                         | Your workspaces and where they live                            |
 | `workspaces/<name>/.linkmap/workspace.db` | The map for each workspace you created in the web app (SQLite) |
+| `workspaces/<name>/.linkmap/notes.db`     | Notes for that workspace (SQLite), kept apart from the map     |
 | `account.json`                            | Owner account: username, password hash, session hashes         |
 | `audit.db`                                | The audit trail (SQLite, append-only)                          |
 | `mcp-key`                                 | The MCP key for agents                                         |
@@ -254,7 +268,7 @@ LinkMap keeps its files in `~/.linkmap`, or in the folder set by `LINKMAP_HOME`:
 | `assistant.json`                          | AI and agent settings                                          |
 | `daemon.json`                             | The running server's address, removed when it stops            |
 
-A workspace made with `linkmap init` keeps its map in `.linkmap/` inside that folder. LinkMap reads your repositories and changes them only when you apply an edit you allowed.
+A workspace made with `linkmap init` keeps its map and notes in `.linkmap/` inside that folder. LinkMap reads your repositories and changes them only when you apply an edit you allowed.
 
 ## Troubleshooting
 
@@ -311,6 +325,7 @@ packages/
   graph-engine/   trace, impact and views
   link-check/     choosing uncertain calls and running AI checks
   assistant/      model providers, settings and stored secrets
+  memory/         workspace notes: storage, local embedder, hybrid search
   mcp-server/     MCP tools, text diagrams and approvals
   workspaces/     workspace registry
 fixtures/         sample repositories used by the golden tests

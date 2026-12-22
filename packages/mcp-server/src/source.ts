@@ -1,4 +1,5 @@
 import type { GraphRepository, Project } from '@linkmap/domain';
+import type { NoteStore } from '@linkmap/memory';
 
 /** A workspace as the MCP tools see it. */
 export interface WorkspaceInfo {
@@ -20,6 +21,10 @@ export interface WorkspaceSource {
   allowEdits(id: string): boolean;
   /** Whether agents may record AI link suggestions for this workspace. */
   allowAiCheck?(id: string): boolean;
+  /** The workspace's notes; tools for notes are offered only when this is set. */
+  notes?(id: string): NoteStore;
+  /** Whether agents may write notes here (reading is always allowed). Default: yes. */
+  notesWritable?(id: string): boolean;
   /**
    * A link to this workspace in the running LinkMap web app, with the query (e.g.
    * "focus=<id>"); undefined when no LinkMap server is running.

@@ -22,6 +22,7 @@ import { LinksPanel } from './components/LinksPanel';
 import { Loading, Spinner } from './components/Loading';
 import { MapCanvas, type MapDirection } from './components/MapCanvas';
 import { applyFilter, type MapFilter, MapToolbar } from './components/MapToolbar';
+import { NotesView } from './components/NotesView';
 import { ProjectPanel } from './components/ProjectPanel';
 import type { View } from './components/Rail';
 import { ReviewQueue } from './components/ReviewQueue';
@@ -56,6 +57,7 @@ const VIEW_NAME: Record<View, string> = {
   review: 'Review',
   approvals: 'Approvals',
   services: 'Outside services',
+  notes: 'Notes',
   trace: 'Trace',
   ask: 'Ask',
 };
@@ -100,7 +102,7 @@ function WorkspaceView({ id }: { id: string }) {
   );
 }
 
-const VIEWS: readonly View[] = ['map', 'review', 'approvals', 'services', 'trace', 'ask'];
+const VIEWS: readonly View[] = ['map', 'review', 'approvals', 'services', 'notes', 'trace', 'ask'];
 const LAYOUT_KEY = 'linkmap-layout';
 
 function savedLayout(): MapDirection {
@@ -296,6 +298,7 @@ function WorkspacePage() {
     },
     { id: 'approvals', label: 'Approvals', icon: 'shield', run: () => go('approvals') },
     { id: 'services', label: 'Outside services', icon: 'globe', run: () => go('services') },
+    { id: 'notes', label: 'Notes', icon: 'notes', run: () => go('notes') },
     { id: 'trace', label: 'Trace a change', icon: 'trace', run: () => go('trace') },
     { id: 'ask', label: 'Ask about this workspace', icon: 'ask', run: () => go('ask') },
     { id: 'scan', label: 'Scan again', icon: 'scan', run: runScan },
@@ -387,6 +390,8 @@ function WorkspacePage() {
             <ApprovalsView />
           ) : view === 'services' ? (
             <ServicesView projects={projects} onOpenNode={select} />
+          ) : view === 'notes' ? (
+            <NotesView onOpenNode={select} />
           ) : view === 'trace' ? (
             <TraceView
               start={traceStart}

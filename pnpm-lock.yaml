@@ -268,6 +268,9 @@ importers:
       '@linkmap/mcp-server':
         specifier: workspace:*
         version: link:../../packages/mcp-server
+      '@linkmap/memory':
+        specifier: workspace:*
+        version: link:../../packages/memory
       '@linkmap/workspaces':
         specifier: workspace:*
         version: link:../../packages/workspaces
@@ -495,6 +498,9 @@ importers:
       '@linkmap/linker':
         specifier: workspace:*
         version: link:../linker
+      '@linkmap/memory':
+        specifier: workspace:*
+        version: link:../memory
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.3
         version: 1.32.3(zod@4.6.7)
@@ -508,6 +514,12 @@ importers:
       '@linkmap/workspaces':
         specifier: workspace:*
         version: link:../workspaces
+
+  packages/memory:
+    dependencies:
+      '@linkmap/domain':
+        specifier: workspace:*
+        version: link:../domain
 
   packages/plugin-sdk:
     dependencies:

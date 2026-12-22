@@ -3,9 +3,11 @@ import type { WorkspaceSummary } from '@linkmap/api-contract';
 import type { GraphRepository } from '@linkmap/domain';
 import { SqliteGraphRepository } from '@linkmap/graph-store';
 import type { Indexer } from '@linkmap/indexer';
+import { type NoteStore, SqliteNoteStore } from '@linkmap/memory';
 import {
   databasePath,
   makeIndexer,
+  notesPath,
   type WorkspaceEntry,
   WorkspaceRegistry,
 } from '@linkmap/workspaces';
@@ -14,6 +16,8 @@ export interface WorkspaceHandle {
   entry: WorkspaceEntry;
   repo: GraphRepository;
   indexer: Indexer;
+  /** Notes agents and people keep about this workspace (ADR-0023). */
+  notes: NoteStore;
   /** Set while a scan runs, so a second scan of the same workspace is refused. */
   scanning?: Promise<unknown>;
 }
@@ -39,7 +43,12 @@ export class WorkspaceHub {
       throw new WorkspaceMissing(`The folder for "${entry.name}" is gone: ${entry.path}`);
     }
     const repo = new SqliteGraphRepository(databasePath(entry.path));
-    const handle: WorkspaceHandle = { entry, repo, indexer: this.indexerFor(repo) };
+    const handle: WorkspaceHandle = {
+      entry,
+      repo,
+      indexer: this.indexerFor(repo),
+      notes: new SqliteNoteStore(notesPath(entry.path), { kind: 'workspace', id: entry.id }),
+    };
     this.open.set(id, handle);
     return handle;
   }
@@ -84,6 +93,7 @@ export class WorkspaceHub {
 
   private release(id: string): void {
     this.open.get(id)?.repo.close();
+    this.open.get(id)?.notes.close();
     this.open.delete(id);
   }
 }

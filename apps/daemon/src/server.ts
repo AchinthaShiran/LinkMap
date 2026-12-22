@@ -25,6 +25,7 @@ import {
   type TraceResponse,
   type WorkspaceResponse,
 } from '@linkmap/api-contract';
+import { SettingsStore } from '@linkmap/assistant';
 import type { GraphNode, GraphRepository, PendingAction } from '@linkmap/domain';
 import { findPath, traverse } from '@linkmap/graph-engine';
 import { detectProjectTypes } from '@linkmap/indexer';
@@ -46,6 +47,7 @@ import {
   WorkspaceMissing,
   WorkspaceNotFound,
 } from './hub.js';
+import { registerNoteRoutes } from './notes-routes.js';
 import { scanWorkspace } from './scan.js';
 import { callerOf, createGuard } from './security.js';
 import { crossLinks, focusView, related, reviewItems, runApproved, systemView } from './views.js';
@@ -125,6 +127,8 @@ export async function createServer(options: DaemonOptions): Promise<FastifyInsta
       .code(500)
       .send({ error: 'internal', message: 'Something went wrong. See the daemon log.' });
   });
+
+  const settings = options.assistant?.settings ?? new SettingsStore(hub.registry.home);
 
   // ---- workspaces ----
 
@@ -304,6 +308,8 @@ export async function createServer(options: DaemonOptions): Promise<FastifyInsta
         return { message: await runApproved(repo, action) };
       });
 
+      registerNoteRoutes(scoped, ws, settings);
+
       scoped.post('/ignored-hosts', async (req, reply) => {
         const { repo } = ws(req);
         const body = parse(IgnoreHostBody, req.body);
@@ -330,8 +336,8 @@ export async function createServer(options: DaemonOptions): Promise<FastifyInsta
       actorKind: caller?.kind ?? 'owner',
       actor: caller?.name ?? 'unknown',
       action: `${req.method} ${route.slice(API_PREFIX.length)}`,
-      workspace: params.id ?? null,
-      target: params.ref ?? params.actionId ?? params.projectId ?? null,
+      workspace: params.ws ?? null,
+      target: params.ref ?? params.actionId ?? params.noteId ?? params.id ?? null,
       ok: reply.statusCode < 400,
       detail: { status: reply.statusCode, ...(body ? { body } : {}) },
     });
@@ -391,7 +397,12 @@ export async function createServer(options: DaemonOptions): Promise<FastifyInsta
   pruning.unref();
   app.addHook('onClose', async () => clearInterval(pruning));
 
-  await registerAssistant(app, hub, { ...options.assistant, mcpKey: options.mcpKey, audit });
+  await registerAssistant(app, hub, {
+    ...options.assistant,
+    settings,
+    mcpKey: options.mcpKey,
+    audit,
+  });
   registerChanges(app, hub);
 
   // ---- web UI ----
