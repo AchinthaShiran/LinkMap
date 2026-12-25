@@ -1,6 +1,6 @@
 # LinkMap
 
-Website: [linkmap.taprobanastudios.com](https://linkmap.taprobanastudios.com/)
+Website: [linkmap.taprobanastudios.com](https://linkmap.taprobanastudios.com/) · npm: [@taprobana_studios/linkmap](https://www.npmjs.com/package/@taprobana_studios/linkmap)
 
 LinkMap maps how your repositories connect. It reads your code and finds which frontend calls reach which backend endpoints and which handlers serve them, across separate repositories. Every link comes with its evidence: the file and line on both ends.
 
@@ -55,7 +55,7 @@ Each link has a confidence level:
 
 You need **Node.js 22.13 or later**. LinkMap uses Node's built-in SQLite and a WebAssembly parser, so nothing is compiled during install.
 
-Install it from npm:
+Install it from npm ([`@taprobana_studios/linkmap`](https://www.npmjs.com/package/@taprobana_studios/linkmap)):
 
 ```sh
 npm install -g @taprobana_studios/linkmap
